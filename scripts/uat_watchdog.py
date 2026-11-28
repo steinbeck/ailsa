@@ -46,6 +46,7 @@ SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222",
 REMOTE_REPO = "/mnt/raid_drive/chris/lucy-ng"
 REMOTE_DATA = "/mnt/raid_drive/chris/case-data"
 REMOTE_HARNESS = "tests/case-benchmark/blind_case_batch.py"
+REMOTE_HARNESS_TEAM = "tests/case-benchmark/team_driver.py"
 
 # The paper benchmark's result folders. They are frozen: the watchdog has no default results
 # folder and refuses these outright, because a "safe to re-run" launch would otherwise file
@@ -414,16 +415,21 @@ def ssh_run(remote_cmd: str, timeout: int = 60) -> str:
 #     launcher arguments and the case has no meta.json yet (the runner writes it after the
 #     launcher exited, so an older pid may belong to another process by now);
 #   - a harness is killed only when its --settings file lies in a run record under this
-#     results root, and then with its own process group (a headless harness leads one).
+#     results root. A headless harness leads its own process group and is killed with it; an
+#     interactive harness shares the pane's process group (it is not a group leader), so it is
+#     killed together with its descendants, collected before the first signal, and the pane's
+#     other processes are left alone.
+# Launchers of both flavours (--headless and --interactive, each with --blind) are accepted.
 # Run as `python3 - <root>`; the tests load the two predicates without running main().
 _STOP_RUNS = r'''
 import glob, os, re, signal, subprocess, sys, time
 
 # The launcher's kill grace (10 s) plus the transcript copy and the rendering.
 WAIT_S = 30
-# blind_case_run.sh's launcher: the frontier skill, headless and blind, in this order.
-# The bracket keeps this source text from matching itself.
-LAUNCHER = re.compile(r"(^|[ /])ailsa run start .* --skill ailsa --headless --blin[d]( |$)")
+# The runner's launcher (headless) or the team driver's (interactive): the frontier skill,
+# blind, in this order. The bracket keeps this source text from matching itself.
+LAUNCHER = re.compile(
+    r"(^|[ /])ailsa run start .* --skill ailsa --(headless|interactive) --blin[d]( |$)")
 
 
 def is_runner_launcher(args):
@@ -436,18 +442,35 @@ def is_runner_harness(args, root):
     return bool(re.search(pattern, args or ""))
 
 
-def ps_table():
+def ps_rows():
     try:
-        out = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "args="],
+        out = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "ppid=", "-o", "args="],
                              capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return {}
     rows = {}
     for line in out.splitlines():
-        pid, _, args = line.strip().partition(" ")
-        if pid.isdigit():
-            rows[int(pid)] = args.strip()
+        parts = line.strip().split(None, 2)
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            rows[int(parts[0])] = (int(parts[1]), parts[2].strip() if len(parts) > 2 else "")
     return rows
+
+
+def ps_table():
+    return {pid: args for pid, (_, args) in ps_rows().items()}
+
+
+def descendants(rows, pid):
+    kids = {}
+    for child, (parent, _) in rows.items():
+        kids.setdefault(parent, []).append(child)
+    found, todo = [], [pid]
+    while todo:
+        for child in kids.get(todo.pop(), []):
+            if child not in found and child != pid:
+                found.append(child)
+                todo.append(child)
+    return found
 
 
 def recorded_launchers(root, table):
@@ -490,9 +513,15 @@ def main(root):
         if is_runner_launcher(table.get(pid)):
             _signal(pid, signal.SIGKILL)
     me = os.getpid()
-    for pid, args in table.items():
+    rows = ps_rows()
+    victims = []
+    for pid, (_, args) in rows.items():
         if pid != me and is_runner_harness(args, root):
-            _signal(pid, signal.SIGKILL, group=True)
+            victims.append((pid, [] if os.getpgid(pid) == pid else descendants(rows, pid)))
+    for pid, kids in victims:
+        _signal(pid, signal.SIGKILL, group=True)
+        for kid in kids:
+            _signal(kid, signal.SIGKILL)
     time.sleep(1)
     table = ps_table()
     left = sum(1 for pid, args in table.items()
@@ -511,13 +540,13 @@ set -u
 ROOT="${1:?results root}"
 # SIGTERM first: blind_case_batch stashes the ground-truth table and only puts
 # it back in a finally. SIGKILL skips that and leaves the answer key hidden,
-# which silently breaks the next grading run.
-pkill -TERM -f '[b]lind_case_batch.py' 2>/dev/null || true
+# which silently breaks the next grading run. The team driver is stopped the same way.
+pkill -TERM -f '[b]lind_case_batch.py|[t]eam_driver.py' 2>/dev/null || true
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  pgrep -f '[b]lind_case_batch.py' >/dev/null || break
+  pgrep -f '[b]lind_case_batch.py|[t]eam_driver.py' >/dev/null || break
   sleep 1
 done
-pkill -KILL -f '[b]lind_case_batch.py' 2>/dev/null || true
+pkill -KILL -f '[b]lind_case_batch.py|[t]eam_driver.py' 2>/dev/null || true
 # The launcher kills its harness tree and closes the record on SIGTERM, so it is stopped
 # first; only harnesses of this results root that outlive it are killed (see _STOP_RUNS).
 python3 - "$ROOT" <<'PYEOF'
@@ -542,7 +571,7 @@ else:
             print(f"LOST: neither {src} nor {dst} exists")
     os.remove(man)
 PYEOF
-echo "batches_left=$(pgrep -f '[b]lind_case_batch.py' | wc -l)"
+echo "batches_left=$(pgrep -f '[b]lind_case_batch.py|[t]eam_driver.py' | wc -l)"
 """
 
 
@@ -559,13 +588,14 @@ def abort_chunk(results_dir: str) -> str:
 
 
 def chunk_running() -> bool:
-    """True when a benchmark chunk is still working on Sheldon.
+    """True when a benchmark chunk (batch script or team driver) is still working on Sheldon.
 
     The bracket in `[b]lind_case_batch` keeps pgrep from matching the very
     shell that carries this pattern in its own command line -- without it the
     check reports RUNNING forever and the watchdog never launches anything.
     """
-    out = ssh_run("pgrep -f '[b]lind_case_batch' >/dev/null && echo RUNNING || echo IDLE")
+    out = ssh_run("pgrep -f '[b]lind_case_batch|[t]eam_driver' >/dev/null "
+                  "&& echo RUNNING || echo IDLE")
     return "RUNNING" in out
 
 

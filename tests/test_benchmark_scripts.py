@@ -128,6 +128,8 @@ def test_watchdog_abort_selects_only_the_runners_runs():
                 "/data/CASE1 --skill ailsa --headless --blind --model claude-opus-5-5 "
                 "--formula C6H6 --time-limit 3600 -- --append-system-prompt BLIND")
     assert stop["is_runner_launcher"](launcher)
+    interactive = launcher.replace("--headless", "--interactive")
+    assert stop["is_runner_launcher"](interactive)
     run_dir = f"{ROOT_SERIES}/CASE1/ailsa-runs/2026-11-28T1200Z_CASE1_ab12"
     extra = ["--append-system-prompt", "BLIND CASE EVALUATION."]
     new_run = " ".join(build_argv(
@@ -180,6 +182,8 @@ def test_watchdog_abort_signals_recorded_launchers_only(tmp_path):
         spawn("finished", shape, case="CASE3")
         (root / "CASE3" / "meta.json").write_text("{}")
         spawn("interactive", [*shape[:6], "--interactive"])
+        # An interactive team run: launcher shape with --interactive and a recorded pid.
+        spawn("team_launcher", [*shape[:6], "--interactive", *shape[7:]], case="CASE4")
         spawn("harness", ["-p", "/ailsa:case", "--settings",
                           f"{root}/CASE1/ailsa-runs/r1/hooks.json"], new_session=True)
         spawn("other_harness", ["-p", "/ailsa:case", "--settings",
@@ -189,8 +193,9 @@ def test_watchdog_abort_signals_recorded_launchers_only(tmp_path):
         out = sp.run([sys.executable, "-", str(root)], input=_load_watchdog()._STOP_RUNS,
                      capture_output=True, text=True, timeout=50)
         assert out.returncode == 0, out.stderr
-        assert "launchers_signalled=1" in out.stdout
+        assert "launchers_signalled=2" in out.stdout
         assert procs["launcher"].wait(timeout=10) == -15
+        assert procs["team_launcher"].wait(timeout=10) == -15
         assert procs["harness"].wait(timeout=10) == -9
         for name in ("lean", "finished", "interactive", "other_harness"):
             assert procs[name].poll() is None, name
@@ -199,6 +204,68 @@ def test_watchdog_abort_signals_recorded_launchers_only(tmp_path):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_watchdog_abort_kills_a_pane_harness_with_its_children(tmp_path):
+    """An interactive harness shares the pane's process group: it dies with its descendants,
+    the other run's harness and the foreign interactive process survive."""
+    import subprocess as sp
+
+    root = Path(os.path.realpath(tmp_path)) / "series"
+    child_pid = tmp_path / "child.pid"
+    parent_code = (
+        "import subprocess, sys, time\n"
+        "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"open({str(child_pid)!r}, 'w').write(str(c.pid))\n"
+        "time.sleep(60)\n"
+    )
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    foreign = ["ailsa", "run", "start", "/data/X", "--skill", "ailsa", "--interactive",
+               "--model", "m"]
+    procs = {}
+    try:
+        # Not started in a new session: not its own group leader.
+        procs["harness"] = sp.Popen([sys.executable, "-c", parent_code, "-p", "/ailsa:case",
+                                     "--settings", f"{root}/terpineol/ailsa-runs/r1/hooks.json"])
+        elsewhere = f"{tmp_path}/else/ailsa-runs/r/hooks.json"
+        procs["other"] = sp.Popen(sleeper + ["--settings", elsewhere])
+        procs["foreign"] = sp.Popen(sleeper + foreign)
+        end = time.monotonic() + 10
+        while not child_pid.exists() and time.monotonic() < end:
+            time.sleep(0.1)
+        time.sleep(0.3)
+        child = int(child_pid.read_text())
+        out = sp.run([sys.executable, "-", str(root)], input=_load_watchdog()._STOP_RUNS,
+                     capture_output=True, text=True, timeout=50)
+        assert out.returncode == 0, out.stderr
+        assert procs["harness"].wait(timeout=10) == -9
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.2)
+        else:
+            raise AssertionError("the harness's child survived")
+        assert procs["other"].poll() is None
+        assert procs["foreign"].poll() is None
+    finally:
+        for proc in procs.values():
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def test_watchdog_abort_and_chunk_check_see_the_team_driver(monkeypatch):
+    mod = _load_watchdog()
+    assert "[t]eam_driver.py" in mod._ABORT_SCRIPT
+    assert mod._ABORT_SCRIPT.count("[b]lind_case_batch.py|[t]eam_driver.py") >= 4
+    sent = []
+    monkeypatch.setattr(mod, "ssh_run", lambda cmd, timeout=60: sent.append(cmd) or "RUNNING\n")
+    assert mod.chunk_running()
+    assert "[t]eam_driver" in sent[0]
 
 
 def test_host_scripts_have_no_old_name():
