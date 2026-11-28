@@ -8,6 +8,9 @@ without its newline; the first event chains to ``sha256(run_id)``. Writers seria
 Honest scope: the chain makes accidental edits, truncation and out-of-band writes visible.
 It is tamper-evident, not tamper-proof: a writer who recomputes every hash is not detected
 (there is no secret key). Damaged tails are never truncated; the bytes stay as evidence.
+
+Events written by an actor of kind ``tool`` take their agent id from ``AILSA_AGENT_ID``, which
+the PreToolUse hook sets on Bash calls; invalid values are ignored.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import json
 import os
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,6 +41,16 @@ from ailsa.record.workspace import host_alias
 
 _TAIL_WINDOW = 64 * 1024
 _ACTOR_KEYS = ("kind", "name", "role", "agent_id", "model")
+AGENT_ID_ENV = "AILSA_AGENT_ID"
+AGENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$")
+
+
+def agent_id_from_env(env: Mapping[str, str] | None = None) -> str | None:
+    """The agent id the PreToolUse hook passed to this tool, if valid (this one variable only)."""
+    value = (os.environ if env is None else env).get(AGENT_ID_ENV)
+    if value is not None and AGENT_ID_RE.match(value):
+        return value
+    return None
 
 
 class RecordWriteRefused(Exception):
@@ -290,6 +303,9 @@ class LockedLog:
         utc: str | None = None,
         host: str | None = None,
     ) -> dict[str, Any]:
+        actor_out = {key: actor.get(key) for key in _ACTOR_KEYS}
+        if actor.get("kind") == "tool" and not actor_out["agent_id"]:
+            actor_out["agent_id"] = agent_id_from_env()
         return {
             "v": SCHEMA_VERSION,
             "seq": seq,
@@ -297,7 +313,7 @@ class LockedLog:
             "host": host or host_alias(),
             "run_id": self.run_id,
             "type": type,
-            "actor": {key: actor.get(key) for key in _ACTOR_KEYS},
+            "actor": actor_out,
             "span": span,
             "refs": list(refs or []),
             "payload": payload,

@@ -158,3 +158,68 @@ def test_require_run_without_run(workspace: Path, tmp_path: Path, monkeypatch) -
     assert result.exit_code == 0 and result.stdout == LINE
     assert result.stderr.startswith("ailsa: not recorded: no active run")
     assert result.stderr.count("\n") == 1
+
+
+def _actor_of_tool_call(run_dir: Path, monkeypatch, tmp_path: Path) -> dict:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run_dir))
+    assert _invoke(["rectest"]).exit_code == 0
+    return _tool_events(run_dir)[-1]["actor"]
+
+
+def test_agent_id_from_env_is_stamped(
+    workspace: Path, new_run, monkeypatch, tmp_path: Path
+) -> None:
+    _, run_dir = new_run
+    monkeypatch.setenv("AILSA_AGENT_ID", "alsd-engineer-0f3a")
+    actor = _actor_of_tool_call(run_dir, monkeypatch, tmp_path)
+    assert actor["agent_id"] == "alsd-engineer-0f3a"
+    assert actor["kind"] == "tool"
+
+
+def test_agent_id_main(workspace: Path, new_run, monkeypatch, tmp_path: Path) -> None:
+    _, run_dir = new_run
+    monkeypatch.setenv("AILSA_AGENT_ID", "main")
+    assert _actor_of_tool_call(run_dir, monkeypatch, tmp_path)["agent_id"] == "main"
+
+
+def test_agent_id_unset_is_null(workspace: Path, new_run, monkeypatch, tmp_path: Path) -> None:
+    _, run_dir = new_run
+    monkeypatch.delenv("AILSA_AGENT_ID", raising=False)
+    assert _actor_of_tool_call(run_dir, monkeypatch, tmp_path)["agent_id"] is None
+
+
+@pytest.mark.parametrize("bad", ["", "a b", "x;rm", "a" * 200])
+def test_agent_id_invalid_is_ignored(
+    workspace: Path, new_run, monkeypatch, tmp_path: Path, bad: str
+) -> None:
+    _, run_dir = new_run
+    monkeypatch.setenv("AILSA_AGENT_ID", bad)
+    assert _actor_of_tool_call(run_dir, monkeypatch, tmp_path)["agent_id"] is None
+
+
+@pytest.mark.parametrize("kind", ["hook", "launcher", "agent", "human"])
+def test_agent_id_only_for_tool_actors(
+    workspace: Path, new_run, monkeypatch, kind: str
+) -> None:
+    from ailsa.record.log import append_event
+
+    _, run_dir = new_run
+    monkeypatch.setenv("AILSA_AGENT_ID", "someone")
+    payload = {"code": "c", "message": "m"}
+    ev = append_event(run_dir, "warning.raised", payload, actor={"kind": kind})
+    assert ev["actor"]["agent_id"] is None
+
+
+def test_agent_id_preset_is_kept(workspace: Path, new_run, monkeypatch) -> None:
+    from ailsa.record.log import append_event
+
+    _, run_dir = new_run
+    monkeypatch.setenv("AILSA_AGENT_ID", "other")
+    ev = append_event(
+        run_dir,
+        "warning.raised",
+        {"code": "c", "message": "m"},
+        actor={"kind": "tool", "name": "t", "agent_id": "named"},
+    )
+    assert ev["actor"]["agent_id"] == "named"
