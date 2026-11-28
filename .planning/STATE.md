@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-11-28T22:17:59.231Z"
+last_updated: "2026-11-28T22:24:24.956Z"
 last_activity: 2026-11-28
 progress:
   total_phases: 11
@@ -25,7 +25,7 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 107 (evaluation-bench-and-team-mode-spike) — EXECUTING
-Plan: 2 of 10
+Plan: 3 of 10
 Status: Ready to execute
   the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
@@ -1240,6 +1240,7 @@ PROV-01 re-analysis: 37.86 ppm is a CH, so the gate was reporting a wrong input 
 | 261013-knr | CSP5 vs the current COCONUT 13C predictions (sample) and a held-out NMRShiftDB2 set | 2026-10-13 | 75dc9a2 | [261013-knr-csp5-13c-comparison-on-coconut](./quick/261013-knr-csp5-13c-comparison-on-coconut/) |
 | Phase 105 P09 | 22min | 2 tasks | 12 files |
 | Phase 107 P01 | 15min | 2 tasks | 6 files |
+| Phase 107 P02 | 25min | 3 tasks | 4 files |
 
 ### Strategic Reference
 
@@ -1249,7 +1250,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-11-28T22:17:55.272Z
+Last session: 2026-11-28T22:24:20.073Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
