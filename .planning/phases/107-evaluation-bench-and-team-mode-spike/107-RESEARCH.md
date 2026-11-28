@@ -491,18 +491,27 @@ tmux new-session -d -s "ailsa-bench-$CASE" -x 200 -y 50 \
 | A9 | Eligibility predicate (HSQC + HMBC present) matches how `experiments` strings are written | EVAL-01 | Draw script test on the real index decides; adjust predicate |
 | A10 | Cold DB `max(rowid)` cost on another Mac stays below a minute | Parity | Use `sqlite_sequence` only for the two big tables; keep `--deep` opt-in |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All seven questions were resolved during planning (orchestrator decisions of 2026-11-28, within the CONTEXT's discretion). Each carries its resolution inline; the plans implement it.
 
 1. **Do named background subagents message each other in `claude -p`?**
    - Known: `SendMessage` does not need teams; named subagents are addressable; specialists currently lack `SendMessage` in their tool lists; `-p` waits for background subagents up to a ceiling.
    - Unclear: concurrent peer messaging in `-p` (docs silent).
    - Recommendation: one or two runs per D-05a with the real agent bodies plus `SendMessage`; record the outcome as spike data either way.
+   - RESOLVED: answered empirically by the named-helper smoke run (Plan 07) and the targeted gating runs of route (a) (Plan 08); the observed answer is recorded in `107-SPIKE.md` § Observed mechanics.
 2. **Does a pre-trusted parent folder remove the trust dialog under the launcher?** Recommendation: observe on route (b) run 1; fall back to a driver-answered dialog.
+   - RESOLVED: the driver answers the dialog when it appears (Plan 05); whether it appeared is observed in the team smoke run (Plan 07) and the gating runs (Plan 08) and recorded in `107-SPIKE.md`.
 3. **Exclusion list scope** (30 datasets from the log check vs the 9-10 documented in the repo): recommended 30 + CASE1-9 series, owner to confirm because it shapes the pool.
+   - RESOLVED: exclude the union of the 30 log-check datasets (both "not blind" and "weaker hints"), the retired dataset, the leaked-not-run dataset and the CASE1-9 series (Plan 04).
 4. **Unsolved cases that were `NO_RESULT`:** cap or not (recommended ≤ 1/3 of the unsolved).
+   - RESOLVED: runs without a result are capped at one third of the unsolved cases in the sample (at most 4 of 13; Plan 04).
 5. **Fail vs warn on library patch-level differences** in parity (recommended fail with allow-list).
+   - RESOLVED: fail on any difference, including library patch levels and the Python version; no allow-list in code; waivers only through an explicit command-line option naming the field, printed as WAIVED and recorded in the JSON (Plan 03). This differs from the recommendation's built-in allow-list.
 6. **Spike model:** Sonnet 5.5 for the three gating runs plus one confirmation run on the benchmark model (recommended) vs all-benchmark-model.
+   - RESOLVED: all D-07 gating runs use Opus 5.5 (`claude-opus-5-5`, the model Phase 110 will use); Sonnet is used only for smoke runs, which never count toward D-07 (Plans 07, 08). This differs from the recommendation because team formation and messaging are model behaviour, so a verdict obtained on another model would not carry over.
 7. **Is the third route (`claude --bg`) worth one probe run?** Not requested in D-05; mention to owner only if tmux fails D-07.
+   - RESOLVED: no probe run in this phase; `claude --bg` appears only as an option in the prepared owner decision (D-08 checkpoint, Plan 09) if the tmux route fails.
 
 ## Environment Availability
 
