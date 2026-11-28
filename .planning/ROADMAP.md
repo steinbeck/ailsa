@@ -459,7 +459,19 @@ Plans:
   3. A parity check compares the Mac and the compute host (reference DB schema, fragment DB, LSD version, Claude Code version) and fails loudly on any difference.
   4. A spike on two or three small datasets decides the route for unattended team runs — named subagents messaging each other in `claude -p`, or a remotely driven interactive session — and its mechanics report shows real messages between specialists in an unattended run.
 
-**Plans**: TBD
+**Plans**: 10 plans in 6 waves (planned 2026-11-28; executed on one checkout)
+
+Plans:
+- [ ] 107-01-PLAN.md — tool events carry the agent id (PreToolUse hook passes it to the ailsa tools)
+- [ ] 107-02-PLAN.md — mechanics report from the run record (`ailsa run mechanics`, table, unattended-run gate)
+- [ ] 107-03-PLAN.md — parity check Mac vs compute host (`ailsa parity`, explicit waivers, loud failure)
+- [ ] 107-04-PLAN.md — seeded stratified draw of the private evaluation sample and the spike datasets
+- [ ] 107-05-PLAN.md — interactive team runner, launcher `--result-file`, tmux driver for unattended team runs
+- [ ] 107-06-PLAN.md — watchdog drives and stops interactive runs, parity preflight; headless named-helper variant
+- [ ] 107-07-PLAN.md — Sheldon gate, first real parity check, Claude Code version check, smoke runs of both routes
+- [ ] 107-08-PLAN.md — gating runs: three per route on the spike datasets with the benchmark model
+- [ ] 107-09-PLAN.md — route decision from the gate results; owner decision only if no route passed
+- [ ] 107-10-PLAN.md — docs (run record, benchmark, runner and watchdog READMEs), todo closed, final gate
 
 #### Phase 108: Foundation
 
