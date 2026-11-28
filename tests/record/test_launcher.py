@@ -805,3 +805,23 @@ def test_default_run_has_one_attempt(claude: Path, dataset: Path, tmp_path: Path
     assert res["attempts"] == 1
     assert _attempts(res["run_dir"], "run.attempt.started") == [1]
     assert len(_calls(tmp_path)) == 1
+
+
+def test_result_file_written_with_the_printed_result(
+    claude: Path, dataset: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    res = _result(
+        _start(dataset, "--model", "haiku", "--headless", "--time-limit", "30",
+               "--result-file", "launch.json")
+    )
+    assert json.loads((tmp_path / "launch.json").read_text()) == res
+
+
+def test_result_file_written_on_refusal(claude: Path, dataset: Path, tmp_path: Path) -> None:
+    assert CliRunner().invoke(run, ["init", str(dataset), "--no-views"]).exit_code == 0
+    target = tmp_path / "refused.json"
+    res = _start(dataset, "--model", "haiku", "--blind", "--result-file", str(target))
+    assert res.exit_code == 2
+    data = json.loads(target.read_text())
+    assert data["exit_code"] == 2 and "--allow-prior-runs" in data["error"]

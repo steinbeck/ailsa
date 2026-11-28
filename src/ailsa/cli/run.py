@@ -539,6 +539,13 @@ def finalize_cmd(
     help="Harness executable to run (default: the harness name on PATH). The binary that ran "
     "and its --version are recorded with every attempt.",
 )
+@click.option(
+    "--result-file",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Also write the result JSON to this file (interactive runs: stdout belongs to the "
+    "terminal UI).",
+)
 @_format_option
 @click.argument("extra", nargs=-1, type=click.UNPROCESSED)
 def start_cmd(
@@ -562,6 +569,7 @@ def start_cmd(
     resume_attempts: int,
     deadline: int | None,
     harness_bin: Path | None,
+    result_file: Path | None,
     fmt: str,
     extra: tuple[str, ...],
 ) -> None:
@@ -571,8 +579,11 @@ def start_cmd(
     (--dangerously-skip-permissions) inside the run's own work folder; the dataset is added
     as a readable folder.
     """
+    from ailsa.record.fsutil import atomic_write_json
     from ailsa.record.launcher import LauncherError, launch, prepare_run
 
+    if result_file is not None:
+        result_file = result_file.absolute()  # the harness may change folders
     try:
         prepared = prepare_run(
             dataset,
@@ -599,10 +610,14 @@ def start_cmd(
         )
     except LauncherError as exc:
         click.echo(f"ailsa: {exc}", err=True)
+        if result_file is not None:
+            atomic_write_json(result_file, {"error": str(exc), "exit_code": 2})
         raise SystemExit(2) from None
     for warning in prepared["warnings"]:
         click.echo(f"ailsa: warning: {warning}", err=True)
     result = launch(prepared)
+    if result_file is not None:
+        atomic_write_json(result_file, result)
     _emit(
         result,
         fmt,
