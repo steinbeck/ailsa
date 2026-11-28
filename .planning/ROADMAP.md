@@ -319,10 +319,13 @@ a skill ships with the CLI it calls).
   1. `ailsa case scan/setup/check/edit/solve/rank/report` run a dataset end to end; all state is in
      `analysis/problem.json` with the source peak of every correlation and the reason for every
      edit; the LSD input is generated, never hand-written.
+
   2. `ailsa skill install ailsa-lite --target opencode|claude` installs the skill matching the
      installed CLI; the skill passes the format, size, hygiene and command-contract tests.
+
   3. The commands alone (no model) put the true structure at rank 1 on the development datasets
      where the atom table is right; failures are listed with their cause.
+
   4. A small model (proxy: a small Claude model) follows the skill to a report without help.
   5. The partner lab has an install and run guide (`docs/AILSA-LITE.md`).
 
@@ -349,6 +352,7 @@ heteroatom-hybridisation and multiplicity variants, carbons seen only in 2D spec
 **Plans**: 15 plans in 15 waves (planned 2026-11-27; strictly sequential on one checkout)
 
 Plans:
+
 - [x] 106-01-PLAN.md — local baseline tag; `ailsa skill install` installs the command skill by copy or link, removes only old symlinks
 - [x] 106-02-PLAN.md — rule-inventory tool (private output) with positive and negative controls
 - [x] 106-03-PLAN.md — one mechanical commit moves the skill into `src/ailsa/skills/ailsa/` as `/ailsa:*` and `ailsa-*`, supervisor removed, tests repointed; link install on vitus
@@ -383,19 +387,25 @@ view stay untouched here.
 one workspace folder per run outside the data (D4); tool steps and the final declaration first,
 full decision recording only after measuring its effect on accuracy (D15).
 **Success criteria** (the R0a exit of the specification):
+
   1. A lean run (α-terpineol, small Claude model in Claude Code) leaves a valid record: manifest,
      append-only event log with hash chain, typed results and an explicitly declared result, in a
      workspace folder outside the dataset. (Team and headless runs: Phase 106.2.)
+
   2. A run whose agent hand-formats its ranking ends "stopped before a result (inferred)", never as
      a success.
+
   3. Hooks record prompt submissions, permission waits, subagent starts and stops, messages between
      agents, compaction and a heartbeat, independent of model compliance; harnesses without hooks
      show these items as "not recorded".
+
   4. `ailsa run render` turns a record into its Markdown view.
   5. A solver run on another host, if any, is recorded with host and LSD version.
+
 **Plans**: 20 plans in 8 waves (planned 2026-11-24)
 
 Plans:
+
 - [x] 106.1-01-PLAN.md — lazy CLI startup (REC-04 prerequisite) and the four new command groups
 - [x] 106.1-02-PLAN.md — hook payload spike on Sheldon; scrubbed real fixtures; open hook questions answered
 - [x] 106.1-03-PLAN.md — public example dataset: processing and BMRB download scripts, credit (D-15)
@@ -425,15 +435,20 @@ leave the same record as lean runs.
 **Requirements**: the frontier-skill side of release R0a (REC-03 for both skills, REC-25 per agent);
 decisions in `106.1-CONTEXT.md`.
 **Success Criteria** (what must be TRUE):
+
   1. A team run and a headless run each leave a valid record (manifest, hash-chained event log,
      typed results, declared result) in a workspace folder outside the dataset.
+
   2. The skill creates the record as its first step when started by slash command, uses the note
      command for prose, and ends with `ailsa run finalize`; `CASE-PROGRESS.md` and
      `final_results.md` are renderings.
+
   3. The old web view (`ailsa webview`, its package code and the skill's auto-launch) is removed.
+
 **Plans**: 12 plans in 9 waves (planned 2026-11-27; executed one after another on one checkout)
 
 Plans:
+
 - [x] 106.2-01-PLAN.md — package: model reports joined per agent, teammate names recorded, frontier skill version and installed files in the environment record
 - [x] 106.2-02-PLAN.md — coordinator creates the record first, notes every message, declares or closes every run; run-record reference; web-view launch, timing and dataset manifest removed from the skill
 - [x] 106.2-03-PLAN.md — launcher starts the frontier skill (`--skill ailsa`) and resumes a headless run inside one record (`--resume-attempts`, `--deadline`)
@@ -462,15 +477,32 @@ Plans:
 **Plans**: 10 plans in 6 waves (planned 2026-11-28; executed on one checkout)
 
 Plans:
+**Wave 1**
+
 - [ ] 107-01-PLAN.md — tool events carry the agent id (PreToolUse hook passes it to the ailsa tools)
 - [ ] 107-02-PLAN.md — mechanics report from the run record (`ailsa run mechanics`, table, unattended-run gate)
 - [ ] 107-03-PLAN.md — parity check Mac vs compute host (`ailsa parity`, explicit waivers, loud failure)
 - [ ] 107-04-PLAN.md — seeded stratified draw of the private evaluation sample and the spike datasets
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 107-05-PLAN.md — interactive team runner, launcher `--result-file`, tmux driver for unattended team runs
 - [ ] 107-06-PLAN.md — watchdog drives and stops interactive runs, parity preflight; headless named-helper variant
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 107-07-PLAN.md — Sheldon gate, first real parity check, Claude Code version check, smoke runs of both routes
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 107-08-PLAN.md — gating runs: three per route on the spike datasets with the benchmark model
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 107-09-PLAN.md — route decision from the gate results; owner decision only if no route passed
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
 - [ ] 107-10-PLAN.md — docs (run record, benchmark, runner and watchdog READMEs), todo closed, final gate
 
 #### Phase 108: Foundation

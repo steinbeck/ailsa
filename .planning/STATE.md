@@ -2,16 +2,15 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: ready_to_plan
-last_updated: 2026-11-24T22:57:27.737Z
-last_activity: 2026-11-28 -- Phase 107 context gathered
+status: executing
+last_updated: "2026-11-28T22:14:45.590Z"
+last_activity: 2026-11-28 -- Phase 107 planning complete
 progress:
   total_phases: 11
-  completed_phases: 3
-  total_plans: 36
-  completed_plans: 36
-  percent: 18
-stopped_at: Phase 107 context gathered — next /gsd-plan-phase 107
+  completed_phases: 5
+  total_plans: 73
+  completed_plans: 63
+  percent: 45
 ---
 
 # lucy-ng State
@@ -27,12 +26,12 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 
 Phase: 107 (evaluation-bench-and-team-mode-spike) — CONTEXT GATHERED 2026-11-28
 Plan: not planned yet
-Status: next `/gsd-plan-phase 107`. Owner decisions in `phases/107-…/107-CONTEXT.md`: no re-run of
+Status: Ready to execute
   the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldon gate green
+Last activity: 2026-11-28 -- Phase 107 planning complete
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -53,10 +52,13 @@ Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldo
    itself, closed after finalize, verify clean). **Next:** `/gsd-discuss-phase 107` (the team-route
    todo `todos/pending/2026-11-28-team-run-recording-gap.md` belongs there). Still open from before:
    the June todo naming a benchmark answer (item 0 below) and the two laptop commands.
+
    - Sheldon checkouts (`/mnt/raid_drive/chris/lucy-ng`, area `/mnt/raid_drive/chris/ailsa-106.1/repo`)
      at `7d24938` (code identical to HEAD; later commits are docs only).
+
    - Fixed on the way: `core.hooksPath` pointed at the laptop's path (`/Users/steinbeck/...`), so the
      pre-commit hook never ran on vitus; unset 2026-11-28 (default `.git/hooks` works on both).
+
    - Small open items: runner finds the formula file only as lower-case `molecular-formula.txt`;
      `CLAUDE_CONFIG_DIR` not honoured by transcript copy and
      `ailsa skill install` (launcher refuses the frontier skill when it is set).
@@ -68,15 +70,18 @@ Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldo
    below and in `phases/106-freeze-rename-and-restructure-the-skill/` (VERIFICATION, HUMAN-UAT,
    REVIEW-FIX). Nothing running (Sheldon idle from our side; acceptance results in
    `/mnt/raid_drive/chris/case-uat-results-106/`).
+
    - **Laptop, still to do there (not reachable from vitus):**
      `~/Dropbox/develop/lucy-ng/.venv/bin/ailsa skill install ailsa --target claude --link` and
      `cd ~/Dropbox/Documents/Projects/Claude-Code\ Session-Manager && ./claude-md-verteilen.sh`.
+
    - **Open decision for the user:** the June todo
      `todos/pending/2026-06-25-case4-azulene-regiochemistry-enumeration-gap.md` names, in its title and
      text, a compound that is the answer of two benchmark datasets (both already counted non-blind).
      That breaks the rule "no compound identities in tracked files". Scrubbing it (generic title, keep
      the task) makes the current tree clean; git history keeps the name anyway. Leaving it costs
      nothing but keeps the breach visible. Recommendation: scrub it in the next working session.
+
    - **Traps from the 106 run:** (1) an `rm` attempted by a subagent raised a permission prompt that
      stalled the unattended run for 12 h; every subagent prompt now forbids rm/rmdir/git clean.
      (2) `prompt_answer_scan.py` exits 0 even with hits — read its output before any push, never
@@ -103,6 +108,7 @@ Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldo
        `ailsa-terpineol`, still open, idle). Publish it as a private Artifact (allowed: public data and
        molecule; credit BMRB bmse000667 and carry the data-use notice). Then prepare the paper-prototype
        sessions with two or three chemists and one NMR facility person.
+
     2. **Phase 106 context gathered 2026-11-26** (`phases/106-freeze-rename-and-restructure-the-skill/106-CONTEXT.md`,
        all recommendations accepted: model reported not compared; rationale instead of capitals; no
        named compounds in examples; team flow only reordered; skill moves into the package with
@@ -135,9 +141,11 @@ Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldo
        (`docs/SKILLS.md`). Afterwards 106.2 (frontier skill writes the record, team + headless proof,
        old web view removed). Four older decisions from the rebuild plan (paper timing, ablation arms,
        figshare re-upload, fragment DB) belong to Phases 108/110 — serve them fully there.
+
     - **Pushed 2026-11-25** (user: "alles Pushen"), including the faulon-bridge fix: `lsd2sml.py` now
       drops grouped correlations with a warning instead of splitting them into mandatory peaks.
       Known limit left as is: it reads proton shifts only in the comment form `(H 5.375)`.
+
     - **Nothing running.** On Sheldon only the idle tmux session `ailsa-terpineol` (Opus example run,
       finished); its old web-view server and a runaway `cat` from an earlier loop test were killed
       2026-11-24.
@@ -151,18 +159,23 @@ Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldo
       `.planning/research/webview-redesign/prototype/` (README there). It has the chemist and expert
       views, zoomable spectra, a replay of the run, a Team section with every agent message, and the
       data-use notice.
+
     - **Phase 106.1 "Run record core" inserted (2026-11-24):** this is release R0a of the spec, and the
       roadmap entry carries its goal and success criteria.
+
       - **Context gathered 2026-11-24** (`phases/106.1-run-record-core/106.1-CONTEXT.md`, commit
         `92c45e2`).
+
       - Split: 106.1 covers the package, the hooks and the lean skill, and starts now without waiting
         for the rename. The new **Phase 106.2** wires the renamed frontier skill, proves team and
         headless runs, and removes the old web view.
+
       - Further decisions: workspace `~/ailsa-runs`, settable by an env variable or config (Sheldon:
         RAID); blind start refused if an earlier run on the same dataset exists; launcher
         `ailsa run start` plus a first skill step; warnings instead of aborts on bookkeeping gaps;
         an agent working corner; a note command for prose. Acceptance: one lean α-terpineol run with
         a small Claude model on Sheldon.
+
       - **COMPLETE and verified 2026-11-24** (20 plans, `106.1-VERIFICATION.md` passed 5/5, all 29
         REC requirements). New: `src/ailsa/record/`, `ailsa run init|note|status|verify|render|index|
         finalize|close|start|hooks`, `ailsa spectra export`, `ailsa peaks decide`, `ailsa model import`,
@@ -171,46 +184,60 @@ Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldo
         baseline (webview extra missing). Acceptance (owner approved): haiku lean run on α-terpineol,
         clean record, rank 1 correct (2 of 3 runs). Separate Sheldon area `/mnt/raid_drive/chris/ailsa-106.1/`
         (own venv incl. pinned hosegen), runs in `/mnt/raid_drive/chris/ailsa-runs`.
+
       - `host_alias` set 2026-11-25 in `~/.config/ailsa/config.json` on vitus (`vitus`) and Sheldon
         (`sheldon`, plus `workspace` = `/mnt/raid_drive/chris/ailsa-runs`). Open: todo for the 2D picker
         crash on empty spectra.
+
       - **Next: Phase 106 (skill rename), then 106.2 (frontier skill writes the record).**
     - **Public example run (D18: α-terpineol, BMRB bmse000667): DONE 2026-11-24, solved de novo** in
       58 min (3 iterations, 336 → 20 → 1 solution, 13C MAE 0.68 ppm). Copy on vitus:
       `~/Dropbox/develop/data/nmrdata/ailsa-example-terpineol/terpineol-run-2026-11-24/`; the tmux
       session on Sheldon is left open (its transcript feeds the prototype's Team section).
+
       - Interactive session on Sheldon (tmux `ailsa-terpineol`, launcher
         `/mnt/raid_drive/chris/ailsa-example/launch-terpineol.sh`), de novo, Opus 5.5 xhigh, legacy
         files only (no run record: it used the old frontier skill).
+
     - **Dataset:**
       - BMRB holds only FIDs. They were processed with nmrglue by `process_fid.py`, now in the repo at
         `scripts/example-terpineol/` with `download_bmrb.py` and the BMRB credit (citation checked
         2026-11-24 against doi 10.1093/nar/gkac1050).
+
       - The valid output is `~/Dropbox/develop/data/nmrdata/ailsa-example-terpineol/run-data-v3`;
         `run-data` and `run-data-v2` are discarded attempts.
+
       - Referencing: 1H on TMS, 13C on acetone-d6. The HSQC is in magnitude mode, because the edited
         phase could not be phased reliably with 128 increments; the title says so, and multiplicities
         come from DEPT.
+
       - BMRB names no formal licence, only asks to be acknowledged: raw data stay out of the repo.
     - **Traps:**
       - nmrglue and TopSpin reference via `SF` (SR folded in), not `OFFSET`.
       - Never copy text fields from template `procs` files: they leaked "CDCl3", "HMBC" and
         "[REDACTED]" into the new data.
+
       - Sheldon's venv is built with uv (`uv pip install --python .venv/bin/python -e .`), not pip.
       - Claude Code on Sheldon needed `/login`; the login URL was read with `tmux capture-pane` and
         handed over as a file. Opus 5.5 needs Claude Code ≥ 2.1.280, and a session restart activates
         an update.
+
       - Headless Chrome clamps windows below about 500 px. For phone widths use
         `impeccable shot "file://…#route" --viewport 390x844`.
+
       - GSD state tools (`state.record-session`, `state.planned-phase`, `phase.insert`) mangle this
         file (blank lines inside nested lists, wrong status/next phase) and put inserted roadmap
         entries in the wrong place: check `git diff` after each, revert and edit by hand.
+
       - Run GSD executors sequentially on the main checkout, not in worktrees: the venv's editable
         install points at the main `src/`, and `python -I` subprocesses ignore `PYTHONPATH`.
+
       - `tests/record` alone now takes ~70 s on vitus: run subsets locally, the whole suite on Sheldon
         (separate area `/mnt/raid_drive/chris/ailsa-106.1/`, never the main Sheldon checkout).
+
       - Fresh venvs lack hosegen (prediction/ranking fail, the lean skill's pre-check stops the run):
         `uv pip install --no-deps git+https://github.com/Ratsemaat/HOSE_code_generator.git@e4ae6c9a103e29e49d678d3bd7d73190274e11ee`.
+
       - The old web view runs as `ailsa webview _run`, not `webview serve` — search for both.
       - Run the code review before declaring a GSD phase done: in 106.1 it found 7 critical defects
         after all plans and the acceptance had passed.
