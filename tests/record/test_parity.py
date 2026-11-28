@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import platform
 import sqlite3
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from ailsa.record import env, parity
+from tests.record._fake_ssh import install_fake_ssh
 from tests.record.conftest import make_shim
 
 
@@ -130,3 +133,133 @@ def test_code_tree_hash(
     fp = parity.fingerprint(database=tmp_path / "n.db", fragments=tmp_path / "m.db", **shims)
     assert len(fp["code"]["tree_hash"]) == 40
     assert fp["code"]["dirty"] is False
+
+
+# ---------------------------------------------------------------- comparison
+
+
+def _fp(**over: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "schema": 1,
+        "host": {"system": "Darwin", "machine": "x86_64"},
+        "code": {"tree_hash": "a" * 40, "dirty": False},
+        "python": {"version": "3.12.15", "executable": "~/venv/bin/python"},
+        "libraries": {"rdkit": "2026.03.5", "numpy": "2.0.0"},
+        "tools": {
+            "claude": {"version": "2.1.332", "path": "/x/claude", "sha256": "1"},
+            "lsd": {"version": "3.5.3", "path": "/x/LSD", "sha256": "2"},
+            "outlsd": {"present": True, "path": "/x/outlsd", "sha256": "3"},
+        },
+        "skill": {"files": {"INDEX.md": "h"}},
+        "database": {
+            "present": True,
+            "path": "~/db",
+            "user_version": 0,
+            "page_size": 4096,
+            "page_count": 10,
+            "schema_meta": {"schema_version": "3"},
+            "ddl_sha256": "d" * 64,
+            "max_rowid": {"compounds": 5},
+            "samples": {"compounds": "s" * 64},
+            "empty_tables": [],
+        },
+        "fragments": {"present": True, "max_rowid": {"frag": 7}},
+    }
+    for dotted, value in over.items():
+        node = base
+        *parents, last = dotted.split(".")
+        for p in parents:
+            node = node[p]
+        node[last] = value
+    return base
+
+
+def _fails(diffs: list[parity.Difference]) -> list[str]:
+    return [d.field for d in diffs if d.severity == "FAIL"]
+
+
+def test_identical_has_no_fail() -> None:
+    assert _fails(parity.compare(_fp(), _fp())) == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("tools.lsd.version", "3.4.9"),
+        ("fragments.present", False),
+        ("libraries.rdkit", "2026.03.3"),
+        ("python.version", "3.12.12"),
+        ("database.max_rowid.compounds", 6),
+    ],
+)
+def test_compare_exit_codes(field: str, value: Any) -> None:
+    diffs = parity.compare(_fp(), _fp(**{field: value}))
+    assert _fails(diffs) == [field]
+    assert parity.result_exit_code(diffs, None) == 1
+    waived = parity.compare(_fp(), _fp(**{field: value}), waive=(field,))
+    assert [d.severity for d in waived if d.field == field] == ["WAIVED"]
+    assert parity.result_exit_code(waived, None) == 0
+
+
+def test_unknown_waiver_refused() -> None:
+    with pytest.raises(ValueError, match="no.such.field"):
+        parity.compare(_fp(), _fp(), waive=("no.such.field",))
+
+
+def test_table_missing_on_one_side_fails() -> None:
+    remote = _fp()
+    del remote["database"]["max_rowid"]["compounds"]
+    remote["database"]["max_rowid"]["other"] = 1
+    assert set(_fails(parity.compare(_fp(), remote))) == {
+        "database.max_rowid.compounds",
+        "database.max_rowid.other",
+    }
+
+
+def test_info_fields_never_fail() -> None:
+    remote = _fp(**{"host.system": "Linux", "tools.lsd.sha256": "zz", "python.executable": "/o"})
+    remote["database"]["path"] = "/other"
+    diffs = parity.compare(_fp(), remote)
+    assert _fails(diffs) == []
+    assert {d.severity for d in diffs} == {"INFO"}
+
+
+def test_warnings_do_not_fail() -> None:
+    local = _fp(**{"database.empty_tables": ["bond_pair_stats"], "code.dirty": True})
+    remote = _fp(**{"fragments": {"present": False}, "database.page_count": 11})
+    remote["skill"] = {"files": None}
+    warns = parity.warnings(local, remote)
+    text = " | ".join(w.message for w in warns)
+    assert "bond_pair_stats" in text
+    assert "no fragment DB" in text
+    assert "dirty" in text
+    assert "page_count" in text
+    assert "no frontier skill" in text
+    assert parity.result_exit_code(warns, None) == 0
+
+
+def test_probe_error_is_exit_two() -> None:
+    assert parity.result_exit_code([], "boom") == 2
+
+
+def _fake_remote_ailsa(root: Path, fingerprint: dict[str, Any]) -> Path:
+    payload = root / "fp.json"
+    payload.write_text(json.dumps(fingerprint))
+    script = root / "bin" / "ailsa"
+    script.write_text(f'#!/bin/sh\ncat "{payload}"\n')
+    script.chmod(0o755)
+    return script
+
+
+def test_remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "remote"
+    ssh_bin = install_fake_ssh(tmp_path / "sshbin", root)
+    monkeypatch.setenv("PATH", f"{ssh_bin}:/usr/bin:/bin")
+    script = _fake_remote_ailsa(root, _fp())
+    assert parity.check_remote("sheldon", str(script)) == _fp()
+    with pytest.raises(parity.ProbeError):
+        parity.check_remote("unreachable", str(script))
+    with pytest.raises(parity.ProbeError, match="absolute"):
+        parity.check_remote("sheldon", "ailsa")
+    with pytest.raises(parity.ProbeError):
+        parity.check_remote("bad alias;", str(script))
