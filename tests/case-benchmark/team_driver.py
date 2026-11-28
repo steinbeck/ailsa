@@ -1,20 +1,40 @@
-"""Unattended driver for interactive team runs (core: start, dialogs, completion, nudges, end).
+"""Unattended driver for interactive team runs (D-05 route b), batch operation.
 
-Each case runs ``blind_case_team.sh`` inside a fresh detached tmux session. The driver answers
-the workspace-trust dialog, watches the run record, types ``/exit`` once the run is settled and
-ends the launcher by a bounded fallback when ``/exit`` does not. Every key typed into the
-session and every forced step is recorded in the result dict (written as ``driver.json`` by the
-batch entry), because the D-07 gate reads those records.
+Runs each case as an interactive team run: ``blind_case_team.sh`` starts inside a fresh
+detached tmux session, the driver answers the workspace-trust dialog, watches the run record,
+types ``/exit`` once the run is settled, waits for the launcher to copy transcripts and render,
+sweeps the leftover processes of that run only, and writes post-run evidence next to the run.
+
+Usage:
+  python team_driver.py caseA caseB ...                 # explicit list of dataset folder names
+  python team_driver.py caseA -k 2 --mode smoke --results /abs/path/outside/any/repo
+Env:
+  CASE_DATA_DIR        (required) dir containing the dataset folders
+  CLAUDE_MODEL         (required) model id; a results root holding runs of another model is
+                       refused
+  CLAUDE_BIN           (required) absolute path of the pinned Claude Code binary
+  CASE_RESULTS_DIR     results root (default as blind_case_batch.py); it must lie outside any
+                       repository, because the harness loads the CLAUDE.md of every parent
+  CASE_RUN_TIME_LIMIT_S  time limit of one run in seconds (default 9000)
+  CASE_PROJECT_DIR     ailsa repo root; its .venv/bin/ailsa is used when present
+  CASE_ANSWERKEY_PATHS / CASE_STASH_DIR   optional lockout, as in blind_case_batch.py
+
+Post-run evidence per case, in <results>/<case>/: ``driver.json`` (always, with ``terminal``
+and ``end_reason``; nudges typed into the session are recorded there with time and text and
+are counted by the D-07 gate, which fails any nudged run), ``mechanics.json``, ``mechanics.md``.
+``<results>/summary.tsv`` lists all cases. Cases with ``meta.json`` or a terminal
+``driver.json`` are skipped on a re-run.
 
 Process safety (the compute host is shared): the driver signals only the pid it read from the
 run's own ``launcher.pid`` after re-checking that the process still looks like this case's
-interactive launcher, plus (Plan sweep) descendants it saw below that launcher and harnesses
-carrying this run's exact ``--settings <run_dir>/hooks.json``. It never matches processes by
-name alone.
+interactive launcher, descendants it saw below that launcher (same pid and identical
+arguments) and harnesses carrying this run's exact ``--settings <run_dir>/hooks.json``. It never
+matches processes by name alone.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -22,8 +42,11 @@ import secrets
 import shlex
 import signal
 import subprocess
+import sys
+import threading
 import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,6 +56,11 @@ from ailsa.record.events import EVENTS, FINISHED, HEARTBEAT, HOOKS_SETTINGS, MAR
 from ailsa.record.fold import fold
 from ailsa.record.log import read_events
 from ailsa.record.mechanics import DRIVER_MAX_NUDGES, DRIVER_NUDGE_PREFIX
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import blind_case_batch as bcb  # noqa: E402  (has_dataset, lockout, restore, foreign_runs)
 
 NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 TRUST_RE = re.compile(r"do you trust|trust this folder|trust the files", re.IGNORECASE)
@@ -549,6 +577,381 @@ def _finish(
         result["launcher_rc"] = rc if isinstance(rc, int) else None
     except (OSError, ValueError):
         result["launcher_rc"] = None
-    if tmux.has_session(session):
-        tmux.kill_session(session)
-        result["tmux_session_killed"] = True
+    try:
+        result["leftover"], result["killed"] = sweep_run(
+            state["run_dir"], state["snapshot"], state["pid"], ps=ps, signal_fn=signal_fn,
+            clock=clock,
+        )
+    finally:
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+            result["tmux_session_killed"] = True
+
+
+# --- sweep -----------------------------------------------------------------------------------
+
+
+def sweep_run(
+    run_dir: Path | str | None,
+    snapshot: Mapping[int, str],
+    launcher_pid: int | None,
+    *,
+    ps: Callable[[], ProcTable],
+    signal_fn: Callable[[int, int], None],
+    clock: Any = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Find and end what this run left behind; returns (leftover, killed).
+
+    Candidates are (a) pids seen below this run's launcher that are still alive with identical
+    arguments, and (b) processes carrying this run's own ``--settings <run_dir>/hooks.json``.
+    Nothing else is ever signalled.
+    """
+    clock = clock or Clock()
+    own = os.getpid()
+
+    def candidates() -> dict[int, str]:
+        table = ps()
+        found = {
+            pid: table[pid][1]
+            for pid, args in snapshot.items()
+            if pid in table and table[pid][1] == args and pid != own
+        }
+        if run_dir is not None:
+            marker = f"--settings {run_dir}/{HOOKS_SETTINGS}"
+            for pid, (_ppid, args) in table.items():
+                if marker in args and pid != own:
+                    found[pid] = args
+        return found
+
+    leftover_map = candidates()
+    leftover = [{"pid": p, "args": a} for p, a in sorted(leftover_map.items())]
+    killed: list[dict[str, Any]] = []
+    for pid, args in sorted(leftover_map.items()):
+        signal_fn(pid, signal.SIGTERM)
+        killed.append({"pid": pid, "args": args, "signal": "SIGTERM"})
+    if leftover_map:
+        clock.sleep(2)
+        survivors = candidates()
+        for entry in killed:
+            if survivors.get(entry["pid"]) == entry["args"]:
+                signal_fn(entry["pid"], signal.SIGKILL)
+                entry["signal"] = "SIGKILL"
+    return leftover, killed
+
+
+# --- end marker and post-run evidence ---------------------------------------------------------
+
+DEADLINE_RE = re.compile(r"time[ _-]?limit|deadline", re.IGNORECASE)
+
+
+def _record_facts(run_dir: Path | str | None) -> tuple[bool, bool]:
+    """(declared, deadline) from the folded record: a valid non-stale declaration; a close or
+    attempt end that names the time limit or the deadline."""
+    if not run_dir:
+        return False, False
+    try:
+        log = read_events(Path(run_dir))
+        events = log["events"]
+        final = fold(events, log["integrity"]).get("final") or {}
+    except Exception:  # noqa: BLE001
+        return False, False
+    declared = bool(final.get("valid")) and not final.get("stale")
+    reasons: list[str] = []
+    ended = [e for e in events if e.get("type") == "run.attempt.ended"]
+    if ended:
+        reasons.append(str((ended[-1].get("payload") or {}).get("reason") or ""))
+    for e in events:
+        if e.get("type") == "run.finished":
+            reasons.append(str((e.get("payload") or {}).get("reason") or ""))
+    return declared, any(DEADLINE_RE.search(r) for r in reasons)
+
+
+def end_reason(result: Mapping[str, Any]) -> str:
+    """Why the case ended; first match wins (see the post-run evidence contract)."""
+    if result.get("aborted"):
+        return "aborted"
+    if result.get("exit_path") == "no_start":
+        return "no_start"
+    if result.get("error"):
+        return "error"
+    declared, deadline = _record_facts(result.get("run_dir"))
+    if declared:
+        return "declared"
+    if deadline:
+        return "deadline"
+    if result.get("exit_path") in ("sigterm", "sigkill"):
+        return "forced"
+    return "closed"
+
+
+def finalize_result(result: dict[str, Any]) -> dict[str, Any]:
+    result["terminal"] = True
+    result["end_reason"] = end_reason(result)
+    return result
+
+
+def write_driver_json(case_results: Path, result: Mapping[str, Any]) -> None:
+    case_results.mkdir(parents=True, exist_ok=True)
+    target = case_results / "driver.json"
+    tmp = case_results / ".driver.json.tmp"
+    tmp.write_text(json.dumps(result, indent=2, sort_keys=True, default=str) + "\n")
+    os.replace(tmp, target)
+
+
+def _ailsa(ailsa_bin: str, args: list[str], workspace: Path) -> subprocess.CompletedProcess[str]:
+    env = dict(os.environ, AILSA_WORKSPACE=str(workspace))
+    return subprocess.run(
+        [ailsa_bin, *args],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        env=env,
+    )
+
+
+def post_run(case_results: Path, result: dict[str, Any], ailsa_bin: str) -> None:
+    """verify and mechanics of the run; both land next to the run, never inside it."""
+    run_dir = result.get("run_dir")
+    if not run_dir:
+        return
+    ws = case_results / "ailsa-runs"
+    try:
+        proc = _ailsa(ailsa_bin, ["run", "verify", "--run", run_dir, "--format", "json"], ws)
+        try:
+            result["verify"] = json.loads(proc.stdout)
+        except ValueError:
+            result["verify"] = None
+        result["verify_clean"] = proc.returncode == 0 and result["verify"] is not None
+    except (OSError, subprocess.SubprocessError) as exc:
+        result["verify"] = None
+        result["verify_clean"] = None
+        result["error"] = result["error"] or f"verify failed: {type(exc).__name__}"
+    write_driver_json(case_results, result)  # mechanics reads nudges from it
+    try:
+        js = _ailsa(ailsa_bin, ["run", "mechanics", "--run", run_dir, "--format", "json"], ws)
+        (case_results / "mechanics.json").write_text(js.stdout)
+        md = _ailsa(ailsa_bin, ["run", "mechanics", "--run", run_dir], ws)
+        (case_results / "mechanics.md").write_text(md.stdout)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def run_case(
+    case: str,
+    cfg: Config,
+    ailsa_bin: str,
+    *,
+    stop: Any,
+    seams: Mapping[str, Any],
+) -> dict[str, Any]:
+    """One case start to finish; writes driver.json on every path."""
+    case_results = cfg.results / case
+    try:
+        result = drive_case(case, cfg, stop=stop, **seams)
+    except Exception as exc:  # noqa: BLE001 - drive_case does not raise; belt and braces
+        result = new_result(case, "", datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    finalize_result(result)
+    write_driver_json(case_results, result)
+    try:
+        post_run(case_results, result, ailsa_bin)
+    except Exception as exc:  # noqa: BLE001
+        result["error"] = result["error"] or f"post_run: {type(exc).__name__}: {exc}"
+    write_driver_json(case_results, result)
+    return result
+
+
+# --- batch entry -----------------------------------------------------------------------------
+
+
+def _seams() -> dict[str, Any]:
+    return {"tmux": Tmux(), "ps": ps_table, "signal_fn": send_signal, "clock": Clock()}
+
+
+def _inside_git_worktree(path: Path) -> bool:
+    probe = path
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(probe), "rev-parse", "--is-inside-work-tree"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out == "true"
+
+
+def _is_done(case_results: Path) -> bool:
+    if (case_results / "meta.json").exists():
+        return True
+    try:
+        return bool(json.loads((case_results / "driver.json").read_text()).get("terminal"))
+    except (OSError, ValueError):
+        return False
+
+
+def _runtime_s(case_results: Path) -> str:
+    try:
+        meta = json.loads((case_results / "meta.json").read_text())
+        if meta.get("runtime_s") is not None:
+            return str(meta["runtime_s"])
+    except (OSError, ValueError):
+        pass
+    try:
+        drv = json.loads((case_results / "driver.json").read_text())
+        fmt = "%Y-%m-%dT%H:%M:%SZ"
+        a = datetime.strptime(drv["started_utc"], fmt)
+        b = datetime.strptime(drv["ended_utc"], fmt)
+        return str(int((b - a).total_seconds()))
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
+def write_summary(results: Path) -> Path:
+    rows = ["case\texit_path\tnudges\tverify_clean\tleftover\truntime_s\toutcome"]
+    for drv_path in sorted(results.glob("*/driver.json")):
+        case_results = drv_path.parent
+        try:
+            drv = json.loads(drv_path.read_text())
+        except (OSError, ValueError):
+            continue
+        outcome = ""
+        try:
+            outcome = json.loads((case_results / "meta.json").read_text()).get("outcome") or ""
+        except (OSError, ValueError):
+            pass
+        rows.append(
+            "\t".join(
+                [
+                    case_results.name,
+                    str(drv.get("exit_path")),
+                    str(drv.get("nudge_count")),
+                    str(drv.get("verify_clean")),
+                    str(len(drv.get("leftover") or [])),
+                    _runtime_s(case_results),
+                    str(outcome),
+                ]
+            )
+        )
+    target = results / "summary.tsv"
+    target.write_text("\n".join(rows) + "\n")
+    return target
+
+
+def _env_for_runner(ailsa_bin: str, time_limit_s: int) -> dict[str, str]:
+    env: dict[str, str] = {}
+    for key, value in os.environ.items():
+        if key in ("PATH", "HOME", "USER", "LANG", "LC_ALL", "CASE_PROJECT_DIR",
+                   "CASE_ANSWERKEY_DIR") or key.startswith(("CLAUDE_", "ANTHROPIC_")):
+            env[key] = value
+    env["AILSA_BIN"] = ailsa_bin
+    env["CASE_RUN_TIME_LIMIT_S"] = str(time_limit_s)
+    return env
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Drive interactive team runs unattended.")
+    ap.add_argument("cases", nargs="+")
+    ap.add_argument("-k", "--concurrency", type=int, default=1)
+    ap.add_argument("--mode", default="full", choices=["full", "smoke"])
+    ap.add_argument("--results", default=bcb.RESULTS_DEFAULT)
+    ap.add_argument("--stall-s", type=float, default=900)
+    ap.add_argument(
+        "--max-nudges", type=int, default=DRIVER_MAX_NUDGES,
+        help="Operational rescue cap: a nudged run still fails the D-07 gate.",
+    )
+    ap.add_argument("--exit-grace-s", type=float, default=30)
+    ap.add_argument("--launcher-wait-s", type=float, default=180)
+    ap.add_argument("--first-event-s", type=float, default=300)
+    ap.add_argument("--poll-s", type=float, default=15)
+    args = ap.parse_args(argv)
+
+    data = os.environ.get("CASE_DATA_DIR", "")
+    if not data or not Path(data).is_dir():
+        sys.exit("CASE_DATA_DIR is unset or not a directory")
+    model = os.environ.get("CLAUDE_MODEL", "")
+    if not model:
+        sys.exit("CLAUDE_MODEL is unset; a benchmark run must name its model")
+    claude_bin = os.environ.get("CLAUDE_BIN", "")
+    if not os.path.isabs(claude_bin) or not os.access(claude_bin, os.X_OK):
+        sys.exit("CLAUDE_BIN must be the absolute path of an executable Claude Code binary")
+    results = Path(args.results).absolute()
+    if _inside_git_worktree(results):
+        sys.exit(f"results folder {results} lies inside a git work tree; use one outside any "
+                 "repository (the harness would load its CLAUDE.md)")
+    bad = bcb.foreign_runs(results, model)
+    if bad:
+        sys.exit(f"{results} already holds {len(bad)} run(s) not recorded as {model} "
+                 f"(e.g. {bad[0]}); a series must not mix models. Name a new results folder.")
+    results.mkdir(parents=True, exist_ok=True)
+
+    project = Path(os.environ.get("CASE_PROJECT_DIR") or HERE.parent.parent)
+    venv_ailsa = project / ".venv" / "bin" / "ailsa"
+    ailsa_bin = str(venv_ailsa) if venv_ailsa.exists() else "ailsa"
+    try:
+        time_limit = int(os.environ.get("CASE_RUN_TIME_LIMIT_S", "9000"))
+    except ValueError:
+        sys.exit("CASE_RUN_TIME_LIMIT_S must be an integer")
+    cfg = Config(
+        results=results, data_dir=Path(data), runner=HERE / "blind_case_team.sh",
+        env=_env_for_runner(ailsa_bin, time_limit), mode=args.mode, stall_s=args.stall_s,
+        max_nudges=args.max_nudges, exit_grace_s=args.exit_grace_s,
+        launcher_wait_s=args.launcher_wait_s, first_event_s=args.first_event_s,
+        poll_s=args.poll_s, time_limit_s=time_limit,
+    )
+    stop = threading.Event()
+
+    def on_signal(signum: int, frame: Any) -> None:
+        stop.set()
+
+    old = {
+        signal.SIGTERM: signal.signal(signal.SIGTERM, on_signal),
+        signal.SIGINT: signal.signal(signal.SIGINT, on_signal),
+    }
+    total = len(args.cases)
+    print(f"Team driver: {total} cases, k={args.concurrency}, mode={args.mode}, "
+          f"data={data}", flush=True)
+    seams = _seams()
+    done_n = 0
+
+    def work(case: str) -> tuple[str, str]:
+        case_results = results / case
+        if _is_done(case_results):
+            return case, "skip(done)"
+        if not NAME_RE.match(case) or not bcb.has_dataset(Path(data) / case):
+            return case, "skip(no-dataset)"
+        if stop.is_set():
+            return case, "skip(stopped)"
+        res = run_case(case, cfg, ailsa_bin, stop=stop, seams=seams)
+        return case, (
+            f"exit_path={res.get('exit_path')} end_reason={res.get('end_reason')} "
+            f"nudges={res.get('nudge_count')} verify_clean={res.get('verify_clean')} "
+            f"leftover={len(res.get('leftover') or [])}"
+        )
+
+    bcb.lockout()
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, args.concurrency)) as ex:
+            pending = {ex.submit(work, c) for c in args.cases}
+            while pending:
+                finished, pending = wait(pending, timeout=1.0, return_when=FIRST_COMPLETED)
+                for fut in finished:
+                    done_n += 1
+                    name, line = fut.result()
+                    print(f"[{done_n}/{total}] {name}: {line}", flush=True)
+    finally:
+        bcb.restore()
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
+    write_summary(results)
+    print(f"\nWrote {results}/summary.tsv", flush=True)
+    return 1 if stop.is_set() else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

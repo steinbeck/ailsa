@@ -478,3 +478,276 @@ def test_tmux_argv(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen[3] == ["tmux", "capture-pane", "-p", "-t", "=s1:"]
     assert seen[4] == ["tmux", "has-session", "-t", "=s1"]
     assert seen[5] == ["tmux", "kill-session", "-t", "=s1"]
+
+
+# --- sweep, end marker, batch entry --------------------------------------------------------
+
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from ailsa.record.log import append_event  # noqa: E402
+from tests.record._fixture_record import TOOL  # noqa: E402
+
+
+def test_sweep_only_this_run(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    own_harness = f"/opt/claude/claude --model m --settings {w.run_dir}/hooks.json"
+    other_harness = "/opt/claude/claude --model m --settings /elsewhere/run-9/hooks.json"
+    w.table = {
+        200: (1, own_harness),  # seen in the snapshot
+        201: (200, "/v/bin/ailsa lsd run x.lsd"),  # seen in the snapshot
+        202: (1, own_harness),  # not in the snapshot but carries this run's settings
+        900: (1, "/opt/claude/claude --model other"),  # foreign
+        901: (1, other_harness),  # harness of another run
+        203: (1, "/usr/bin/vim"),  # pid reused with other args since the snapshot
+    }
+    snapshot = {200: own_harness, 201: "/v/bin/ailsa lsd run x.lsd", 203: "/v/bin/ailsa pick"}
+    left, killed = td.sweep_run(
+        w.run_dir, snapshot, LPID, ps=w.ps, signal_fn=w.signal_fn, clock=FakeClock(w)
+    )
+    assert {e["pid"] for e in left} == {200, 201, 202}
+    assert {e["pid"] for e in killed} == {200, 201, 202}
+    assert {pid for pid, _ in w.signals} == {200, 201, 202}
+    assert all(e["signal"] == "SIGTERM" for e in killed)
+    assert 900 in w.table and 901 in w.table and 203 in w.table
+
+
+def test_sweep_kills_survivors_of_sigterm(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    w.ignore_term = True
+    w.table = {300: (1, "/v/bin/ailsa x")}
+    _, killed = td.sweep_run(
+        None, {300: "/v/bin/ailsa x"}, None, ps=w.ps, signal_fn=w.signal_fn, clock=FakeClock(w)
+    )
+    assert killed[0]["signal"] == "SIGKILL"
+    assert w.signals == [(300, _signal.SIGTERM), (300, _signal.SIGKILL)]
+
+
+CONTRACT_KEYS = {
+    "schema", "case", "session", "run_dir", "started_utc", "ended_utc", "trust_dialog_answered",
+    "first_event_s", "nudges", "nudge_count", "exit_path", "launcher_rc", "verify",
+    "verify_clean", "leftover", "killed", "tmux_session_killed", "aborted", "error",
+}
+
+
+def test_driver_json_shape(tmp_path: Path) -> None:
+    w = _stalled_world(tmp_path)
+    w.on_exit = w.kill_launcher
+    nudged = []
+
+    def tick(t: float) -> None:
+        if t >= 5 and not w.run_dir.exists():
+            w.make_run(declared=False)
+        if t >= 150 and not nudged:  # after the first nudge the run settles
+            nudged.append(1)
+            (w.run_dir / "finished.json").write_text("{}")
+            w.table[400] = (LPID, f"/opt/claude/claude --settings {w.run_dir}/hooks.json")
+
+    w.on_tick = tick
+    res = _drive(w, _cfg(w, max_nudges=1))
+    td.finalize_result(res)
+    assert CONTRACT_KEYS <= set(res)
+    assert res["nudge_count"] == 1 and res["nudges"][0]["text"] == td.TEAM_NUDGE
+    assert res["tmux_session_killed"] is True
+    assert [e["pid"] for e in res["leftover"]] == [400]  # the harness the launcher left behind
+    assert res["terminal"] is True
+
+
+def _end(**kw):
+    base = {"aborted": False, "exit_path": "exit_command", "error": None, "run_dir": None}
+    base.update(kw)
+    return td.end_reason(base)
+
+
+def test_terminal_marker(tmp_path: Path) -> None:
+    declared = tmp_path / "declared"
+    build_fixture_record(declared, declared=True, hooks=False)
+    undeclared = tmp_path / "undeclared"
+    build_fixture_record(undeclared, declared=False, hooks=False)
+    closed = tmp_path / "closed"
+    build_fixture_record(closed, declared=False, hooks=False)
+    fin = {"state": "closed", "reason": "closed by user"}
+    append_event(closed, "run.finished", fin, actor=TOOL)
+    limited = tmp_path / "limited"
+    build_fixture_record(limited, declared=False, hooks=False)
+    append_event(limited, "run.finished", {"state": "closed", "reason": "time limit"}, actor=TOOL)
+
+    assert _end(run_dir=str(declared)) == "declared"
+    assert _end(run_dir=str(declared), exit_path="sigterm") == "declared"
+    assert _end(exit_path="no_start", error="x") == "no_start"
+    assert _end(error="bypass_warning", exit_path="sigterm") == "error"
+    assert _end(run_dir=str(declared), error="boom") == "error"
+    assert _end(run_dir=str(limited)) == "deadline"
+    assert _end(run_dir=str(undeclared), exit_path="sigkill") == "forced"
+    assert _end(aborted=True, exit_path="no_start", error="x") == "aborted"
+    assert _end(run_dir=str(closed)) == "closed"
+    assert _end(run_dir=str(undeclared), exit_path="launcher_ended") == "closed"
+
+
+def _fake_ailsa(project: Path, verify_rc: int = 0) -> Path:
+    exe = project / ".venv" / "bin" / "ailsa"
+    exe.parent.mkdir(parents=True)
+    exe.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        "a = sys.argv[1:]\n"
+        "if a[:2] == ['run', 'verify']:\n"
+        "    print(json.dumps({'clean': True, 'artefacts_ok': True}))\n"
+        f"    sys.exit({verify_rc})\n"
+        "if a[:2] == ['run', 'mechanics']:\n"
+        "    print(json.dumps({'run_id': 'r'}) if '--format' in a else '# mechanics report')\n"
+    )
+    exe.chmod(0o755)
+    return exe
+
+
+@pytest.fixture
+def batch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    data = tmp_path / "data"
+    for name in ("CASEx1", "CASEx2"):
+        (data / name).mkdir(parents=True)
+        (data / name / "molecular-formula.txt").write_text("C2H6O\n")
+    (data / "CASEnoMF").mkdir()
+    project = tmp_path / "proj"
+    _fake_ailsa(project)
+    claude = tmp_path / "claude"
+    claude.write_text("#!/bin/sh\n")
+    claude.chmod(0o755)
+    monkeypatch.setenv("CASE_DATA_DIR", str(data))
+    monkeypatch.setenv("CLAUDE_MODEL", "m-test")
+    monkeypatch.setenv("CLAUDE_BIN", str(claude))
+    monkeypatch.setenv("CASE_PROJECT_DIR", str(project))
+    monkeypatch.setattr(td.bcb, "ANSWERKEY_PATHS", [])
+    results = tmp_path / "out" / "results"
+    rd = tmp_path / "rd"
+    build_fixture_record(rd, declared=True)
+    calls: list[str] = []
+
+    def fake_drive(case, cfg, **kw):
+        calls.append(case)
+        res = td.new_result(case, f"ailsa-team-{case}-x", "2026-01-01T00:00:00Z")
+        res.update(run_dir=str(rd), exit_path="exit_command", ended_utc="2026-01-01T00:01:00Z")
+        res["nudges"] = [{"utc": "2026-01-01T00:00:30Z", "text": td.TEAM_NUDGE}]
+        res["nudge_count"] = 1
+        return res
+
+    monkeypatch.setattr(td, "drive_case", fake_drive)
+    return {"results": results, "calls": calls, "data": data, "tmp": tmp_path}
+
+
+def _main(batch, *cases, extra=()):
+    return td.main([*cases, "--results", str(batch["results"]), *extra])
+
+
+def test_main_post_run_files_and_summary(batch, capsys) -> None:
+    assert _main(batch, "CASEx1", "CASEx2", "CASEnoMF") == 0
+    cdir = batch["results"] / "CASEx1"
+    drv = json.loads((cdir / "driver.json").read_text())
+    assert drv["terminal"] is True and drv["end_reason"] == "declared"
+    assert drv["verify_clean"] is True and drv["verify"]["clean"] is True
+    assert json.loads((cdir / "mechanics.json").read_text()) == {"run_id": "r"}
+    assert (cdir / "mechanics.md").read_text().startswith("# mechanics")
+    out = capsys.readouterr().out
+    assert "[" in out and "exit_path=exit_command end_reason=declared nudges=1" in out
+    assert "verify_clean=True leftover=0" in out
+    assert "CASEnoMF: skip(no-dataset)" in out
+    rows = (batch["results"] / "summary.tsv").read_text().splitlines()
+    assert rows[0].split("\t") == [
+        "case", "exit_path", "nudges", "verify_clean", "leftover", "runtime_s", "outcome",
+    ]
+    assert rows[1].split("\t")[:6] == ["CASEx1", "exit_command", "1", "True", "0", "60"]
+    assert len(rows) == 3
+
+
+def test_main_skips_done_cases(batch) -> None:
+    (batch["results"] / "CASEx1").mkdir(parents=True)
+    (batch["results"] / "CASEx1" / "meta.json").write_text('{"model": "m-test"}')
+    (batch["results"] / "CASEx2").mkdir()
+    (batch["results"] / "CASEx2" / "driver.json").write_text('{"terminal": true}')
+    assert _main(batch, "CASEx1", "CASEx2") == 0
+    assert batch["calls"] == []
+
+
+def test_main_does_not_skip_non_terminal_driver_json(batch) -> None:
+    (batch["results"] / "CASEx2").mkdir(parents=True)
+    (batch["results"] / "CASEx2" / "driver.json").write_text('{"terminal": false}')
+    assert _main(batch, "CASEx2") == 0
+    assert batch["calls"] == ["CASEx2"]
+
+
+def test_main_env_refusals(batch, monkeypatch) -> None:
+    monkeypatch.delenv("CLAUDE_MODEL")
+    with pytest.raises(SystemExit) as e:
+        _main(batch, "CASEx1")
+    assert "CLAUDE_MODEL" in str(e.value)
+    monkeypatch.setenv("CLAUDE_MODEL", "m-test")
+    monkeypatch.setenv("CLAUDE_BIN", "claude")
+    with pytest.raises(SystemExit) as e:
+        _main(batch, "CASEx1")
+    assert "CLAUDE_BIN" in str(e.value)
+    monkeypatch.setenv("CLAUDE_BIN", "/nonexistent/claude")
+    with pytest.raises(SystemExit):
+        _main(batch, "CASEx1")
+    monkeypatch.setenv("CASE_DATA_DIR", str(batch["tmp"] / "nope"))
+    with pytest.raises(SystemExit) as e:
+        _main(batch, "CASEx1")
+    assert "CASE_DATA_DIR" in str(e.value)
+    assert batch["calls"] == []
+
+
+def test_main_refuses_git_worktree(batch) -> None:
+    repo = batch["tmp"] / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, stdin=subprocess.DEVNULL)
+    batch["results"] = repo / "out"
+    with pytest.raises(SystemExit) as e:
+        _main(batch, "CASEx1")
+    assert "git work tree" in str(e.value)
+    assert batch["calls"] == []
+
+
+def test_main_refuses_foreign_model(batch) -> None:
+    (batch["results"] / "CASEx2").mkdir(parents=True)
+    (batch["results"] / "CASEx2" / "meta.json").write_text('{"model": "other"}')
+    with pytest.raises(SystemExit) as e:
+        _main(batch, "CASEx1")
+    assert "mix models" in str(e.value)
+    assert batch["calls"] == []
+
+
+def test_main_signal_path_aborts_and_restores(batch, monkeypatch) -> None:
+    key = batch["tmp"] / "key"
+    key.mkdir()
+    (key / "a.txt").write_text("x")
+    monkeypatch.setattr(td.bcb, "ANSWERKEY_PATHS", [str(key)])
+    monkeypatch.setattr(td.bcb, "STASH", batch["tmp"] / "stash")
+    seen_stashed: list[bool] = []
+
+    def waiting_drive(case, cfg, *, stop, **kw):
+        seen_stashed.append(not key.exists())
+        threading.Timer(0.2, lambda: os.kill(os.getpid(), _signal.SIGTERM)).start()
+        for _ in range(100):
+            if stop.is_set():
+                break
+            time.sleep(0.1)
+        res = td.new_result(case, "s", "2026-01-01T00:00:00Z")
+        res.update(aborted=True, exit_path="sigterm", ended_utc="2026-01-01T00:00:01Z")
+        return res
+
+    monkeypatch.setattr(td, "drive_case", waiting_drive)
+    assert _main(batch, "CASEx1", "CASEx2") == 1
+    drv = json.loads((batch["results"] / "CASEx1" / "driver.json").read_text())
+    assert drv["aborted"] is True and drv["end_reason"] == "aborted" and drv["terminal"] is True
+    assert seen_stashed == [True]  # the lockout was active during the run
+    assert (key / "a.txt").exists()  # and restored afterwards
+    assert not (batch["results"] / "CASEx2" / "driver.json").exists()  # never started
+
+
+def test_driver_text_rules() -> None:
+    for path in (BENCH / "team_driver.py", TEAM_SH):
+        text = path.read_text()
+        assert "lucy" not in text.lower()
+        assert not re.search(r"\bCASE\d+\b", text)
+    drv = (BENCH / "team_driver.py").read_text()
+    for banned in ("pkill", "killall", "kill -9 -1", "CLAUDE_CODE_EXIT_AFTER_STOP_DELAY"):
+        assert banned not in drv
