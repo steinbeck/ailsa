@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _KEEP = [
     re.compile(r"/mnt/raid_drive/chris/lucy-ng"),
     re.compile(r"(?:~|\$HOME)/\.lucy\b"),
+    re.compile(r"lucy-ng-derep\.db"),  # on-disk name of the shipped reference database
 ]
 
 

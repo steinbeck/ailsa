@@ -50,7 +50,8 @@ REMOTE_REPO = "/mnt/raid_drive/chris/lucy-ng"
 REMOTE_DATA = "/mnt/raid_drive/chris/case-data"
 REMOTE_HARNESS = "tests/case-benchmark/blind_case_batch.py"
 REMOTE_HARNESS_TEAM = "tests/case-benchmark/team_driver.py"
-REMOTE_DB = "/mnt/raid_drive/chris/ailsa-db/ailsa-derep.db"
+# What the runs resolve: the finder's cwd-relative default under the checkout.
+REMOTE_DB = REMOTE_REPO + "/data/reference/lucy-ng-derep.db"
 PARITY_ALIAS = "sheldon"
 PARITY_STATE = Path.home() / ".local" / "state" / "ailsa-bench" / "parity"
 PARITY_TIMEOUT_S = 240  # above the check's own 180 s bound for the remote leg plus the local leg
