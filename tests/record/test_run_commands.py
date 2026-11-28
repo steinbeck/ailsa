@@ -15,6 +15,7 @@ from ailsa.record import env as record_env
 from ailsa.record.log import read_events
 
 from ._fixture_record import build_fixture_record
+from .test_mechanics import GOOD_POST, _gate_run
 from .test_spectra_export import make_1d
 
 
@@ -421,6 +422,7 @@ _UNRESOLVED_RUN_COMMANDS = [
     ("run", ["status"]),
     ("run", ["render"]),
     ("run", ["verify"]),
+    ("run", ["mechanics"]),
     ("peaks", ["decide", "--from", "{table}"]),
     ("model", ["import", "{table}"]),
     ("spectra", ["export", "{dataset}"]),
@@ -462,3 +464,121 @@ def test_walk_does_not_follow_symlinks(workspace: Path, tmp_path: Path) -> None:
     res = _invoke(["verify", "--run", str(run_dir), "--format", "json"])
     assert "secret.txt" not in res.stdout
     shutil.rmtree(outside)
+
+
+# ------------------------------------------------------------------------ mechanics
+
+
+def _tree(tmp_path: Path, name: str, *cases: tuple[str, bool]) -> Path:
+    """A results tree; each case is (name, nudged). Evidence file next to the runs."""
+    root = tmp_path / name
+    for case, nudged in cases:
+        _gate_run(root / case, "runx", nudge=nudged)
+        post = {**GOOD_POST, "nudge_count": 1 if nudged else 0}
+        (root / case / "driver.json").write_text(json.dumps(post), encoding="utf-8")
+        runs = root / case / "ailsa-runs"
+        runs.mkdir(exist_ok=True)
+        (root / case / "runx").rename(runs / "runx")
+    return root
+
+
+def _listing(root: Path) -> list[tuple[str, int, int]]:
+    return sorted(
+        (str(p.relative_to(root)), p.stat().st_size, p.stat().st_mtime_ns)
+        for p in root.rglob("*")
+        if p.is_file()
+    )
+
+
+def test_mechanics_help_lists_options() -> None:
+    res = _invoke(["mechanics", "--help"])
+    assert res.exit_code == 0
+    for opt in (
+        "--run",
+        "--results",
+        "--out",
+        "--gate",
+        "--max-nudges",
+        "--max-resumes",
+        "--expect-model",
+        "--format",
+    ):
+        assert opt in res.output
+
+
+def test_mechanics_single_run(workspace: Path) -> None:
+    run_dir = _fixture(workspace)
+    res = _invoke(["mechanics", "--run", str(run_dir), "--format", "json"])
+    assert res.exit_code == 0, res.output
+    data = json.loads(res.stdout)
+    assert data["outcome"] == "proposal"
+    res = _invoke(["mechanics", "--run", str(run_dir)])
+    assert res.exit_code == 0, res.output
+    assert "# Mechanics report" in res.stdout
+
+
+def test_mechanics_results_tree(tmp_path: Path) -> None:
+    root = _tree(tmp_path, "res", ("case-b", False), ("case-a", False))
+    res = _invoke(["mechanics", "--results", str(root), "--format", "json"])
+    assert res.exit_code == 0, res.output
+    data = json.loads(res.stdout)
+    assert [r["case"] for r in data["reports"]] == ["case-a", "case-b"]
+    assert [row["case"] for row in data["table"]] == ["case-a", "case-b"]
+    text = _invoke(["mechanics", "--results", str(root)])
+    assert text.exit_code == 0
+    assert text.stdout.count("# Mechanics report") == 2
+    assert "| case | state | outcome" in text.stdout
+
+
+def test_mechanics_leaves_run_folders_unchanged(tmp_path: Path) -> None:
+    root = _tree(tmp_path, "res2", ("case-a", False))
+    before = _listing(root)
+    assert _invoke(["mechanics", "--results", str(root), "--gate"]).exit_code == 0
+    assert _listing(root) == before
+
+
+def test_mechanics_out_files_and_refusal(tmp_path: Path) -> None:
+    root = _tree(tmp_path, "res3", ("case-a", False))
+    out = tmp_path / "out"
+    res = _invoke(["mechanics", "--results", str(root), "--out", str(out)])
+    assert res.exit_code == 0, res.output
+    names = sorted(p.name for p in out.iterdir())
+    assert names == [
+        "case-a__runx.mechanics.json",
+        "case-a__runx.mechanics.md",
+        "table.json",
+        "table.md",
+    ]
+    inside = root / "case-a" / "ailsa-runs" / "runx" / "reports"
+    before = _listing(root)
+    res = _invoke(["mechanics", "--results", str(root), "--out", str(inside)])
+    assert res.exit_code == 2
+    assert "run folder" in res.output
+    assert _listing(root) == before
+    assert not inside.exists()
+
+
+def test_mechanics_gate_exit_codes(tmp_path: Path) -> None:
+    good = _tree(tmp_path, "good", ("case-a", False))
+    nudged = _tree(tmp_path, "nudged", ("case-a", False), ("case-b", True))
+    res = _invoke(["mechanics", "--results", str(good), "--gate", "--format", "json"])
+    assert res.exit_code == 0, res.output
+    assert json.loads(res.stdout)["reports"][0]["gate"]["pass"] is True
+    res = _invoke(["mechanics", "--results", str(nudged), "--gate", "--format", "json"])
+    assert res.exit_code == 1
+    gates = {r["case"]: r["gate"]["pass"] for r in json.loads(res.stdout)["reports"]}
+    assert gates == {"case-a": True, "case-b": False}
+    res = _invoke(["mechanics", "--results", str(nudged), "--gate", "--max-nudges", "1"])
+    assert res.exit_code == 0, res.output
+
+
+def test_mechanics_gate_without_evidence_fails(tmp_path: Path) -> None:
+    root = _tree(tmp_path, "noev", ("case-a", False))
+    (root / "case-a" / "driver.json").write_text("{}", encoding="utf-8")
+    assert _invoke(["mechanics", "--results", str(root), "--gate"]).exit_code == 1
+
+
+def test_mechanics_needs_a_target() -> None:
+    res = _invoke(["mechanics"])
+    assert res.exit_code == 2
+    assert "--run" in res.output and "--results" in res.output

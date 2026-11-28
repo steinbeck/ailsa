@@ -1,6 +1,6 @@
 """ailsa run: the run record (REC-06, REC-09, REC-16, REC-22).
 
-Subcommands here: init, note, status, verify, render, index. Plan 17 adds start and
+Subcommands here: init, note, status, verify, render, index, mechanics. Plan 17 adds start and
 finalize. Nothing heavy is imported at module level; ``note`` loads no pydantic, numpy or
 rdkit (REC-04).
 """
@@ -64,13 +64,9 @@ def _emit(data: Any, fmt: str, lines: list[str] | None = None) -> None:
     show_default=True,
     help="Data class of the run.",
 )
-@click.option(
-    "--label", default=None, help="Dataset label (not used or stored in blind mode)."
-)
+@click.option("--label", default=None, help="Dataset label (not used or stored in blind mode).")
 @click.option("--formula", default=None, help="Molecular formula, if known.")
-@click.option(
-    "--source", default=None, help="Where the data come from (not stored in blind mode)."
-)
+@click.option("--source", default=None, help="Where the data come from (not stored in blind mode).")
 @click.option(
     "--licence",
     default=None,
@@ -233,8 +229,8 @@ def status_cmd(run_ref: str | None, fmt: str) -> None:
     solver = (m.get("spans") or {}).get("solver") or []
     last_outcome = None
     if solver:
-        last_outcome = (m.get("iterations") or {}).get(str(solver[-1].get("name")), {}).get(
-            "outcome"
+        last_outcome = (
+            (m.get("iterations") or {}).get(str(solver[-1].get("name")), {}).get("outcome")
         )
     data = {
         "run_id": m.get("run_id"),
@@ -500,13 +496,9 @@ def finalize_cmd(
     show_default=True,
     help="Data class. Confidential removes the web tools from Claude Code.",
 )
-@click.option(
-    "--label", default=None, help="Dataset label (not used or stored in blind mode)."
-)
+@click.option("--label", default=None, help="Dataset label (not used or stored in blind mode).")
 @click.option("--formula", default=None, help="Molecular formula, if known.")
-@click.option(
-    "--source", default=None, help="Where the data come from (not stored in blind mode)."
-)
+@click.option("--source", default=None, help="Where the data come from (not stored in blind mode).")
 @click.option(
     "--licence",
     default=None,
@@ -724,3 +716,135 @@ def index_cmd(rebuild: bool, fmt: str) -> None:
         f"{r.get('run_id')}  {r.get('state')}  {'blind' if r.get('blind') else '-'}" for r in runs
     ]
     _emit({"workspace": str(root), "runs": runs}, fmt, lines)
+
+
+_POST_FILES = ("driver.json", "postcheck.json")
+
+
+def _read_post(case_dir: Path) -> dict[str, Any] | None:
+    """The post-run evidence of the team driver or the headless runner next to the runs."""
+    for name in _POST_FILES:
+        try:
+            data = json.loads((case_dir / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            return data
+    return None
+
+
+def _inside_run_folder(target: Path) -> bool:
+    here = target.resolve()
+    return any(
+        (folder / "events.jsonl").exists() or (folder / ".ailsa-run").exists()
+        for folder in (here, *here.parents)
+    )
+
+
+@run.command("mechanics")
+@_run_option
+@click.option(
+    "--results",
+    type=click.Path(path_type=Path, exists=True, file_okay=False),
+    default=None,
+    help="Benchmark results tree: <results>/<case>/ailsa-runs/<run>/.",
+)
+@click.option(
+    "--out",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Also write the reports and the table into this folder (never inside a run folder).",
+)
+@click.option("--gate", is_flag=True, help="Apply the unattended-run criteria; exit 1 on failure.")
+@click.option(
+    "--max-nudges",
+    type=int,
+    default=None,
+    help="Driver nudges a gated run may need [default: 0, the strict reading: a nudged run "
+    "is a stalled run].",
+)
+@click.option(
+    "--max-resumes",
+    type=int,
+    default=None,
+    help="Automatic resume attempts a gated run may need [default: 0, the strict reading: a "
+    "resumed run is a stalled run].",
+)
+@click.option("--expect-model", default=None, help="Gate: every agent must have run this model.")
+@_format_option
+def mechanics_cmd(
+    run_ref: str | None,
+    results: Path | None,
+    out: Path | None,
+    gate: bool,
+    max_nudges: int | None,
+    max_resumes: int | None,
+    expect_model: str | None,
+    fmt: str,
+) -> None:
+    """Report how a run executed (team, messages, tool outputs, runtime, tokens) from its record.
+
+    Writes nothing into run folders.
+    """
+    from ailsa.record import mechanics as mech
+
+    if run_ref is None and results is None:
+        raise click.UsageError("give --run <run> or --results <results tree>")
+    caps = {
+        "max_nudges": mech.GATE_MAX_NUDGES if max_nudges is None else max_nudges,
+        "max_resumes": mech.GATE_MAX_RESUMES if max_resumes is None else max_resumes,
+    }
+    if out is not None and _inside_run_folder(out):
+        raise click.UsageError(f"--out {out} lies inside a run folder; choose another folder")
+
+    targets: list[tuple[str | None, Path, Path | None]] = []
+    if results is not None:
+        for events in sorted(results.glob("*/ailsa-runs/*/events.jsonl")):
+            run_dir = events.parent
+            case_dir = run_dir.parent.parent
+            targets.append((case_dir.name, run_dir, case_dir))
+        targets.sort(key=lambda t: (t[0] or "", t[1].name))
+    else:
+        run_dir = _resolve_run(run_ref)
+        case_dir = run_dir.parent.parent if run_dir.parent.name == "ailsa-runs" else None
+        targets.append((case_dir.name if case_dir else None, run_dir, case_dir))
+
+    reports: list[dict[str, Any]] = []
+    for case, run_dir, case_dir in targets:
+        try:
+            report = mech.mechanics(run_dir, case=case)
+        except Exception as exc:  # one broken run never aborts the walk
+            report = {
+                "run_id": run_dir.name,
+                "case": case,
+                "errors": {"report": f"{type(exc).__name__}: {exc}"[:300]},
+            }
+        if gate:
+            post = _read_post(case_dir) if case_dir is not None else None
+            report["gate"] = mech.team_gate(report, post, expect_model=expect_model, **caps)
+        reports.append(report)
+    table = mech.sample_table(reports)
+    failed = gate and any(not r["gate"]["pass"] for r in reports)
+
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        for r in reports:
+            stem = f"{r['case']}__{r['run_id']}" if r.get("case") else str(r["run_id"])
+            body = json.dumps(r, indent=2, sort_keys=True, default=str) + "\n"
+            (out / f"{stem}.mechanics.json").write_text(body, encoding="utf-8")
+            (out / f"{stem}.mechanics.md").write_text(mech.render_markdown(r), encoding="utf-8")
+        (out / "table.md").write_text(mech.render_table(table), encoding="utf-8")
+        (out / "table.json").write_text(
+            json.dumps(table, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
+        )
+
+    if results is None:
+        _emit(reports[0], fmt, mech.render_markdown(reports[0]).splitlines())
+    else:
+        lines: list[str] = []
+        for r in reports:
+            lines += mech.render_markdown(r).splitlines() + [""]
+        lines += mech.render_table(table).splitlines()
+        _emit({"reports": reports, "table": table}, fmt, lines)
+    if failed:
+        raise SystemExit(1)
