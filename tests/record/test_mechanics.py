@@ -1,0 +1,258 @@
+"""Mechanics report: derived from invented team-shaped records and transcripts only."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from ailsa.record.log import append_event
+from ailsa.record.mechanics import (
+    COORDINATOR_ALIASES,
+    DRIVER_NUDGE_PREFIX,
+    GATE_MAX_NUDGES,
+    GATE_MAX_RESUMES,
+    mechanics,
+)
+
+from ._fixture_record import HOOK, TOOL, build_fixture_record
+
+IDS = {
+    "ailsa-nmr-chemist": "anmr-chemist-0001",
+    "ailsa-lsd-engineer": "alsd-engineer-0002",
+    "ailsa-solution-analyst": "asolution-analyst-0003",
+    "ailsa-devils-advocate": "adevils-advocate-0004",
+}
+NAMES = {
+    "nmr": "ailsa-nmr-chemist",
+    "lsd": "ailsa-lsd-engineer",
+    "analyst": "ailsa-solution-analyst",
+    "devil": "ailsa-devils-advocate",
+}
+
+
+def add(
+    run: Path, type_: str, payload: dict[str, Any], actor: dict[str, Any] = HOOK, **kw: Any
+) -> None:
+    append_event(run, type_, payload, actor=actor, host="testhost", **kw)
+
+
+def msg(run: Path, sender: str, to: str, kind: str = "message", **extra: Any) -> None:
+    add(run, "agent.message", {"from": sender, "to": to, "kind": kind, "text": "t", **extra})
+
+
+def team_record(tmp_path: Path, name: str = "team") -> Path:
+    run = build_fixture_record(tmp_path / name)
+    counts = [6, 6, 5, 5]
+    for (atype, aid), n in zip(IDS.items(), counts, strict=True):
+        for _ in range(n):
+            add(run, "agent.spawned", {"agent_id": aid, "agent_type": atype})
+    for short, atype in NAMES.items():
+        msg(run, "main", short, "task", name=short, agent_id=IDS[atype])
+    a = IDS
+    for _ in range(3):
+        msg(run, a["ailsa-nmr-chemist"], "lsd")
+    for _ in range(2):
+        msg(run, a["ailsa-lsd-engineer"], "ailsa-solution-analyst")
+    for _ in range(2):
+        msg(run, a["ailsa-solution-analyst"], "devils-advocate")
+    for _ in range(2):
+        msg(run, a["ailsa-devils-advocate"], "nmr-chemist", "handback")
+    for _ in range(2):
+        msg(run, a["ailsa-nmr-chemist"], "team-lead", "handback")
+    msg(run, a["ailsa-lsd-engineer"], "main", "handback")
+    msg(run, a["ailsa-solution-analyst"], "coordinator", "handback")
+    msg(run, a["ailsa-nmr-chemist"], "ghost-writer")
+    return run
+
+
+def finish(
+    run: Path, actor: dict[str, Any] | None = None, reason: str = "declared", utc: str | None = None
+) -> None:
+    add(run, "run.finished", {"state": "result_declared", "reason": reason}, actor or TOOL, utc=utc)
+
+
+def test_direct_messages(tmp_path: Path) -> None:
+    rep = mechanics(team_record(tmp_path))
+    m = rep["messages"]
+    assert m["specialist_to_specialist"] == 9
+    assert m["coordinator_to_specialist"] == 4
+    assert m["specialist_to_coordinator"] == 4
+    assert m["unresolved"] == 1
+    assert m["matrix"]["nmr-chemist -> lsd-engineer"] == 3
+    assert m["matrix"]["lsd-engineer -> solution-analyst"] == 2
+    assert m["matrix"]["coordinator -> nmr-chemist"] == 1
+    assert rep["team"]["distinct_specialists"] == 4
+    assert rep["team"]["spawn_events"] == 22
+    assert rep["team"]["named_spawns"] == 4
+    assert rep["team"]["formed"] is True
+    assert {"main", "team-lead", "coordinator"} == set(COORDINATOR_ALIASES)
+    assert rep["errors"] == {}
+
+
+def test_hub_and_spoke_has_no_direct_messages(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "hub")
+    aid = IDS["ailsa-nmr-chemist"]
+    add(run, "agent.spawned", {"agent_id": aid, "agent_type": "ailsa-nmr-chemist"})
+    msg(run, "main", "nmr-chemist", "task", name="nmr", agent_id=aid)
+    msg(run, aid, "main", "handback")
+    rep = mechanics(run)
+    assert rep["messages"]["specialist_to_specialist"] == 0
+    assert rep["team"]["formed"] is False
+
+
+def test_input_classification(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "inp")
+    add(
+        run,
+        "prompt.submitted",
+        {"text": f"{DRIVER_NUDGE_PREFIX} continue", "chars": 20, "auto": False},
+    )
+    add(run, "prompt.submitted", {"text": "hello", "chars": 5, "auto": False})
+    add(run, "prompt.submitted", {"text": "<task-notification>", "chars": 19, "auto": True})
+    for nt in ("permission_prompt", "permission_request", "idle_prompt", "agent_needs_input"):
+        add(run, "human.waiting", {"notification_type": nt, "message": "m"})
+    finish(run)
+    add(
+        run,
+        "prompt.submitted",
+        {"text": "late", "chars": 4, "auto": False},
+        allow_after_finish=True,
+    )
+    add(
+        run,
+        "human.waiting",
+        {"notification_type": "permission_prompt", "message": "m"},
+        allow_after_finish=True,
+    )
+    inp = mechanics(run)["input"]
+    assert inp["driver_nudges"] == 1
+    assert inp["human_messages"] == 1
+    assert inp["permission_waits"] == 2
+    assert inp["idle_waits"] == 1
+    assert inp["other_waits"] == 1
+
+
+def _attempt(run: Path, n: int, argv: list[str], reason: str, elapsed: float) -> None:
+    add(
+        run,
+        "run.attempt.started",
+        {
+            "attempt": n,
+            "harness": "claude-code",
+            "time_limit_s": 3600,
+            "argv": argv,
+            "harness_bin": "claude",
+            "harness_version": "2.1.0",
+        },
+        TOOL,
+    )
+    add(
+        run,
+        "run.attempt.ended",
+        {"attempt": n, "exit_code": 0, "reason": reason, "elapsed_s": elapsed},
+        TOOL,
+    )
+
+
+def test_runtime_attempts(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "rt")
+    _attempt(run, 1, ["claude", "-p", "go"], "interrupted", 100)
+    _attempt(run, 2, ["claude", "-p", "--resume"], "exited", 200)
+    finish(
+        run,
+        {"kind": "launcher", "name": "ailsa run start"},
+        "launcher ended",
+        "2026-01-01T11:00:00.000Z",
+    )
+    rep = mechanics(run)
+    ex = rep["execution"]
+    assert ex["mode"] == "headless"
+    assert ex["resumes"] == 1
+    assert [a["attempt"] for a in ex["attempts"]] == [1, 2]
+    assert ex["attempts"][0]["reason"] == "interrupted"
+    assert ex["harness_version"] == "2.1.0"
+    assert rep["runtime"] == {
+        "seconds": 3600.0,
+        "source": "run_events",
+        "attempts_s": 300.0,
+        "idle_s": 3300.0,
+    }
+    assert rep["closed"] is True and rep["closed_by"] == "launcher"
+
+
+def test_interactive_mode_and_agent_close(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "ia")
+    _attempt(run, 1, ["claude", "go"], "exited", 50)
+    finish(run, {"kind": "tool", "name": "ailsa run close"})
+    rep = mechanics(run)
+    assert rep["execution"]["mode"] == "interactive"
+    assert rep["closed_by"] == "agent"
+
+
+def test_slash_run(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "sl")
+    rep = mechanics(run)
+    assert rep["execution"]["mode"] == "slash"
+    assert rep["execution"]["attempts"] == []
+    assert rep["runtime"]["source"] == "first_last_event"
+    assert rep["closed"] is False
+    finish(run)
+    rep = mechanics(run)
+    assert rep["runtime"]["source"] == "run_events"
+    assert rep["closed"] is True
+
+
+def test_declaration_fields_and_no_structure(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "decl")
+    finish(run)
+    rep = mechanics(run)
+    assert rep["outcome"] == "proposal"
+    assert rep["final_valid"] is True and rep["final_stale"] is False
+    assert rep["confidence"] == "medium"
+    assert rep["state"] == "result_declared"
+    text = json.dumps(rep)
+    assert "CCO" not in text and "CC(C)O" not in text
+    assert "smiles" not in text.lower()
+
+
+def test_models(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "mod")
+    add(
+        run,
+        "agent.model_reported",
+        {"agent": "main", "requested": "m-req", "actual": "m-act", "source": "transcript"},
+    )
+    add(
+        run,
+        "agent.model_reported",
+        {
+            "agent": IDS["ailsa-nmr-chemist"],
+            "requested": "m-req",
+            "actual": "m-sub",
+            "source": "transcript",
+        },
+    )
+    rep = mechanics(run)
+    assert rep["models"]["main"]["actual"] == "m-act"
+    assert rep["models"]["nmr-chemist"] == {
+        "requested": "m-req",
+        "actual": "m-sub",
+        "source": "transcript",
+    }
+
+
+def test_damaged_log_yields_errors(tmp_path: Path) -> None:
+    run = tmp_path / "bad"
+    run.mkdir()
+    (run / "events.jsonl").write_text("not json at all\n{broken\n", encoding="utf-8")
+    rep = mechanics(run)
+    assert rep["errors"]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    (empty / "events.jsonl").write_text("", encoding="utf-8")
+    assert mechanics(empty)["errors"]
+
+
+def test_gate_constants() -> None:
+    assert GATE_MAX_NUDGES == 0 and GATE_MAX_RESUMES == 0
