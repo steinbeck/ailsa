@@ -12,7 +12,12 @@ from ailsa.record.mechanics import (
     DRIVER_NUDGE_PREFIX,
     GATE_MAX_NUDGES,
     GATE_MAX_RESUMES,
+    USABILITY_RULES,
     mechanics,
+    render_markdown,
+    render_table,
+    sample_table,
+    team_gate,
 )
 
 from ._fixture_record import HOOK, TOOL, build_fixture_record
@@ -256,3 +261,289 @@ def test_damaged_log_yields_errors(tmp_path: Path) -> None:
 
 def test_gate_constants() -> None:
     assert GATE_MAX_NUDGES == 0 and GATE_MAX_RESUMES == 0
+
+
+# ------------------------------------------------------------------ tools and tokens
+
+
+def _tool(run: Path, argv: list[str], code: int, out: int, agent: str | None = None) -> None:
+    actor = {"kind": "tool", "name": "ailsa " + " ".join(argv[:2]), "agent_id": agent}
+    add(
+        run,
+        "tool.invoked",
+        {"argv": argv, "exit_code": code, "duration_s": 0.1, "stdout_bytes": out},
+        actor,
+    )
+
+
+def _solver(run: Path, outcome: str) -> None:
+    add(
+        run,
+        "solver.finished",
+        {
+            "iteration": "x",
+            "outcome": outcome,
+            "count": 0,
+            "elapsed_s": 1,
+            "host": "h",
+            "provenance": {},
+        },
+        TOOL,
+    )
+
+
+def _transcript(run: Path, rel: str, lines: list[dict[str, Any]]) -> None:
+    target = run / "transcript" / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+
+
+def _assistant(mid: str | None, agent: str | None = None) -> dict[str, Any]:
+    usage = {
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "cache_creation_input_tokens": 1,
+        "cache_read_input_tokens": 100,
+    }
+    line: dict[str, Any] = {"type": "assistant", "message": {"usage": usage, "model": "m"}}
+    if mid:
+        line["message"]["id"] = mid
+    if agent:
+        line["agentId"] = agent
+    return line
+
+
+def test_tool_usability(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "tu")
+    aid = IDS["ailsa-nmr-chemist"]
+    _tool(run, ["read", "x"], 2, 5, aid)
+    _tool(run, ["pick", "x"], 0, 0, aid)
+    _tool(run, ["status"], 0, 0, aid)
+    _tool(run, ["lsd", "run"], 0, 10, aid)
+    for outcome in ("error", "timeout", "blocked", "not_run", "no_solution", "limit_reached"):
+        _solver(run, outcome)
+    add(run, "warning.raised", {"code": "some_code", "message": "m"}, TOOL)
+    _transcript(
+        run,
+        "subagents/agent-" + aid + ".jsonl",
+        [{"type": "user", "message": {"content": [{"type": "tool_result", "is_error": True}]}}],
+    )
+    tools = mechanics(run)["tools"]
+    assert tools["unusable_by_reason"] == {
+        "exit_code": 1,
+        "empty_output": 1,
+        "solver_error": 1,
+        "solver_timeout": 1,
+        "solver_blocked": 1,
+        "solver_not_run": 1,
+        "harness_tool_error": 1,
+    }
+    assert tools["negative"] == 2
+    assert tools["usable"] == 3  # status, lsd run and the fixture's solver run with solutions
+    assert tools["warnings_by_code"] == {"some_code": 1}
+    assert tools["by_agent"]["nmr-chemist"]["tool"] == 4
+    assert tools["by_agent"]["nmr-chemist"]["unusable"] == 3
+    assert tools["attribution"] == "recorded"
+    assert all(rule in dict(USABILITY_RULES) for rule in ("exit_code", "harness_tool_error"))
+
+
+def test_attribution_is_labelled(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "attr")
+    aid = IDS["ailsa-lsd-engineer"]
+    add(run, "agent.spawned", {"agent_id": aid, "agent_type": "ailsa-lsd-engineer"})
+    shell_actor = {"kind": "hook", "name": "claude-code", "agent_id": aid}
+    _tool(run, ["lsd", "run"], 0, 3)
+    add(
+        run,
+        "tool.shell",
+        {"command": "ailsa lsd run x.lsd", "response_bytes": 1, "response_sha256": "0"},
+        shell_actor,
+    )
+    for _ in range(5):
+        add(run, "note.added", {"text": "n", "sender": "x"}, TOOL)
+    _tool(run, ["detect", "all"], 0, 3)
+    tools = mechanics(run)["tools"]
+    assert tools["inferred_count"] == 1
+    assert tools["unattributed_count"] == 1
+    assert tools["recorded_count"] == 0
+    assert tools["attribution"] == "mixed"
+    assert tools["by_agent"]["lsd-engineer"]["tool"] == 1
+    assert tools["by_agent"]["lsd-engineer"]["shell"] == 1
+
+
+def test_tokens_dedup(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "tok")
+    lines = [
+        _assistant("m1"),
+        _assistant("m1"),
+        _assistant("m2"),
+        _assistant("m2"),
+        _assistant("m3"),
+    ]
+    _transcript(run, "session.jsonl", lines)
+    tok = mechanics(run)["tokens"]
+    assert tok["messages"] == 3
+    assert tok["input"] == 30 and tok["output"] == 15
+    assert tok["cache_creation"] == 3 and tok["cache_read"] == 300
+    assert tok["total"] == 3 * 116
+    assert tok["per_agent"]["main"]["total"] == 3 * 116
+    assert tok["incomplete"] is False
+
+
+def test_tokens_per_agent_and_incomplete(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "tok2")
+    a1, a2 = IDS["ailsa-nmr-chemist"], IDS["ailsa-lsd-engineer"]
+    add(run, "agent.spawned", {"agent_id": a1, "agent_type": "ailsa-nmr-chemist"})
+    add(run, "agent.spawned", {"agent_id": a2, "agent_type": "ailsa-lsd-engineer"})
+    _transcript(run, "session.jsonl", [_assistant("m1"), _assistant("m2", a2), _assistant(None)])
+    _transcript(run, "subagents/agent-" + a1 + ".jsonl", [_assistant("m3"), _assistant("m3")])
+    tok = mechanics(run)["tokens"]
+    assert tok["per_agent"]["nmr-chemist"]["total"] == 116
+    assert tok["per_agent"]["lsd-engineer"]["total"] == 116
+    assert tok["per_agent"]["main"]["total"] == 2 * 116
+    assert tok["lines_without_id"] == 1
+    assert tok["incomplete"] is False
+    add(run, "warning.raised", {"code": "transcript_size_cap", "message": "m"}, TOOL)
+    tok = mechanics(run)["tokens"]
+    assert tok["incomplete"] is True
+    assert any("transcript_size_cap" in r for r in tok["incomplete_reasons"])
+
+
+def test_tokens_incomplete_without_transcripts(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "tok3")
+    assert mechanics(run)["tokens"]["incomplete"] is True
+    aid = IDS["ailsa-nmr-chemist"]
+    add(run, "agent.spawned", {"agent_id": aid, "agent_type": "ailsa-nmr-chemist"})
+    _transcript(run, "session.jsonl", [_assistant("m1")])
+    tok = mechanics(run)["tokens"]
+    assert tok["incomplete"] is True
+    assert any("nmr-chemist" in r for r in tok["incomplete_reasons"])
+
+
+# ----------------------------------------------------------------------------- gate
+
+GOOD_POST = {
+    "exit_path": "exit_command",
+    "verify_clean": True,
+    "leftover": [],
+    "nudge_count": 0,
+}
+
+
+def _gate_run(
+    tmp_path: Path,
+    name: str,
+    *,
+    nudge: bool = False,
+    attempts: list[str] | None = None,
+    close: str | None = "agent",
+) -> Path:
+    run = team_record(tmp_path, name)
+    if nudge:
+        add(
+            run,
+            "prompt.submitted",
+            {"text": f"{DRIVER_NUDGE_PREFIX} go on", "chars": 15, "auto": False},
+        )
+    for n, reason in enumerate(attempts or [], start=1):
+        _attempt(run, n, ["claude", "-p"], reason, 10)
+    if close == "agent":
+        finish(run, {"kind": "tool", "name": "ailsa run close"})
+    elif close == "launcher":
+        finish(run, {"kind": "launcher", "name": "ailsa run start"}, "launcher ended")
+    return run
+
+
+def test_team_gate_pass_and_nudge(tmp_path: Path) -> None:
+    gate = team_gate(mechanics(_gate_run(tmp_path, "g1")), GOOD_POST)
+    assert gate["pass"] is True and gate["missing"] == []
+    assert gate["caps"] == {"max_nudges": 0, "max_resumes": 0}
+    run = _gate_run(tmp_path, "g2", nudge=True)
+    post = {**GOOD_POST, "nudge_count": 1}
+    gate = team_gate(mechanics(run), post)
+    assert gate["pass"] is False
+    assert gate["criteria"]["nudges_within_cap"] is False
+    assert team_gate(mechanics(run), post, max_nudges=1)["pass"] is True
+
+
+def test_team_gate_headless_launcher_ended(tmp_path: Path) -> None:
+    post = {**GOOD_POST, "exit_path": "launcher_ended"}
+    clean = _gate_run(tmp_path, "g3", attempts=["exited"], close="launcher")
+    gate = team_gate(mechanics(clean), post)
+    assert gate["criteria"]["clean_exit"] is True
+    assert gate["criteria"]["resumes_within_cap"] is True
+    assert gate["pass"] is True
+    resumed = _gate_run(tmp_path, "g4", attempts=["interrupted", "exited"], close="launcher")
+    gate = team_gate(mechanics(resumed), post)
+    assert gate["criteria"]["resumes_within_cap"] is False
+    assert gate["criteria"]["clean_exit"] is False
+    assert gate["pass"] is False
+    assert team_gate(mechanics(resumed), post, max_resumes=1)["criteria"]["clean_exit"] is True
+    limit = _gate_run(tmp_path, "g5", attempts=["time_limit"], close="launcher")
+    gate = team_gate(mechanics(limit), post)
+    assert gate["criteria"]["clean_exit"] is False
+    assert gate["criteria"]["no_time_limit"] is False
+
+
+def test_team_gate_exited_but_unsettled(tmp_path: Path) -> None:
+    run = build_fixture_record(tmp_path / "g6", declared=False)
+    _attempt(run, 1, ["claude", "-p"], "exited", 10)
+    gate = team_gate(mechanics(run), {**GOOD_POST, "exit_path": "launcher_ended"})
+    assert gate["criteria"]["clean_exit"] is False
+    assert gate["criteria"]["settled_by_agent"] is False
+    assert gate["pass"] is False
+
+
+def test_team_gate_missing_evidence(tmp_path: Path) -> None:
+    gate = team_gate(mechanics(_gate_run(tmp_path, "g7")), None)
+    assert {"verify_clean", "clean_exit", "no_leftovers"} <= set(gate["missing"])
+    assert gate["pass"] is False
+
+
+def test_team_gate_models_and_sigkill(tmp_path: Path) -> None:
+    run = _gate_run(tmp_path, "g8", close=None)
+    add(
+        run,
+        "agent.model_reported",
+        {"agent": "main", "requested": "m", "actual": "model-x-1", "source": "transcript"},
+    )
+    finish(run, {"kind": "tool", "name": "ailsa run close"})
+    gate = team_gate(mechanics(run), GOOD_POST, expect_model="model-x")
+    assert gate["criteria"]["models_as_requested"] is True
+    gate = team_gate(mechanics(run), GOOD_POST, expect_model="other")
+    assert gate["criteria"]["models_as_requested"] is False
+    gate = team_gate(mechanics(run), {**GOOD_POST, "exit_path": "sigkill"})
+    assert gate["criteria"]["clean_exit"] is False
+
+
+# ------------------------------------------------------------------------ rendering
+
+
+def test_render_and_table(tmp_path: Path) -> None:
+    run = _gate_run(tmp_path, "r1")
+    rep = mechanics(run, case="case-a")
+    text = render_markdown(rep)
+    for rid, _sentence in USABILITY_RULES:
+        assert f"`{rid}`" in text
+    order = [
+        text.index(f"## {h}")
+        for h in (
+            "Team",
+            "Messages",
+            "Tools",
+            "Tokens",
+            "Input",
+            "Runtime",
+            "Models",
+            "Hooks",
+            "Errors",
+        )
+    ]
+    assert order == sorted(order)
+    assert "nmr-chemist -> lsd-engineer" in text
+    rows = sample_table([rep])
+    assert rows[0]["case"] == "case-a"
+    assert rows[0]["specialists"] == 4 and rows[0]["direct_messages"] == 9
+    table = render_table(rows)
+    assert table.splitlines()[0].startswith("| case | state | outcome | runtime_s")
+    assert "case-a" in table

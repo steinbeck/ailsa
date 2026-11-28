@@ -339,6 +339,526 @@ def _read_heartbeat(run_dir: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+# Tools whose successful call always prints something: empty output means nothing usable.
+MUST_PRINT = frozenset(
+    {
+        "read",
+        "pick",
+        "analyze",
+        "dereplicate",
+        "identify",
+        "predict",
+        "detect",
+        "lsd",
+        "fragment",
+        "case",
+    }
+)
+SOLVER_UNUSABLE = ("error", "timeout", "blocked", "not_run")
+SOLVER_NEGATIVE = ("no_solution", "limit_reached")
+USABILITY_RULES: tuple[tuple[str, str], ...] = (
+    ("exit_code", "A tool call that exits with a non-zero code is unusable."),
+    (
+        "empty_output",
+        "A tool call that exits with 0 but prints nothing, where the tool always prints "
+        f"({', '.join(sorted(MUST_PRINT))}), is unusable.",
+    ),
+    ("solver_error", "A solver run that ends with outcome error is unusable."),
+    ("solver_timeout", "A solver run that ends with outcome timeout is unusable."),
+    ("solver_blocked", "A solver run that ends with outcome blocked is unusable."),
+    ("solver_not_run", "A solver run that ends with outcome not_run is unusable."),
+    (
+        "harness_tool_error",
+        "A tool result the harness marked as an error in a transcript is unusable.",
+    ),
+    (
+        "negative",
+        "A solver run with no_solution or limit_reached is a usable negative result, counted "
+        "separately.",
+    ),
+)
+USAGE_FIELDS = (
+    ("input", "input_tokens"),
+    ("output", "output_tokens"),
+    ("cache_creation", "cache_creation_input_tokens"),
+    ("cache_read", "cache_read_input_tokens"),
+)
+INFER_WINDOW = 3
+
+
+def _words(argv: Any) -> list[str]:
+    if not isinstance(argv, list):
+        return []
+    return [a for a in argv if isinstance(a, str) and not a.startswith("-")][:2]
+
+
+def _infer_agent(events: list[dict[str, Any]], i: int, words: list[str], t: Tables) -> str | None:
+    """Agent of the nearest tool.shell within three events that contains the tool's words."""
+    if not words:
+        return None
+    near = [i + k for k in range(1, INFER_WINDOW + 1)] + [i - k for k in range(1, INFER_WINDOW + 1)]
+    for j in near:
+        if not 0 <= j < len(events) or events[j].get("type") != "tool.shell":
+            continue
+        cmd = str(_payload(events[j]).get("command") or "")
+        if all(w in cmd for w in words):
+            return _agent_label(_actor(events[j]).get("agent_id"), t)
+    return None
+
+
+def _tools(
+    events: list[dict[str, Any]], t: Tables, harness_errors: dict[str, int]
+) -> dict[str, Any]:
+    by_agent: dict[str, dict[str, int]] = {}
+
+    def row(label: str) -> dict[str, int]:
+        return by_agent.setdefault(label, {"shell": 0, "tool": 0, "unusable": 0})
+
+    unusable: dict[str, int] = {}
+    warnings: dict[str, int] = {}
+    invoked = usable = negative = 0
+    recorded = inferred = unattributed = 0
+
+    def bad(label: str, reason: str) -> None:
+        unusable[reason] = unusable.get(reason, 0) + 1
+        row(label)["unusable"] += 1
+
+    for i, ev in enumerate(events):
+        typ = ev.get("type")
+        p = _payload(ev)
+        if typ == "warning.raised":
+            code = str(p.get("code"))
+            warnings[code] = warnings.get(code, 0) + 1
+        elif typ == "tool.shell":
+            row(_agent_label(_actor(ev).get("agent_id"), t))["shell"] += 1
+        elif typ == "tool.invoked":
+            invoked += 1
+            words = _words(p.get("argv"))
+            aid = _actor(ev).get("agent_id")
+            if aid:
+                label = _agent_label(aid, t)
+                recorded += 1
+            else:
+                guess = _infer_agent(events, i, words, t)
+                if guess is not None:
+                    label = guess
+                    inferred += 1
+                else:
+                    label = "unattributed"
+                    unattributed += 1
+            row(label)["tool"] += 1
+            code_ = p.get("exit_code")
+            if code_ != 0:
+                bad(label, "exit_code")
+            elif p.get("stdout_bytes") == 0 and words and words[0] in MUST_PRINT:
+                bad(label, "empty_output")
+            else:
+                usable += 1
+        elif typ == "solver.finished":
+            outcome = str(p.get("outcome"))
+            aid = _actor(ev).get("agent_id")
+            label = _agent_label(aid, t) if aid else "unattributed"
+            if outcome in SOLVER_UNUSABLE:
+                bad(label, f"solver_{outcome}")
+            elif outcome in SOLVER_NEGATIVE:
+                negative += 1
+            elif outcome == "solutions":
+                usable += 1
+    for label, n in harness_errors.items():
+        for _ in range(n):
+            bad(label, "harness_tool_error")
+    kinds = [n for n in (recorded, inferred, unattributed) if n]
+    if not invoked or (unattributed and not recorded and not inferred):
+        attribution = "none"
+    elif recorded and not inferred and not unattributed:
+        attribution = "recorded"
+    elif inferred and not recorded and not unattributed:
+        attribution = "inferred"
+    else:
+        attribution = "mixed" if kinds else "none"
+    return {
+        "invoked": invoked,
+        "usable": usable,
+        "negative": negative,
+        "unusable": sum(unusable.values()),
+        "unusable_by_reason": dict(sorted(unusable.items())),
+        "by_agent": dict(sorted(by_agent.items())),
+        "attribution": attribution,
+        "recorded_count": recorded,
+        "inferred_count": inferred,
+        "unattributed_count": unattributed,
+        "warnings_by_code": dict(sorted(warnings.items())),
+    }
+
+
+def _transcript_files(run_dir: Path) -> list[tuple[Path, str | None]] | None:
+    root = run_dir / "transcript"
+    if root.is_symlink() or not root.is_dir():
+        return None
+    files: list[tuple[Path, str | None]] = []
+    for p in sorted(root.rglob("*.jsonl")):
+        if p.is_symlink() or not p.is_file():
+            continue
+        hint = None
+        if p.parent.name == "subagents" and p.name.startswith("agent-"):
+            hint = p.stem[len("agent-") :]
+        files.append((p, hint))
+    return files
+
+
+def _blank_usage() -> dict[str, int]:
+    return {"input": 0, "output": 0, "cache_creation": 0, "cache_read": 0, "total": 0}
+
+
+def _scan_transcripts(run_dir: Path, events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
+    """One streaming pass: token usage (each API message once) and harness tool errors."""
+    files = _transcript_files(run_dir)
+    total = _blank_usage()
+    per_agent: dict[str, dict[str, int]] = {}
+    harness_errors: dict[str, int] = {}
+    seen: set[str] = set()
+    seen_agents: set[str] = set()
+    messages = no_id = 0
+    for path, hint in files or []:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                try:
+                    line = json.loads(raw)
+                except ValueError:
+                    continue
+                if not isinstance(line, dict):
+                    continue
+                aid = line.get("agentId") or hint
+                if aid:
+                    seen_agents.add(str(aid))
+                label = _agent_label(aid, t)
+                msg = line.get("message")
+                if not isinstance(msg, dict):
+                    continue
+                if line.get("type") == "assistant":
+                    mid = msg.get("id")
+                    if isinstance(mid, str) and mid:
+                        if mid in seen:
+                            continue
+                        seen.add(mid)
+                    else:
+                        no_id += 1
+                    usage = msg.get("usage")
+                    if not isinstance(usage, dict):
+                        continue
+                    messages += 1
+                    row = per_agent.setdefault(label, _blank_usage())
+                    for key, field in USAGE_FIELDS:
+                        n = usage.get(field)
+                        n = n if isinstance(n, int) and not isinstance(n, bool) else 0
+                        row[key] += n
+                        row["total"] += n
+                        total[key] += n
+                        total["total"] += n
+                elif line.get("type") == "user" and isinstance(msg.get("content"), list):
+                    for item in msg["content"]:
+                        if (
+                            isinstance(item, dict)
+                            and item.get("type") == "tool_result"
+                            and item.get("is_error") is True
+                        ):
+                            harness_errors[label] = harness_errors.get(label, 0) + 1
+    reasons: list[str] = []
+    if files is None:
+        reasons.append("no transcript folder in the run")
+    for ev in events:
+        if ev.get("type") == "warning.raised":
+            code = _payload(ev).get("code")
+            if code in ("transcript_size_cap", "transcript_path_refused"):
+                reasons.append(f"warning {code}")
+    if files is not None:
+        for aid in sorted(t["spawned"]):
+            label = _strip(t["types"].get(aid))
+            if label in SPECIALIST_TYPES and aid not in seen_agents:
+                reasons.append(f"no transcript for {label}")
+    tokens = {
+        **total,
+        "per_agent": dict(sorted(per_agent.items())),
+        "messages": messages,
+        "lines_without_id": no_id,
+        "incomplete": bool(reasons),
+        "incomplete_reasons": sorted(set(reasons)),
+    }
+    return {"tokens": tokens, "harness_errors": harness_errors}
+
+
+def team_gate(
+    report: dict[str, Any],
+    post: dict[str, Any] | None,
+    *,
+    max_nudges: int = GATE_MAX_NUDGES,
+    max_resumes: int = GATE_MAX_RESUMES,
+    expect_model: str | None = None,
+) -> dict[str, Any]:
+    """The unattended-run criteria of D-07 for one report plus the driver's post-run evidence.
+
+    A criterion whose evidence is absent is None, listed under ``missing`` and fails the gate.
+    """
+    post = post if isinstance(post, dict) else {}
+    ex = report.get("execution") or {}
+    attempts = ex.get("attempts") or []
+    resumes = int(ex.get("resumes") or 0)
+    inp = report.get("input") or {}
+    declared = bool(report.get("final_valid")) and not report.get("final_stale")
+    reasons = [str(a.get("reason") or "") for a in attempts]
+    close_reason = str(report.get("close_reason") or "").lower()
+    nudges = int(inp.get("driver_nudges") or 0)
+    if isinstance(post.get("nudge_count"), int):
+        nudges = max(nudges, post["nudge_count"])
+
+    exit_path = post.get("exit_path")
+    clean_exit: bool | None
+    if exit_path in ("exit_command", "self"):
+        clean_exit = True
+    elif exit_path in ("sigterm", "sigkill", "no_start"):
+        clean_exit = False
+    elif exit_path == "launcher_ended":
+        clean_exit = (
+            bool(reasons)
+            and reasons[-1] == "exited"
+            and (bool(report.get("closed")) or declared)
+            and resumes <= max_resumes
+        )
+    else:
+        clean_exit = None
+
+    leftover = post.get("leftover")
+    verify = post.get("verify_clean")
+    criteria: dict[str, bool | None] = {
+        "settled_by_agent": declared or report.get("closed_by") == "agent",
+        "no_time_limit": "time_limit" not in reasons
+        and not any(w in close_reason for w in ("time limit", "time_limit", "deadline")),
+        "no_permission_waits": int(inp.get("permission_waits") or 0) == 0,
+        "no_human_messages": int(inp.get("human_messages") or 0) == 0,
+        "nudges_within_cap": nudges <= max_nudges,
+        "resumes_within_cap": resumes <= max_resumes,
+        "direct_specialist_messages": int(
+            (report.get("messages") or {}).get("specialist_to_specialist") or 0
+        )
+        >= 1,
+        "verify_clean": verify if isinstance(verify, bool) else None,
+        "clean_exit": clean_exit,
+        "no_leftovers": (len(leftover) == 0) if isinstance(leftover, list) else None,
+    }
+    if expect_model:
+        actual = [
+            str(m.get("actual"))
+            for m in (report.get("models") or {}).values()
+            if isinstance(m, dict) and m.get("actual")
+        ]
+        criteria["models_as_requested"] = (
+            all(a == expect_model or a.startswith(expect_model) for a in actual) if actual else None
+        )
+    missing = [k for k, v in criteria.items() if v is None]
+    return {
+        "pass": all(v is True for v in criteria.values()),
+        "criteria": criteria,
+        "missing": missing,
+        "caps": {"max_nudges": max_nudges, "max_resumes": max_resumes},
+    }
+
+
+def _cell(value: Any) -> str:
+    return "-" if value is None else str(value).replace("|", "/")
+
+
+def _kv_table(rows: list[tuple[str, Any]], head: tuple[str, str] = ("item", "value")) -> list[str]:
+    out = [f"| {head[0]} | {head[1]} |", "| --- | --- |"]
+    out += [f"| {_cell(k)} | {_cell(v)} |" for k, v in rows]
+    return out
+
+
+def render_markdown(report: dict[str, Any]) -> str:
+    """Markdown rendering of one report (sections: team, messages, tools, tokens, ...)."""
+    r = report
+    ex = r.get("execution") or {}
+    rt = r.get("runtime") or {}
+    team = r.get("team") or {}
+    msgs = r.get("messages") or {}
+    tools = r.get("tools") or {}
+    tok = r.get("tokens") or {}
+    inp = r.get("input") or {}
+    lines = [
+        f"# Mechanics report: {r.get('case') or r.get('run_id')}",
+        "",
+        f"Run `{r.get('run_id')}`; state {_cell(r.get('state'))}; outcome {_cell(r.get('outcome'))}"
+        f" (valid {r.get('final_valid')}, stale {r.get('final_stale')}, "
+        f"confidence {_cell(r.get('confidence'))}).",
+        "Derived from the run record only; no model judged anything. Usability rules:",
+        "",
+    ]
+    lines += [f"- `{rid}`: {text}" for rid, text in USABILITY_RULES]
+    lines += ["", "## Team", ""]
+    lines += _kv_table(
+        [
+            ("formed", team.get("formed")),
+            ("distinct specialists", team.get("distinct_specialists")),
+            ("specialists", ", ".join(team.get("specialists") or [])),
+            ("spawn events", team.get("spawn_events")),
+            ("named spawns", team.get("named_spawns")),
+        ]
+    )
+    lines += ["", "## Messages", ""]
+    lines += _kv_table(
+        [
+            ("total", msgs.get("total")),
+            ("coordinator to specialist", msgs.get("coordinator_to_specialist")),
+            ("specialist to coordinator", msgs.get("specialist_to_coordinator")),
+            ("specialist to specialist", msgs.get("specialist_to_specialist")),
+            ("unresolved", msgs.get("unresolved")),
+        ]
+    )
+    lines += [""]
+    lines += _kv_table(sorted((msgs.get("matrix") or {}).items()), ("sender -> receiver", "count"))
+    lines += ["", "## Tools", ""]
+    lines += _kv_table(
+        [
+            ("invoked", tools.get("invoked")),
+            ("usable", tools.get("usable")),
+            ("negative (usable)", tools.get("negative")),
+            ("unusable", tools.get("unusable")),
+            ("unusable by reason", json.dumps(tools.get("unusable_by_reason") or {})),
+            ("attribution", tools.get("attribution")),
+            (
+                "recorded / inferred / unattributed",
+                f"{tools.get('recorded_count')} / {tools.get('inferred_count')} / "
+                f"{tools.get('unattributed_count')}",
+            ),
+            ("warnings by code", json.dumps(tools.get("warnings_by_code") or {})),
+        ]
+    )
+    lines += ["", "| agent | shell | tool | unusable |", "| --- | --- | --- | --- |"]
+    for label, c in (tools.get("by_agent") or {}).items():
+        lines.append(f"| {label} | {c['shell']} | {c['tool']} | {c['unusable']} |")
+    lines += ["", "## Tokens", ""]
+    lines += _kv_table(
+        [
+            ("input", tok.get("input")),
+            ("output", tok.get("output")),
+            ("cache creation", tok.get("cache_creation")),
+            ("cache read", tok.get("cache_read")),
+            ("total", tok.get("total")),
+            (
+                "incomplete",
+                f"{tok.get('incomplete')} {tok.get('incomplete_reasons') or ''}".strip(),
+            ),
+        ]
+    )
+    lines += [
+        "",
+        "| agent | input | output | cache read | total |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for label, c in (tok.get("per_agent") or {}).items():
+        lines.append(
+            f"| {label} | {c['input']} | {c['output']} | {c['cache_read']} | {c['total']} |"
+        )
+    lines += ["", "## Input and waits", ""]
+    lines += _kv_table(sorted(inp.items()))
+    lines += ["", "## Runtime and attempts", ""]
+    lines += _kv_table(
+        [
+            ("mode", ex.get("mode")),
+            ("runtime seconds", rt.get("seconds")),
+            ("runtime source", rt.get("source")),
+            ("attempts seconds", rt.get("attempts_s")),
+            ("idle seconds", rt.get("idle_s")),
+            ("resumes", ex.get("resumes")),
+            ("harness version", ex.get("harness_version")),
+            ("closed by", r.get("closed_by")),
+            ("close reason", r.get("close_reason")),
+        ]
+    )
+    for a in ex.get("attempts") or []:
+        lines.append(
+            f"- attempt {a.get('attempt')}: {_cell(a.get('reason'))}, "
+            f"exit {_cell(a.get('exit_code'))}, {_cell(a.get('elapsed_s'))} s"
+        )
+    lines += ["", "## Models", ""]
+    lines += [
+        f"- {k}: requested {_cell(m.get('requested'))}, actual {_cell(m.get('actual'))} "
+        f"({_cell(m.get('source'))})"
+        for k, m in (r.get("models") or {}).items()
+    ]
+    lines += ["", "## Hooks", ""]
+    lines += _kv_table(sorted((r.get("hooks") or {}).items()))
+    lines += ["", "## Errors", ""]
+    errs = r.get("errors") or {}
+    lines += [f"- {k}: {v}" for k, v in sorted(errs.items())] or ["none"]
+    gate = r.get("gate")
+    if gate:
+        lines += ["", "## Gate", "", f"Result: {'PASS' if gate.get('pass') else 'FAIL'}", ""]
+        lines += _kv_table(sorted((gate.get("criteria") or {}).items()), ("criterion", "result"))
+        if gate.get("missing"):
+            lines += ["", "No evidence for: " + ", ".join(gate["missing"])]
+    return "\n".join(lines) + "\n"
+
+
+TABLE_COLUMNS = (
+    "case",
+    "state",
+    "outcome",
+    "runtime_s",
+    "tokens_in",
+    "tokens_out",
+    "tokens_cache_read",
+    "attempts",
+    "nudges",
+    "specialists",
+    "direct_messages",
+    "unusable_tools",
+    "permission_waits",
+    "claude_code",
+    "models",
+)
+
+
+def sample_table(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per report with the headline mechanics."""
+    rows = []
+    for r in reports:
+        tok = r.get("tokens") or {}
+        models = sorted(
+            {str(m["actual"]) for m in (r.get("models") or {}).values() if m.get("actual")}
+        )
+        rows.append(
+            {
+                "case": r.get("case") or r.get("run_id"),
+                "state": r.get("state"),
+                "outcome": r.get("outcome"),
+                "runtime_s": (r.get("runtime") or {}).get("seconds"),
+                "tokens_in": tok.get("input"),
+                "tokens_out": tok.get("output"),
+                "tokens_cache_read": tok.get("cache_read"),
+                "attempts": len((r.get("execution") or {}).get("attempts") or []),
+                "nudges": (r.get("input") or {}).get("driver_nudges"),
+                "specialists": (r.get("team") or {}).get("distinct_specialists"),
+                "direct_messages": (r.get("messages") or {}).get("specialist_to_specialist"),
+                "unusable_tools": (r.get("tools") or {}).get("unusable"),
+                "permission_waits": (r.get("input") or {}).get("permission_waits"),
+                "claude_code": (r.get("execution") or {}).get("harness_version"),
+                "models": ", ".join(models),
+            }
+        )
+    return rows
+
+
+def render_table(rows: list[dict[str, Any]]) -> str:
+    """Markdown table of ``sample_table`` rows."""
+    lines = [
+        "| " + " | ".join(TABLE_COLUMNS) + " |",
+        "| " + " | ".join("---" for _ in TABLE_COLUMNS) + " |",
+    ]
+    for row in rows:
+        lines.append("| " + " | ".join(_cell(row.get(c)) for c in TABLE_COLUMNS) + " |")
+    return "\n".join(lines) + "\n"
+
+
 def _soft(report: dict[str, Any], section: str, fn: Callable[[], Any]) -> Any:
     try:
         return fn()
@@ -369,6 +889,8 @@ def mechanics(run_dir: str | Path, *, case: str | None = None) -> dict[str, Any]
         "input": {},
         "models": {},
         "hooks": {},
+        "tools": {},
+        "tokens": {},
         "errors": {},
     }
     result = _soft(report, "events", lambda: read_events(path))
@@ -402,7 +924,12 @@ def mechanics(run_dir: str | Path, *, case: str | None = None) -> dict[str, Any]
         runtime = _soft(report, "runtime", lambda: _runtime(events, execution))
         if runtime:
             report["runtime"] = runtime
+    scan = _soft(report, "tokens", lambda: _scan_transcripts(path, events, tables))
+    if scan is not None:
+        report["tokens"] = scan["tokens"]
+    harness_errors = scan["harness_errors"] if scan else {}
     for name, fn in (
+        ("tools", lambda: _tools(events, tables, harness_errors)),
         ("team", lambda: _team(events, tables)),
         ("messages", lambda: _messages(events, tables)),
         ("input", lambda: _input(events)),
