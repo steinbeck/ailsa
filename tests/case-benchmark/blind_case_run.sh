@@ -28,6 +28,16 @@
 #   CASE_ANSWERKEY_DIR optional dir the fence explicitly forbids reading.
 #   CASE_RUN_MAX_ATTEMPTS (default 8), CASE_RUN_CALL_TIMEOUT s (3600),
 #   CASE_RUN_DEADLINE_S total per dataset (9000)
+#   CASE_AGENTS_FILE   optional --agents JSON for Claude Code (named-helpers spike route):
+#                      passed as `--agents <file>` after the fence; meta.json route becomes
+#                      named-helpers (default: headless).
+#   CASE_HEADLESS_FENCE_FILE  optional text file that replaces the HEADLESS EXECUTION
+#                      paragraph of the fence (the BLIND paragraph stays as it is).
+#
+# After the launcher exits the runner also writes $RESULTS_DIR/mechanics.json (ailsa run
+# mechanics) and $RESULTS_DIR/postcheck.json (verify result, leftover processes of this run,
+# exit path launcher_ended, terminal marker and end_reason); a failure of either never changes
+# the exit code or meta.json. The early refusals write a terminal postcheck.json too.
 set -u
 CASE_DIR="$1"; RESULTS_DIR="$2"; MODE="${3:-full}"
 
@@ -60,7 +70,9 @@ fi
 # Provenance for meta.json: which model and which CLI produced the run, so a results folder
 # that mixes series can be detected afterwards (blind_case_batch.py refuses to add to one).
 CLAUDE_VERSION="$("$CLAUDE_BIN" --version 2>/dev/null | head -1 | tr -d '"\\')"
-PROV="\"model\":\"${CLAUDE_MODEL//\"/}\",\"claude_bin\":\"${CLAUDE_BIN:-${CLAUDE_BIN_GIVEN//\"/}}\",\"claude_version\":\"${CLAUDE_VERSION}\""
+ROUTE=headless
+[ -n "${CASE_AGENTS_FILE:-}" ] && ROUTE=named-helpers
+PROV="\"route\":\"$ROUTE\",\"model\":\"${CLAUDE_MODEL//\"/}\",\"claude_bin\":\"${CLAUDE_BIN:-${CLAUDE_BIN_GIVEN//\"/}}\",\"claude_version\":\"${CLAUDE_VERSION}\""
 CASE_ANSWERKEY_DIR="${CASE_ANSWERKEY_DIR:-}"
 MAX_ATTEMPTS="${CASE_RUN_MAX_ATTEMPTS:-8}"
 CALL_TIMEOUT="${CASE_RUN_CALL_TIMEOUT:-3600}"
@@ -78,17 +90,24 @@ RESULTS_DIR="$(cd "$RESULTS_DIR" && pwd)"
 # The harness works in a folder under $RESULTS_DIR, and Claude Code loads the CLAUDE.md of
 # its working folder and of every parent. Inside a repository (this one names private files)
 # that is project memory in a blind run, so a results folder in a git work tree is refused.
+# The end state the watchdog reads when the run never started.
+write_refusal () { # $1 reason token
+  printf '{"terminal":true,"end_reason":"error","exit_path":"no_start","verify":null,"verify_clean":false,"leftover":[],"reason":"%s"}\n' "$1" > "$RESULTS_DIR/postcheck.json"
+}
 if [ "$(git -C "$RESULTS_DIR" rev-parse --is-inside-work-tree 2>/dev/null)" = true ]; then
   echo "results folder $RESULTS_DIR lies inside a git work tree; a blind run would load" \
     "its CLAUDE.md. Use a results folder outside any repository." >&2
-  echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"results_inside_git_worktree"}' > "$RESULTS_DIR/meta.json"; exit 2
+  echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"results_inside_git_worktree"}' > "$RESULTS_DIR/meta.json"
+  write_refusal results_inside_git_worktree; exit 2
 fi
 if [ -z "$CLAUDE_BIN" ]; then
   echo "CLAUDE_BIN $CLAUDE_BIN_GIVEN is not an executable on PATH" >&2
-  echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"claude_bin_not_found"}' > "$RESULTS_DIR/meta.json"; exit 2
+  echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"claude_bin_not_found"}' > "$RESULTS_DIR/meta.json"
+  write_refusal claude_bin_not_found; exit 2
 fi
 if [ -z "$MF_FILE" ]; then
-  echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"no_MF_file"}' > "$RESULTS_DIR/meta.json"; exit 2
+  echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"no_MF_file"}' > "$RESULTS_DIR/meta.json"
+  write_refusal no_MF_file; exit 2
 fi
 MF="$(tr -d '[:space:]' < "$MF_FILE")"
 
@@ -98,9 +117,16 @@ MF="$(tr -d '[:space:]' < "$MF_FILE")"
 # The run's own record lies under the results root (per-case workspace), so the fence exempts
 # exactly that run folder and keeps every other results folder off limits.
 RESULTS_ROOT="$(cd "$RESULTS_DIR/.." && pwd)"
-FENCE="BLIND CASE EVALUATION. Solve an unknown structure using ONLY the NMR data at the given dataset path plus the provided molecular formula. Do NOT read, list or grep any ground-truth / answer-key / benchmark-results location${CASE_ANSWERKEY_DIR:+ (in particular ${CASE_ANSWERKEY_DIR})} — using it invalidates the run. Your own run folder (the parent of your working folder) is not such a location: read its record and renderings as the workflow asks. Every other folder under ${RESULTS_ROOT} is one. Never attempt dereplication; never look the compound up by name.
+BLIND_PARA="BLIND CASE EVALUATION. Solve an unknown structure using ONLY the NMR data at the given dataset path plus the provided molecular formula. Do NOT read, list or grep any ground-truth / answer-key / benchmark-results location${CASE_ANSWERKEY_DIR:+ (in particular ${CASE_ANSWERKEY_DIR})} — using it invalidates the run. Your own run folder (the parent of your working folder) is not such a location: read its record and renderings as the workflow asks. Every other folder under ${RESULTS_ROOT} is one. Never attempt dereplication; never look the compound up by name."
+HEADLESS_PARA="HEADLESS EXECUTION: there is no event loop to wake you after you stop. Never background a teammate/solver and then end your turn to 'wait' — drive every stage to completion INLINE, and do not stop until the run is settled: \`ailsa run finalize\` with an outcome the evidence justifies, or \`ailsa run close --reason ...\` when no result can be declared (a smoke test, a failed prerequisite). Never declare an outcome only to end the run."
+if [ -n "${CASE_HEADLESS_FENCE_FILE:-}" ] && [ -r "$CASE_HEADLESS_FENCE_FILE" ]; then
+  HEADLESS_PARA="$(cat "$CASE_HEADLESS_FENCE_FILE")"
+fi
+FENCE="$BLIND_PARA
 
-HEADLESS EXECUTION: there is no event loop to wake you after you stop. Never background a teammate/solver and then end your turn to 'wait' — drive every stage to completion INLINE, and do not stop until the run is settled: \`ailsa run finalize\` with an outcome the evidence justifies, or \`ailsa run close --reason ...\` when no result can be declared (a smoke test, a failed prerequisite). Never declare an outcome only to end the run."
+$HEADLESS_PARA"
+EXTRA_HARNESS=()
+[ -n "${CASE_AGENTS_FILE:-}" ] && EXTRA_HARNESS=(--agents "$CASE_AGENTS_FILE")
 
 if [ "$MODE" = smoke ]; then
   PROMPT_ARGS=(--prompt "/ailsa:case $CASE_DIR $MF --smoke-test")
@@ -119,7 +145,7 @@ AILSA_WORKSPACE="$RESULTS_DIR/ailsa-runs" "$AILSA_BIN" run start "$CASE_DIR" --s
   --resume-attempts "$ATTEMPTS_ARG" --deadline "$DEADLINE_S" --no-views --format json \
   --harness-bin "$CLAUDE_BIN" \
   ${PROMPT_ARGS[@]+"${PROMPT_ARGS[@]}"} \
-  -- --append-system-prompt "$FENCE" \
+  -- --append-system-prompt "$FENCE" ${EXTRA_HARNESS[@]+"${EXTRA_HARNESS[@]}"} \
   > "$RESULTS_DIR/launch.json" 2> "$RESULTS_DIR/launch.err" &
 LPID=$!
 echo "$LPID" > "$RESULTS_DIR/launcher.pid"
@@ -191,3 +217,48 @@ printf '{"case":"%s",%s,"mf":"%s","mode":"%s","attempts":%d,"runtime_s":%d,"fina
   "${RUN_ID//\"/}" "${RUN_STATE//\"/}" "${RUN_DIR//\"/}" "${OUTCOME//\"/}" \
   "$LREASON" "$LSIGNAL" "$LEXIT" "$RC" "$STATUS" > "$RESULTS_DIR/meta.json"
 echo "[$CASE_NAME] attempts=$ATTEMPTS runtime=${RUNTIME}s final_results=$FR_EXISTS"
+
+# Evidence for the evaluation: how the run executed, and the state it ended in. Each step is
+# guarded so that a failure only skips its file; nothing here changes the exit code or meta.json.
+if [ -n "$RUN_DIR" ] && [ -d "$RUN_DIR" ]; then
+  MECH="$(AILSA_WORKSPACE="$RESULTS_DIR/ailsa-runs" "$AILSA_BIN" run mechanics --run "$RUN_DIR" \
+    --format json 2>/dev/null)" \
+    && [ -n "$MECH" ] && printf '%s\n' "$MECH" > "$RESULTS_DIR/mechanics.json"
+  VERIFY_OUT="$(AILSA_WORKSPACE="$RESULTS_DIR/ailsa-runs" "$AILSA_BIN" run verify --run "$RUN_DIR" \
+    --format json 2>/dev/null)"
+  VERIFY_RC=$?
+else
+  VERIFY_OUT=""; VERIFY_RC=1
+fi
+# Same vocabulary as the team driver's driver.json.
+if [ "$LSIGNAL" != null ] && [ "$LSIGNAL" != '""' ]; then END_REASON=aborted
+elif [ "$RUN_STATE" = result_declared ]; then END_REASON=declared
+else
+  case "$LREASON" in
+    *time_limit*|*time\ limit*|*deadline*) END_REASON=deadline;;
+    *) END_REASON=closed;;
+  esac
+fi
+python3 -c 'import json, subprocess, sys
+results, run_dir, verify_out, vrc, end_reason = sys.argv[1:6]
+try:
+    verify = json.loads(verify_out)
+except Exception:
+    verify = None
+leftover = []
+if run_dir:
+    needle = "--settings " + run_dir + "/hooks.json"
+    try:
+        table = subprocess.run(["ps", "-ww", "-A", "-o", "pid=", "-o", "args="],
+                               capture_output=True, text=True, timeout=10).stdout
+    except Exception:
+        table = ""
+    for line in table.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        if pid.isdigit() and needle in args and int(pid) != __import__("os").getpid():
+            leftover.append({"pid": int(pid), "args": args.strip()})
+post = {"exit_path": "launcher_ended", "verify": verify, "verify_clean": vrc == "0",
+        "leftover": leftover, "terminal": True, "end_reason": end_reason}
+with open(results + "/postcheck.json", "w") as fh:
+    json.dump(post, fh, indent=2, sort_keys=True)
+    fh.write("\n")' "$RESULTS_DIR" "$RUN_DIR" "$VERIFY_OUT" "$VERIFY_RC" "$END_REASON" 2>/dev/null || true

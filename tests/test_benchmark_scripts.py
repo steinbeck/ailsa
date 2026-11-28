@@ -40,6 +40,8 @@ def test_runner_files_have_no_old_name():
         "tests/case-benchmark/blind_case_batch.py",
         "tests/case-benchmark/README.md",
         "scripts/uat_watchdog.py",
+        "tests/case-benchmark/draw_eval_sample.py",
+        "tests/case-benchmark/make_spike_agents.py",
     ):
         assert _old_name_lines(_read(rel)) == [], rel
 
@@ -628,12 +630,14 @@ def test_runner_records_a_signalled_stop(tmp_path):
 
     t = threading.Thread(target=stop_launcher)
     t.start()
-    r, meta, _ = _run_runner(tmp_path, fake, results)
+    r, meta, results = _run_runner(tmp_path, fake, results)
     t.join()
     assert meta["signal"] == 15, r.stdout + r.stderr
     assert meta["launcher_reason"].startswith("terminated")
     assert meta["launcher_rc"] == 143
     assert meta["final_results"] is False
+    post = json.loads((results / "postcheck.json").read_text())
+    assert post["terminal"] is True and post["end_reason"] == "aborted"
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
@@ -662,6 +666,10 @@ def test_runner_refuses_results_inside_a_repository(tmp_path):
     assert r.returncode == 2
     assert meta["reason"] == "results_inside_git_worktree"
     assert "inside a git work tree" in r.stderr
+    post = json.loads((repo / "results" / "CASE1" / "postcheck.json").read_text())
+    assert post["terminal"] is True and post["end_reason"] == "error"
+    assert post["exit_path"] == "no_start" and post["verify"] is None
+    assert post["verify_clean"] is False and post["leftover"] == []
     assert not argv_file.exists()
 
 
@@ -989,3 +997,84 @@ def test_parity_preflight_halts_on_fail_and_on_probe_error(monkeypatch, tmp_path
 def test_watchdog_files_name_the_team_driver_and_marker():
     text = _read("scripts/uat_watchdog.py")
     assert "team_driver.py" in text and "terminal" in text
+
+
+# --- headless runner: evidence files, named-helper variant, agent generator ----------------
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_runner_writes_mechanics_and_postcheck(tmp_path):
+    r, meta, results = _run_runner(tmp_path, _fake_harness(tmp_path, _declares(
+        "insufficient_data")))
+    assert meta["route"] == "headless", r.stdout + r.stderr
+    post = json.loads((results / "postcheck.json").read_text())
+    assert post["exit_path"] == "launcher_ended" and post["terminal"] is True
+    assert post["end_reason"] == "declared"
+    assert post["verify_clean"] is True and post["leftover"] == []
+    assert isinstance(post["verify"], dict)
+    assert (results / "mechanics.json").is_file()
+    json.loads((results / "mechanics.json").read_text())
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_runner_postcheck_closed_without_a_declaration(tmp_path):
+    r, meta, results = _run_runner(tmp_path, _fake_harness(tmp_path, "true"))
+    post = json.loads((results / "postcheck.json").read_text())
+    assert post["terminal"] is True and post["end_reason"] == "closed", r.stdout + r.stderr
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_runner_passes_the_agents_file_and_records_the_route(tmp_path):
+    argv_file = tmp_path / "argv.txt"
+    fake = _fake_harness(tmp_path, f'printf "%s\\n" "$@" > "{argv_file}"')
+    r, meta, _ = _run_runner(tmp_path, fake, CASE_AGENTS_FILE="/x/agents.json")
+    text = argv_file.read_text()
+    assert text.endswith("--agents\n/x/agents.json\n"), r.stdout + r.stderr
+    assert text.index("--append-system-prompt") < text.index("--agents")
+    assert meta["route"] == "named-helpers"
+    argv_file2 = tmp_path / "argv2.txt"
+    fake2 = _fake_harness(tmp_path, f'printf "%s\\n" "$@" > "{argv_file2}"', name="claude2")
+    _run_runner(tmp_path, fake2, tmp_path / "results2" / "CASE1")
+    assert "--agents" not in argv_file2.read_text()
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_runner_headless_fence_file_replaces_the_headless_paragraph(tmp_path):
+    argv_file = tmp_path / "argv.txt"
+    fake = _fake_harness(tmp_path, f'printf "%s\\n" "$@" > "{argv_file}"')
+    fence = tmp_path / "fence.txt"
+    fence.write_text("NAMED-HELPERS TEXT T.\n")
+    r, _, _ = _run_runner(tmp_path, fake, CASE_HEADLESS_FENCE_FILE=str(fence))
+    text = argv_file.read_text()
+    assert "BLIND CASE EVALUATION." in text and "NAMED-HELPERS TEXT T." in text, r.stderr
+    assert "HEADLESS EXECUTION" not in text
+    assert "never look the compound up by name.\n\nNAMED-HELPERS TEXT T." in text
+
+
+def test_generator_keeps_the_specialists_and_adds_sendmessage(tmp_path):
+    gen = _load("make_spike_agents_t", "tests/case-benchmark/make_spike_agents.py")
+    out_a, out_f = tmp_path / "agents.json", tmp_path / "fence.txt"
+    assert gen.main(["--out-agents", str(out_a), "--out-fence", str(out_f)]) == 0
+    agents = json.loads(out_a.read_text())
+    assert tuple(agents) == gen.SPECIALISTS
+    skill = gen.default_skill_dir()
+    for name, entry in agents.items():
+        text = (skill / f"{name}.md").read_text()
+        body = text.split("\n---\n", 1)[1]
+        assert entry["prompt"] == body and entry["prompt"].strip()
+        assert entry["tools"].count("SendMessage") == 1
+        assert entry["tools"][:-1] == gen.parse_agent(text)["fields"]["tools"]
+        assert "\n" not in entry["description"] and entry["description"]
+        assert "model" not in entry
+    fence = out_f.read_text()
+    assert "SendMessage" in fence and "ailsa run finalize" in fence
+    assert "devils-advocate" in fence and "Never delete files" in fence
+
+
+def test_generator_refuses_the_skill_folder_and_git_worktrees(tmp_path):
+    gen = _load("make_spike_agents_t2", "tests/case-benchmark/make_spike_agents.py")
+    skill = gen.default_skill_dir()
+    with pytest.raises(SystemExit):
+        gen.main(["--out-agents", str(skill / "x.json"), "--out-fence", str(tmp_path / "f")])
+    with pytest.raises(SystemExit):
+        gen.main(["--out-agents", str(ROOT / "x.json"), "--out-fence", str(tmp_path / "f")])
