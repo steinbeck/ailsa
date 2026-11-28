@@ -37,9 +37,9 @@
 ### Evaluation bench and team-mode spike (EVAL, TEAM)
 
 - [ ] **EVAL-01**: A fixed evaluation sample of about 25 blind datasets, stratified by heavy-atom count and mixing solved and unsolved cases, is recorded privately with the old configuration's result for each.
-- [ ] **EVAL-02**: Every evaluation run produces a mechanics report — team formed or not, messages between specialists, tool outputs usable or not, runtime, tokens.
+- [x] **EVAL-02**: Every evaluation run produces a mechanics report — team formed or not, messages between specialists, tool outputs usable or not, runtime, tokens.
 - [ ] **EVAL-03**: A parity check compares Mac and compute host (reference DB schema, fragment DB, LSD version, Claude Code version) and fails loudly on any difference.
-- [ ] **TEAM-01**: A spike decides the route for unattended team runs (named subagents messaging each other in `claude -p`, or a remotely driven interactive session); its mechanics report shows real messages between specialists in an unattended run.
+- [x] **TEAM-01**: A spike decides the route for unattended team runs (named subagents messaging each other in `claude -p`, or a remotely driven interactive session); its mechanics report shows real messages between specialists in an unattended run.
 
 ### Foundation (FOUND)
 

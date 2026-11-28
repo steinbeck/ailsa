@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-11-28T22:14:45.590Z"
-last_activity: 2026-11-28 -- Phase 107 planning complete
+last_updated: "2026-11-28T22:17:59.231Z"
+last_activity: 2026-11-28
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 73
-  completed_plans: 63
+  completed_plans: 64
   percent: 45
 ---
 
@@ -20,18 +20,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Phase 107 (evaluation bench and team-mode spike) — context gathered; Phase 108 (foundation) can run in parallel
+**Current focus:** Phase 107 — evaluation-bench-and-team-mode-spike
 
 ## Current Position
 
-Phase: 107 (evaluation-bench-and-team-mode-spike) — CONTEXT GATHERED 2026-11-28
-Plan: not planned yet
+Phase: 107 (evaluation-bench-and-team-mode-spike) — EXECUTING
+Plan: 2 of 10
 Status: Ready to execute
   the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-11-28 -- Phase 107 planning complete
+Last activity: 2026-11-28
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -1239,6 +1239,7 @@ PROV-01 re-analysis: 37.86 ppm is a CH, so the gate was reporting a wrong input 
 | 261006-iob | Open-weight model (Qwen) harness options for the AILSA skill; reply draft to collaborators | 2026-10-06 | ca46432 | [261006-iob-open-weight-model-qwen-harness-options-f](./quick/261006-iob-open-weight-model-qwen-harness-options-f/) |
 | 261013-knr | CSP5 vs the current COCONUT 13C predictions (sample) and a held-out NMRShiftDB2 set | 2026-10-13 | 75dc9a2 | [261013-knr-csp5-13c-comparison-on-coconut](./quick/261013-knr-csp5-13c-comparison-on-coconut/) |
 | Phase 105 P09 | 22min | 2 tasks | 12 files |
+| Phase 107 P01 | 15min | 2 tasks | 6 files |
 
 ### Strategic Reference
 
@@ -1248,7 +1249,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-10-14T15:18:14.806Z
+Last session: 2026-11-28T22:17:55.272Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
