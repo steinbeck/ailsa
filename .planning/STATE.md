@@ -4,14 +4,14 @@ milestone: v11.0
 milestone_name: AILSA Rename
 status: ready_to_plan
 last_updated: 2026-11-24T22:57:27.737Z
-last_activity: 2026-11-28 -- Phase 106.2 complete (accepted by the user)
+last_activity: 2026-11-28 -- Phase 107 context gathered
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 36
   completed_plans: 36
   percent: 18
-stopped_at: Phase 106.2 complete — next /gsd-discuss-phase 107
+stopped_at: Phase 107 context gathered — next /gsd-plan-phase 107
 ---
 
 # lucy-ng State
@@ -21,18 +21,24 @@ stopped_at: Phase 106.2 complete — next /gsd-discuss-phase 107
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** next Phase 107 (evaluation bench and team-mode spike); Phase 108 (foundation) can run in parallel
+**Current focus:** Phase 107 (evaluation bench and team-mode spike) — context gathered; Phase 108 (foundation) can run in parallel
 
 ## Current Position
 
-Phase: 106.2 (frontier-skill-writes-the-run-record) — COMPLETE 2026-11-28 (all 9 acceptance items
-  accepted by the user; slash-started session passed)
-Plan: 12 of 12
-Status: next `/gsd-discuss-phase 107`; push approved by the user with the acceptance (item 8)
+Phase: 107 (evaluation-bench-and-team-mode-spike) — CONTEXT GATHERED 2026-11-28
+Plan: not planned yet
+Status: next `/gsd-plan-phase 107`. Owner decisions in `phases/107-…/107-CONTEXT.md`: no re-run of
+  the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
+  headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
+  Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
+  (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
 Last activity: 2026-11-28 -- code review (1 critical, 10 warnings) fixed; Sheldon gate green
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
-**Resume here (2026-11-28, after Phase 106.2):**
+**Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
+`phases/107-evaluation-bench-and-team-mode-spike/107-CONTEXT.md`. Item 0a below is the 106.2 record.
+
+**Phase 106.2 record (2026-11-28):**
 
 0a. **Phase 106.2 executed, reviewed, verified.** All 12 plans done (`106.2-01..12-SUMMARY.md`);
    both proof runs valid on Sheldon (headless `2026-11-27T2214Z_terpineol_190v`, team
