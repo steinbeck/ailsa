@@ -751,3 +751,11 @@ def test_driver_text_rules() -> None:
     drv = (BENCH / "team_driver.py").read_text()
     for banned in ("pkill", "killall", "kill -9 -1", "CLAUDE_CODE_EXIT_AFTER_STOP_DELAY"):
         assert banned not in drv
+
+
+def test_runner_env_carries_the_database_choice(monkeypatch) -> None:
+    monkeypatch.setenv("LUCY_DATABASE", "/db/current.db")
+    monkeypatch.setenv("SOME_OTHER_SECRET", "x")
+    env = td._env_for_runner("ailsa", 100)
+    assert env["LUCY_DATABASE"] == "/db/current.db"
+    assert "SOME_OTHER_SECRET" not in env

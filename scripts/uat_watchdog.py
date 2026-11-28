@@ -50,8 +50,8 @@ REMOTE_REPO = "/mnt/raid_drive/chris/lucy-ng"
 REMOTE_DATA = "/mnt/raid_drive/chris/case-data"
 REMOTE_HARNESS = "tests/case-benchmark/blind_case_batch.py"
 REMOTE_HARNESS_TEAM = "tests/case-benchmark/team_driver.py"
-# What the runs resolve: the finder's cwd-relative default under the checkout.
-REMOTE_DB = REMOTE_REPO + "/data/reference/lucy-ng-derep.db"
+# The current reference DB; the runs get it through LUCY_DATABASE (REMOTE_ENV).
+REMOTE_DB = "/mnt/raid_drive/chris/ailsa-db/ailsa-derep.db"
 PARITY_ALIAS = "sheldon"
 PARITY_STATE = Path.home() / ".local" / "state" / "ailsa-bench" / "parity"
 PARITY_TIMEOUT_S = 240  # above the check's own 180 s bound for the remote leg plus the local leg
@@ -104,6 +104,9 @@ REMOTE_ENV = {
     # 2.1.280 or later. ("Execution error" in a run log is `claude -p` being
     # killed by the 3600 s call timeout, not a fault -- see blind_case_run.sh.)
     "CLAUDE_BIN": PINNED_CLI,
+    # The current reference DB; without it the runs fall back to whatever the
+    # checkout holds (an old copy on Sheldon).
+    "LUCY_DATABASE": REMOTE_DB,
     # Lockout (a no-op today, the key is no longer on Sheldon): the harness
     # would physically move these files to
     # CASE_STASH_DIR for the batch and restore them in a finally. That is why

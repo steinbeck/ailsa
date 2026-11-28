@@ -847,7 +847,8 @@ def _env_for_runner(ailsa_bin: str, time_limit_s: int) -> dict[str, str]:
     env: dict[str, str] = {}
     for key, value in os.environ.items():
         if key in ("PATH", "HOME", "USER", "LANG", "LC_ALL", "CASE_PROJECT_DIR",
-                   "CASE_ANSWERKEY_DIR") or key.startswith(("CLAUDE_", "ANTHROPIC_")):
+                   "CASE_ANSWERKEY_DIR") or key.startswith(("CLAUDE_", "ANTHROPIC_")) \
+                or key.endswith("_DATABASE"):  # the reference-DB choice
             env[key] = value
     env["AILSA_BIN"] = ailsa_bin
     env["CASE_RUN_TIME_LIMIT_S"] = str(time_limit_s)

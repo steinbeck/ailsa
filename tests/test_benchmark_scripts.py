@@ -759,6 +759,23 @@ def test_launch_takes_stdin_from_dev_null_on_every_route(monkeypatch, route):
         assert "CASE_AGENTS_FILE" not in cmd
 
 
+@pytest.mark.parametrize("route", ["headless", "team", "named-helpers"])
+def test_launch_exports_the_current_reference_database(monkeypatch, route):
+    mod = _load_watchdog()
+    assert mod.REMOTE_DB == "/mnt/raid_drive/chris/ailsa-db/ailsa-derep.db"
+    cmd = _launch_cmd(mod, monkeypatch, route=route, agents_file="/x/a.json",
+                      fence_file="/x/f.txt")
+    assert f"export LUCY_DATABASE={mod.REMOTE_DB};" in cmd
+
+
+def test_parity_preflight_uses_the_database_the_runs_use(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    seen = _fake_parity(monkeypatch, mod, tmp_path, 0, {"exit_code": 0, "fail": [], "warn": []})
+    mod.parity_preflight(_parity_args())
+    cmd = seen["cmd"]
+    assert cmd[cmd.index("--remote-database") + 1] == mod.REMOTE_DB
+
+
 def test_launch_defaults_equal_the_benchmark_environment(monkeypatch):
     mod = _load_watchdog()
     cmd = _launch_cmd(mod, monkeypatch)
