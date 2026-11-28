@@ -30,6 +30,9 @@ HOOK_EVENTS: list[tuple[str, str | None, dict[str, Any]]] = [
     ("PermissionRequest", None, {"timeout": 10}),
     ("SubagentStart", None, {"timeout": 10}),
     ("SubagentStop", None, {"timeout": 10}),
+    # PreToolUse is synchronous (no async): its output must reach Claude Code before the call
+    # runs. It only rewrites a Bash command in a bound run; it never approves anything.
+    ("PreToolUse", "Bash", {"timeout": 10}),
     ("PostToolUse", TOOL_MATCHER, {"timeout": 10, "async": True}),
     ("PreCompact", None, {"timeout": 10}),
     ("PostCompact", None, {"timeout": 10}),

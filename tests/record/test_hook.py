@@ -402,3 +402,130 @@ def test_unnamed_agent_payload_stores_none(new_run, tmp_path):
     ((t, p, _),) = map_hook_event(data)
     assert t == "agent.message"
     assert p["name"] is None and p["agent_id"] is None
+
+
+# --- PreToolUse: the agent id reaches the ailsa tools (107-01) --------------------------------
+
+
+def _pre(command="ailsa lsd run x.lsd", mode="bypassPermissions", **over):
+    data = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "permission_mode": mode,
+        "agent_id": "alsd-engineer-0f3a",
+        "tool_input": {"command": command, "description": "d", "timeout": 600000},
+        "session_id": FIXTURE_SID,
+        "cwd": "/tmp",
+    }
+    data.update(over)
+    return data
+
+
+def test_pre_tool_use_rewrites_command(new_run, monkeypatch):
+    from ailsa.record.hook import pre_tool_use_output
+
+    _, run = new_run
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run))
+    out = pre_tool_use_output(_pre())
+    assert out == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "updatedInput": {
+                "command": "export AILSA_AGENT_ID=alsd-engineer-0f3a\nailsa lsd run x.lsd",
+                "description": "d",
+                "timeout": 600000,
+            },
+        }
+    }
+    assert "permissionDecision" not in json.dumps(out)
+
+
+def test_pre_tool_use_main_agent_id(new_run, monkeypatch):
+    from ailsa.record.hook import pre_tool_use_output
+
+    _, run = new_run
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run))
+    data = _pre()
+    del data["agent_id"]
+    out = pre_tool_use_output(data)
+    assert out["hookSpecificOutput"]["updatedInput"]["command"].startswith(
+        "export AILSA_AGENT_ID=main\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"tool_name": "Read"},
+        {"permission_mode": "default"},
+        {"permission_mode": None},
+        {"tool_input": {}},
+        {"tool_input": {"command": ""}},
+        {"tool_input": {"command": 5}},
+        {"agent_id": "bad id;x"},
+        {"tool_input": {"command": "export AILSA_AGENT_ID=main\nls"}},
+    ],
+)
+def test_pre_tool_use_declines(new_run, monkeypatch, over):
+    from ailsa.record.hook import pre_tool_use_output
+
+    _, run = new_run
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run))
+    assert pre_tool_use_output(_pre(**over)) is None
+
+
+def test_pre_tool_use_declines_outside_run(tmp_path, monkeypatch):
+    from ailsa.record.hook import pre_tool_use_output
+
+    monkeypatch.delenv("AILSA_RUN_DIR", raising=False)
+    monkeypatch.setenv("AILSA_WORKSPACE", str(tmp_path / "ws"))
+    assert pre_tool_use_output(_pre()) is None
+
+
+def test_pre_tool_use_declines_finished_run(new_run, monkeypatch):
+    from ailsa.record.hook import pre_tool_use_output
+
+    _, run = new_run
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run))
+    _finish(run)
+    assert pre_tool_use_output(_pre()) is None
+
+
+def test_pre_tool_use_main_prints_json_only(new_run, tmp_path):
+    _, run = new_run
+    r = run_hook(_pre(), run, tmp_path)
+    assert r.returncode == 0 and r.stderr == ""
+    cmd = json.loads(r.stdout)["hookSpecificOutput"]["updatedInput"]["command"]
+    assert cmd.startswith("export AILSA_AGENT_ID=alsd-engineer-0f3a\n")
+    assert events_of(run) == []
+    assert not (run / HEARTBEAT).exists()
+
+
+def test_pre_tool_use_main_silent_when_declined(new_run, tmp_path):
+    _, run = new_run
+    r = run_hook(_pre(mode="default"), run, tmp_path)
+    assert r.returncode == 0 and r.stdout == ""
+
+
+def test_pre_tool_use_error_prints_nothing(new_run, tmp_path):
+    _, run = new_run
+    r = run_hook(_pre(tool_input="not a dict"), run, tmp_path)
+    assert r.returncode == 0 and r.stdout == ""
+
+
+def test_post_tool_use_strips_injected_prefix(new_run, tmp_path):
+    _, run = new_run
+    data = load("post_tool_use_bash")
+    data["tool_input"]["command"] = "export AILSA_AGENT_ID=main\nls -l"
+    run_hook(data, run, tmp_path)
+    (ev,) = events_of(run, "tool.shell")
+    assert ev["payload"]["command"] == "ls -l"
+
+
+def test_post_tool_use_keeps_other_commands(new_run, tmp_path):
+    _, run = new_run
+    data = load("post_tool_use_bash")
+    data["tool_input"]["command"] = "echo hi\nexport AILSA_AGENT_ID=main\n"
+    run_hook(data, run, tmp_path)
+    (ev,) = events_of(run, "tool.shell")
+    assert ev["payload"]["command"] == data["tool_input"]["command"]

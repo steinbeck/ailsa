@@ -26,10 +26,13 @@ def count_ours(data: dict) -> int:
 def test_build_settings_shape():
     s = build_settings(PY)
     assert set(s["hooks"]) == {e for e, _, _ in HOOK_EVENTS}
-    assert len(s["hooks"]) == 13
+    assert len(s["hooks"]) == 14
     ptu = s["hooks"]["PostToolUse"][0]
     assert ptu["matcher"] == "Bash|Agent|SendMessage|SubagentHandback"
     assert ptu["hooks"][0]["async"] is True
+    pre = s["hooks"]["PreToolUse"][0]
+    assert pre["matcher"] == "Bash"
+    assert pre["hooks"][0]["timeout"] == 10 and "async" not in pre["hooks"][0]
     assert s["hooks"]["SessionEnd"][0]["hooks"][0]["timeout"] == 30
     h = s["hooks"]["Stop"][0]["hooks"][0]
     assert h == {
@@ -53,7 +56,7 @@ def test_install_missing_file_creates(tmp_path):
     path = tmp_path / "sub" / "settings.json"
     assert install(path, PY) is None
     data = json.loads(path.read_text())
-    assert count_ours(data) == 13 and set(data) == {"hooks"}
+    assert count_ours(data) == 14 and set(data) == {"hooks"}
 
 
 def test_install_merges_and_backs_up(tmp_path):
@@ -67,7 +70,7 @@ def test_install_merges_and_backs_up(tmp_path):
     assert backup is not None and ".ailsa-backup-" in backup.name
     assert json.loads(backup.read_text()) == start
     data = json.loads(path.read_text())
-    assert data["model"] == "x" and count_ours(data) == 13
+    assert data["model"] == "x" and count_ours(data) == 14
     assert data["hooks"]["Stop"][0] == {"hooks": [OTHER]}
     assert data["hooks"]["Custom"] == [{"hooks": [OTHER]}]
 
@@ -80,7 +83,7 @@ def test_install_idempotent(tmp_path):
     backups = sorted(tmp_path.glob("*.ailsa-backup-*"))
     assert install(path, PY) is None
     assert path.read_text() == before
-    assert count_ours(json.loads(before)) == 13
+    assert count_ours(json.loads(before)) == 14
     assert sorted(tmp_path.glob("*.ailsa-backup-*")) == backups
 
 
@@ -89,7 +92,7 @@ def test_install_new_python_replaces_ours(tmp_path):
     install(path, PY)
     install(path, "/other/python")
     data = json.loads(path.read_text())
-    assert count_ours(data) == 13
+    assert count_ours(data) == 14
     assert "/abs/python" not in path.read_text()
 
 
@@ -104,7 +107,7 @@ def test_uninstall_removes_only_ours(tmp_path):
     }
     path.write_text(json.dumps(start))
     install(path, PY)
-    assert uninstall(path) == 13
+    assert uninstall(path) == 14
     assert json.loads(path.read_text()) == start
     assert uninstall(path) == 0
 
@@ -112,7 +115,7 @@ def test_uninstall_removes_only_ours(tmp_path):
 def test_uninstall_drops_empty_hooks_and_missing_file(tmp_path):
     path = tmp_path / "settings.json"
     install(path, PY)
-    assert uninstall(path) == 13
+    assert uninstall(path) == 14
     assert json.loads(path.read_text()) == {}
     assert uninstall(tmp_path / "absent.json") == 0
 
@@ -141,8 +144,8 @@ def test_symlinked_settings_written_through_order_and_indent_kept(tmp_path):
     assert list(json.loads(text)) == ["zeta", "alpha", "hooks"]
     assert '\n    "zeta": 1,' in text
     assert oct(managed.stat().st_mode & 0o777) == "0o644"
-    assert count_ours(json.loads(text)) == 13
-    assert uninstall(link) == 13
+    assert count_ours(json.loads(text)) == 14
+    assert uninstall(link) == 14
     assert link.is_symlink()
     assert managed.read_text() == json.dumps(start, indent=4) + "\n"
 

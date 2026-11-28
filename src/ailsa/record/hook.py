@@ -2,8 +2,10 @@
 
 Reads one hook payload from stdin and appends typed events to the run bound to this session
 (launcher environment or session pointer; never through the cwd marker alone). Outside such a
-run it does nothing. It never writes to stdout (stdout would be injected into the context) and
-always exits 0 (exit 1 prints a notice, exit 2 blocks).
+run it does nothing. It never writes to stdout (stdout would be injected into the context)
+except for the PreToolUse output, which only rewrites a Bash command in a bound run with
+permission prompts off (to pass the agent id to the tools) and never makes a permission
+decision. It always exits 0 (exit 1 prints a notice, exit 2 blocks).
 """
 
 from __future__ import annotations
@@ -11,6 +13,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shlex
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +48,7 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "PermissionRequest": frozenset({"tool_name", "tool_input", "permission_suggestions"}),
     "SubagentStart": frozenset(),
     "SubagentStop": frozenset({"agent_transcript_path", "last_assistant_message"}),
+    "PreToolUse": frozenset({"tool_name", "tool_input"}),
     "PostToolUse": frozenset({"tool_name", "tool_input", "tool_response"}),
     "PreCompact": frozenset({"trigger", "custom_instructions"}),
     "PostCompact": frozenset({"trigger", "compact_summary"}),
@@ -54,6 +59,40 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
 }
 
 Mapped = tuple[str, dict[str, Any], dict[str, Any]]
+
+AGENT_PREFIX = "export AILSA_AGENT_ID="
+_PREFIX_LINE = re.compile(r"\Aexport AILSA_AGENT_ID=[^\n]*\n")
+
+
+def pre_tool_use_output(data: dict[str, Any]) -> dict[str, Any] | None:
+    """The PreToolUse output that prepends the agent id to a Bash command, or None.
+
+    Only in a bound, unfinished run with permission prompts off. The output carries no
+    permission decision: a call that would prompt still prompts.
+    """
+    from ailsa.record.log import AGENT_ID_RE
+
+    if data.get("tool_name") != "Bash" or data.get("permission_mode") != "bypassPermissions":
+        return None
+    tool_input = data.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+    command = tool_input.get("command")
+    if not isinstance(command, str) or not command or command.startswith(AGENT_PREFIX):
+        return None
+    agent_id = data.get("agent_id") or "main"
+    if not isinstance(agent_id, str) or not AGENT_ID_RE.match(agent_id):
+        return None
+    run_dir = _bound_run(data.get("session_id"), data.get("cwd"))
+    if run_dir is None or (run_dir / FINISHED).exists():
+        return None
+    new_command = AGENT_PREFIX + shlex.quote(agent_id) + "\n" + command
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "updatedInput": {**tool_input, "command": new_command},
+        }
+    }
 
 
 def _cap(value: Any, limit: int) -> str:
@@ -74,6 +113,11 @@ def _text_of(tool_input: dict[str, Any]) -> str:
     return ""
 
 
+def _strip_prefix(command: Any) -> Any:
+    """Drop the injected agent-id line so the record shows the agent's own command."""
+    return _PREFIX_LINE.sub("", command, count=1) if isinstance(command, str) else command
+
+
 def _post_tool_use(data: dict[str, Any]) -> list[Mapped]:
     tool = data.get("tool_name")
     tool_input = data.get("tool_input")
@@ -86,7 +130,7 @@ def _post_tool_use(data: dict[str, Any]) -> list[Mapped]:
             (
                 "tool.shell",
                 {
-                    "command": _cap(tool_input.get("command", ""), COMMAND_CAP),
+                    "command": _cap(_strip_prefix(tool_input.get("command", "")), COMMAND_CAP),
                     "response_bytes": len(blob),
                     "response_sha256": hashlib.sha256(blob).hexdigest(),
                 },
@@ -389,7 +433,15 @@ def main() -> None:
         except ValueError as exc:
             _log_bad_input(exc)
             return
-        if isinstance(data, dict) and isinstance(data.get("hook_event_name"), str):
+        if isinstance(data, dict) and data.get("hook_event_name") == "PreToolUse":
+            try:
+                out = pre_tool_use_output(data)
+                if out is not None:
+                    sys.stdout.write(json.dumps(out))
+                    sys.stdout.flush()
+            except Exception:
+                pass
+        elif isinstance(data, dict) and isinstance(data.get("hook_event_name"), str):
             _run(data)
         else:
             _log_bad_input(ValueError("payload without hook_event_name"))
