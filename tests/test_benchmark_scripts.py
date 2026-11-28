@@ -718,3 +718,274 @@ def test_runner_top_smiles_is_not_truncated(tmp_path):
     out = subprocess.run(["bash", "-c", f'FRR="$1"; {line}; printf "%s" "$TOPSMI"', "_",
                           str(frr)], capture_output=True, text=True, timeout=20)
     assert out.stdout == TERPINEOL
+
+
+# --- watchdog routes, overrides, case glob, end markers, parity ----------------------------
+
+
+def _launch_cmd(mod, monkeypatch, **kwargs) -> str:
+    logged: list[str] = []
+    monkeypatch.setattr(mod, "log", logged.append)
+    mod.launch(["terpineol"], 1, True, "/r/series", **kwargs)
+    return next(m for m in logged if m.startswith("DRY-RUN, would launch"))
+
+
+@pytest.mark.parametrize("route", ["headless", "team", "named-helpers"])
+def test_launch_takes_stdin_from_dev_null_on_every_route(monkeypatch, route):
+    mod = _load_watchdog()
+    cmd = _launch_cmd(mod, monkeypatch, route=route, agents_file="/x/a.json",
+                      fence_file="/x/f.txt", deadline=100)
+    assert " < /dev/null > " in cmd
+    if route == "team":
+        assert "nohup python tests/case-benchmark/team_driver.py terpineol" in cmd
+        assert "CASE_RUN_TIME_LIMIT_S=100" in cmd and "CASE_RUN_DEADLINE_S" not in cmd
+    else:
+        assert "nohup python tests/case-benchmark/blind_case_batch.py terpineol" in cmd
+        assert "CASE_RUN_DEADLINE_S=100" in cmd
+    if route == "named-helpers":
+        assert "CASE_AGENTS_FILE=/x/a.json" in cmd
+        assert "CASE_HEADLESS_FENCE_FILE=/x/f.txt" in cmd
+        assert "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0" in cmd
+    else:
+        assert "CASE_AGENTS_FILE" not in cmd
+
+
+def test_launch_defaults_equal_the_benchmark_environment(monkeypatch):
+    mod = _load_watchdog()
+    cmd = _launch_cmd(mod, monkeypatch)
+    assert f"export CLAUDE_MODEL={mod.REMOTE_ENV['CLAUDE_MODEL']};" in cmd
+    assert f"export CLAUDE_BIN={mod.PINNED_CLI};" in cmd
+    assert f"export CASE_DATA_DIR={mod.REMOTE_DATA};" in cmd
+    assert "CASE_RUN_MAX_ATTEMPTS" not in cmd
+
+
+def _drive_main(mod, monkeypatch, tmp_path, *args, calls=None):
+    """main() with the quota gate open, nothing pending but the named cases, no ssh."""
+    calls = calls if calls is not None else {}
+    logged: list[str] = []
+    monkeypatch.setattr(mod, "log", logged.append)
+    monkeypatch.setattr(mod, "read_snapshot", lambda path: {"_age_seconds": 0})
+    monkeypatch.setattr(mod, "gate", lambda snapshot, a: (True, "ok"))
+    monkeypatch.setattr(mod, "chunk_running", lambda: False)
+
+    def pending(results_dir, data_dir=mod.REMOTE_DATA, case_glob="CASE*"):
+        calls["pending"] = (data_dir, case_glob)
+        return ["terpineol"], {}
+
+    def models(results_dir, case_glob="CASE*"):
+        calls["models"] = case_glob
+        return set()
+
+    monkeypatch.setattr(mod, "pending_cases", pending)
+    monkeypatch.setattr(mod, "results_models", models)
+    code = _main(mod, monkeypatch, tmp_path, "--results-dir", "/r/series", *args)
+    return code, logged
+
+
+def test_overrides_reach_the_launch_exports_and_the_checks(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    seen = {}
+    real = mod.check_results_dir
+
+    def checking(results_dir, model, models):
+        seen["model"] = model
+        return real(results_dir, model, models)
+
+    monkeypatch.setattr(mod, "check_results_dir", checking)
+    code, logged = _drive_main(
+        mod, monkeypatch, tmp_path, "--model", "m-test", "--claude-bin", "/x/claude",
+        "--data-dir", "/x/data", "--max-attempts", "2", "--cases", "terpineol",
+        "--case-glob", "terpineol", calls=seen)
+    assert code == 0
+    cmd = next(m for m in logged if m.startswith("DRY-RUN, would launch"))
+    assert "export CLAUDE_MODEL=m-test;" in cmd
+    assert "export CLAUDE_BIN=/x/claude;" in cmd
+    assert "export CASE_DATA_DIR=/x/data;" in cmd
+    assert "export CASE_RUN_MAX_ATTEMPTS=2;" in cmd
+    assert seen["model"] == "m-test"
+    assert seen["pending"] == ("/x/data", "terpineol") and seen["models"] == "terpineol"
+    assert any("parity preflight skipped" in m for m in logged)
+
+
+@pytest.mark.parametrize("args", [
+    ("--route", "named-helpers"),
+    ("--route", "named-helpers", "--agents-file", "/x/a.json"),
+    ("--route", "team", "--max-attempts", "2"),
+    ("--claude-bin", "claude"),
+    ("--data-dir", "rel/data"),
+    ("--model", "m;rm"),
+    ("--case-glob", "a/b"),
+])
+def test_bad_start_options_exit_2_before_any_probe(watchdog, monkeypatch, tmp_path, args):
+    assert _main(watchdog, monkeypatch, tmp_path, "--results-dir", "/r/series", *args) == 2
+
+
+def test_listed_case_outside_the_glob_exits_2(watchdog, monkeypatch, tmp_path, capsys):
+    code = _main(watchdog, monkeypatch, tmp_path, "--results-dir", "/r/series",
+                 "--cases", "terpineol")
+    assert code == 2
+    assert "--case-glob" in capsys.readouterr().out
+    assert _main(watchdog, monkeypatch, tmp_path, "--results-dir", "/r/series",
+                 "--cases", "terpineol", "--case-glob", "terp*") == 1  # passes, then no snapshot
+
+
+def _probe(code: str, *argv: str, cwd=None):
+    return subprocess.run([sys.executable, "-", *argv], input=code, capture_output=True,
+                          text=True, timeout=20, cwd=cwd)
+
+
+def test_pending_probe_follows_the_glob(tmp_path):
+    mod = _load_watchdog()
+    data, res = tmp_path / "data", tmp_path / "res"
+    (data / "terpineol").mkdir(parents=True)
+    (data / "CASE0").mkdir()
+    res.mkdir()
+    out = _probe(mod._PENDING_PROBE, str(data), str(res), "600", "terpineol")
+    assert out.stdout.split() == ["terpineol"]
+    out = _probe(mod._PENDING_PROBE, str(data), str(res), "600")
+    assert out.stdout.split() == ["CASE0"]
+
+
+def test_pending_probe_terminal_markers(tmp_path):
+    mod = _load_watchdog()
+    data, res = tmp_path / "data", tmp_path / "res"
+    quick = {"final_results": False, "run_state": "stopped_before_result", "runtime_s": 40}
+    markers = {
+        "alpha": {"driver.json": {"terminal": True, "end_reason": "no_start"}},
+        "beta": {},
+        "gamma": {"postcheck.json": {"terminal": True, "end_reason": "closed"}},
+        "delta": {"driver.json": {"terminal": True, "end_reason": "aborted"}},
+    }
+    for case, files in markers.items():
+        (data / case).mkdir(parents=True)
+        (res / case).mkdir(parents=True)
+        (res / case / "meta.json").write_text(json.dumps(quick))
+        for name, body in files.items():
+            (res / case / name).write_text(json.dumps(body))
+    out = _probe(mod._PENDING_PROBE, str(data), str(res), "600", "*")
+    lines = [ln for ln in out.stdout.splitlines() if ln]
+    assert "beta" in lines and "alpha" not in lines and "gamma" not in lines
+    assert "ENDED alpha no_start" in lines
+    assert "ENDED gamma closed" in lines
+    assert "ABORTED delta" in lines and "delta" not in lines
+
+
+def test_model_probe_follows_the_glob(tmp_path):
+    mod = _load_watchdog()
+    (tmp_path / "res" / "terpineol").mkdir(parents=True)
+    (tmp_path / "res" / "terpineol" / "meta.json").write_text('{"model": "m-x"}')
+    assert _probe(mod._MODEL_PROBE, str(tmp_path / "res"), "terpineol").stdout.split() == ["m-x"]
+    assert _probe(mod._MODEL_PROBE, str(tmp_path / "res")).stdout.split() == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_abort_discovers_launchers_by_the_glob(tmp_path):
+    root = Path(os.path.realpath(tmp_path)) / "series"
+    (root / "terpineol").mkdir(parents=True)
+    shape = ["ailsa", "run", "start", "/data/X", "--skill", "ailsa", "--interactive",
+             "--blind", "--model", "m"]
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *shape])
+    try:
+        (root / "terpineol" / "launcher.pid").write_text(f"{proc.pid}\n")
+        time.sleep(0.5)
+        mod = _load_watchdog()
+        out = _probe(mod._STOP_RUNS, str(root))
+        assert "launchers_signalled=0" in out.stdout and proc.poll() is None
+        out = _probe(mod._STOP_RUNS, str(root), "terpineol")
+        assert "launchers_signalled=1" in out.stdout
+        assert proc.wait(timeout=10) == -15
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+def test_discovery_commands_carry_the_data_folder_and_the_glob(monkeypatch):
+    mod = _load_watchdog()
+    sent: list[str] = []
+
+    def fake(cmd, timeout=60):
+        sent.append(cmd)
+        return ""
+
+    monkeypatch.setattr(mod, "ssh_run", fake)
+    mod.pending_cases("/r/series", "/x/data", "terpineol")
+    assert "/x/data" in sent[0] and "terpineol" in sent[0] and "python3 -" in sent[0]
+    assert "/x/data/*/analysis/final_results.md" in sent[1]
+    mod.results_models("/r/series", "terpineol")
+    assert sent[-1].endswith("/r/series terpineol")
+    mod.abort_chunk("/r/series", "terpineol")
+    assert sent[-1].endswith("-- /r/series terpineol")
+
+
+def test_ended_cases_are_named_and_not_relaunched(monkeypatch):
+    mod = _load_watchdog()
+    logged: list[str] = []
+    monkeypatch.setattr(mod, "log", logged.append)
+    monkeypatch.setattr(mod, "ssh_run", lambda cmd, timeout=60: (
+        "beta\nENDED alpha no_start\n" if "python3 -" in cmd else ""))
+    runnable, blocked = mod.pending_cases("/r/series")
+    assert runnable == ["beta"] and blocked == {}
+    assert any("alpha (no_start)" in m and "not relaunched" in m for m in logged)
+
+
+def _parity_args(**kw):
+    import argparse
+
+    base = dict(results_dir="/r/series", claude_bin=None, local_database=None,
+                local_claude_bin=None, parity_waive=[])
+    return argparse.Namespace(**{**base, **kw})
+
+
+def _fake_parity(monkeypatch, mod, tmp_path, code, payload):
+    monkeypatch.setattr(mod, "PARITY_STATE", tmp_path / "parity")
+    seen = {}
+
+    def run(cmd, **kw):
+        seen["cmd"] = cmd
+        seen["timeout"] = kw.get("timeout")
+        return subprocess.CompletedProcess(cmd, code, json.dumps(payload), "")
+
+    monkeypatch.setattr(mod.subprocess, "run", run)
+    return seen
+
+
+def test_parity_preflight_passes_waivers_and_overrides(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    payload = {"exit_code": 0, "fail": [], "warn": [{"field": "w", "message": "m"}],
+               "waived": [{"field": "database.size", "local": 1, "remote": 2}]}
+    seen = _fake_parity(monkeypatch, mod, tmp_path, 0, payload)
+    saved = mod.parity_preflight(_parity_args(
+        parity_waive=["database.size", "lsd.path"], claude_bin="/x/claude",
+        local_claude_bin="/l/claude", local_database="/l/db"))
+    cmd = seen["cmd"]
+    assert cmd[1:3] == ["parity", "check"] and seen["timeout"] == 240
+    assert cmd[cmd.index("--remote-claude-bin") + 1] == "/x/claude"
+    assert cmd[cmd.index("--claude-bin") + 1] == "/l/claude"
+    assert cmd[cmd.index("--database") + 1] == "/l/db"
+    assert [cmd[i + 1] for i, c in enumerate(cmd) if c == "--waive"] == [
+        "database.size", "lsd.path"]
+    assert json.loads(saved.read_text())["exit_code"] == 0
+    seen = _fake_parity(monkeypatch, mod, tmp_path, 0, payload)
+    mod.parity_preflight(_parity_args())
+    assert "--claude-bin" not in seen["cmd"] and "--database" not in seen["cmd"]
+    assert seen["cmd"][seen["cmd"].index("--remote-claude-bin") + 1] == mod.PINNED_CLI
+
+
+def test_parity_preflight_halts_on_fail_and_on_probe_error(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    _fake_parity(monkeypatch, mod, tmp_path, 1, {
+        "fail": [{"field": "claude.version", "local": "1", "remote": "2"}], "waived": [],
+        "warn": []})
+    with pytest.raises(mod.Halt) as exc:
+        mod.parity_preflight(_parity_args())
+    assert "FAIL claude.version" in str(exc.value) and "--parity-waive" in str(exc.value)
+    _fake_parity(monkeypatch, mod, tmp_path, 2, {"fail": [], "probe_error": "ssh down"})
+    with pytest.raises(mod.Halt) as exc:
+        mod.parity_preflight(_parity_args())
+    assert "ssh down" in str(exc.value)
+
+
+def test_watchdog_files_name_the_team_driver_and_marker():
+    text = _read("scripts/uat_watchdog.py")
+    assert "team_driver.py" in text and "terminal" in text

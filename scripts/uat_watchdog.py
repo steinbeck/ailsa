@@ -29,9 +29,12 @@ from __future__ import annotations
 
 import argparse
 import base64
+import fnmatch
 import json
 import posixpath
+import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -47,6 +50,11 @@ REMOTE_REPO = "/mnt/raid_drive/chris/lucy-ng"
 REMOTE_DATA = "/mnt/raid_drive/chris/case-data"
 REMOTE_HARNESS = "tests/case-benchmark/blind_case_batch.py"
 REMOTE_HARNESS_TEAM = "tests/case-benchmark/team_driver.py"
+REMOTE_DB = "/mnt/raid_drive/chris/ailsa-db/ailsa-derep.db"
+PARITY_ALIAS = "sheldon"
+PARITY_STATE = Path.home() / ".local" / "state" / "ailsa-bench" / "parity"
+PARITY_TIMEOUT_S = 240  # above the check's own 180 s bound for the remote leg plus the local leg
+DEFAULT_CASE_GLOB = "CASE*"
 
 # The paper benchmark's result folders. They are frozen: the watchdog has no default results
 # folder and refuses these outright, because a "safe to re-run" launch would otherwise file
@@ -420,7 +428,8 @@ def ssh_run(remote_cmd: str, timeout: int = 60) -> str:
 #     killed together with its descendants, collected before the first signal, and the pane's
 #     other processes are left alone.
 # Launchers of both flavours (--headless and --interactive, each with --blind) are accepted.
-# Run as `python3 - <root>`; the tests load the two predicates without running main().
+# Run as `python3 - <root> [case glob]`; the glob (default CASE*) names the cases whose
+# launcher.pid files are read. The tests load the predicates without running main().
 _STOP_RUNS = r'''
 import glob, os, re, signal, subprocess, sys, time
 
@@ -473,9 +482,9 @@ def descendants(rows, pid):
     return found
 
 
-def recorded_launchers(root, table):
+def recorded_launchers(root, table, case_glob="CASE*"):
     pids = []
-    for path in sorted(glob.glob(os.path.join(root, "CASE*", "launcher.pid"))):
+    for path in sorted(glob.glob(os.path.join(root, case_glob, "launcher.pid"))):
         if os.path.exists(os.path.join(os.path.dirname(path), "meta.json")):
             continue
         try:
@@ -497,9 +506,9 @@ def _signal(pid, sig, group=False):
         pass
 
 
-def main(root):
+def main(root, case_glob="CASE*"):
     root = os.path.realpath(root)
-    launchers = recorded_launchers(root, ps_table())
+    launchers = recorded_launchers(root, ps_table(), case_glob)
     for pid in launchers:
         _signal(pid, signal.SIGTERM)
     end = time.monotonic() + WAIT_S
@@ -532,12 +541,13 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "CASE*")
 '''
 
 _ABORT_SCRIPT = """
 set -u
 ROOT="${1:?results root}"
+GLOB="${2:-CASE*}"
 # SIGTERM first: blind_case_batch stashes the ground-truth table and only puts
 # it back in a finally. SIGKILL skips that and leaves the answer key hidden,
 # which silently breaks the next grading run. The team driver is stopped the same way.
@@ -549,7 +559,7 @@ done
 pkill -KILL -f '[b]lind_case_batch.py|[t]eam_driver.py' 2>/dev/null || true
 # The launcher kills its harness tree and closes the record on SIGTERM, so it is stopped
 # first; only harnesses of this results root that outlive it are killed (see _STOP_RUNS).
-python3 - "$ROOT" <<'PYEOF'
+python3 - "$ROOT" "$GLOB" <<'PYEOF'
 """ + _STOP_RUNS + """
 PYEOF
 
@@ -575,7 +585,7 @@ echo "batches_left=$(pgrep -f '[b]lind_case_batch.py|[t]eam_driver.py' | wc -l)"
 """
 
 
-def abort_chunk(results_dir: str) -> str:
+def abort_chunk(results_dir: str, case_glob: str = DEFAULT_CASE_GLOB) -> str:
     """Stop a running chunk and make sure the answer key is back in place.
 
     Used when the quota ceiling is crossed mid-chunk. Only the runs of this
@@ -583,8 +593,8 @@ def abort_chunk(results_dir: str) -> str:
     caller can log what happened.
     """
     probe = base64.b64encode(_ABORT_SCRIPT.encode()).decode()
-    return ssh_run(f"echo {probe} | base64 -d | bash -s -- {shlex.quote(results_dir)}",
-                   timeout=90)
+    return ssh_run(f"echo {probe} | base64 -d | bash -s -- {shlex.quote(results_dir)} "
+                   f"{shlex.quote(case_glob)}", timeout=90)
 
 
 def chunk_running() -> bool:
@@ -599,7 +609,7 @@ def chunk_running() -> bool:
     return "RUNNING" in out
 
 
-def contaminated_cases() -> set[str]:
+def contaminated_cases(data_dir: str = REMOTE_DATA) -> set[str]:
     """Datasets whose own directory already holds a previous run's output.
 
     The harness writes to `--results`, but the CASE agent is pointed at the
@@ -612,7 +622,7 @@ def contaminated_cases() -> set[str]:
     that would destroy a validation record without being asked.
     """
     out = ssh_run(
-        f"ls {REMOTE_DATA}/*/analysis/final_results.md 2>/dev/null || true"
+        f"ls {data_dir}/*/analysis/final_results.md 2>/dev/null || true"
     )
     names = set()
     for line in out.splitlines():
@@ -632,20 +642,49 @@ def contaminated_cases() -> set[str]:
 # unauthenticated `claude`, say) also writes meta.json, and retiring those
 # would silently drop them. Runtime separates the two: a genuine exhausted
 # attempt burns at least one deadline round, an instant death burns seconds.
+#
+# The batch and the team driver both skip any case that has a meta.json or a terminal
+# marker, so a quick unsettled run could never run again in the same results folder; left
+# pending it would only make every poll launch an empty chunk. A terminal marker
+# (driver.json from the team driver, postcheck.json from the headless runner, with
+# `terminal: true` and an `end_reason`) therefore closes the case for the watchdog, and an
+# unsettled quick run is retried only in a fresh results folder. The D-07 gate is not
+# touched by this: such a run still fails it.
 EXHAUSTED_MIN_RUNTIME_S = 600
 
 _PENDING_PROBE = """
 import glob, json, os, sys
 data, res, floor = sys.argv[1], sys.argv[2], int(sys.argv[3])
-todo = {os.path.basename(p.rstrip("/")) for p in glob.glob(data + "/CASE*/")}
-done = {p.split("/")[-3] for p in glob.glob(res + "/CASE*/analysis/final_results.md")}
+pat = sys.argv[4] if len(sys.argv) > 4 else "CASE*"
+todo = {os.path.basename(p.rstrip("/")) for p in glob.glob(data + "/" + pat + "/")}
+done = {p.split("/")[-3] for p in glob.glob(res + "/" + pat + "/analysis/final_results.md")}
 aborted = set()
-for p in glob.glob(res + "/CASE*/meta.json"):
+ended = {}
+
+
+def load(path):
     try:
-        m = json.load(open(p))
+        return json.load(open(path))
     except Exception:
-        continue
-    case = p.split("/")[-2]
+        return None
+
+
+def marker(case):
+    for name in ("driver.json", "postcheck.json"):
+        m = load(res + "/" + case + "/" + name)
+        if isinstance(m, dict) and m.get("terminal") is True:
+            return str(m.get("end_reason") or "unknown").split()[0]
+    return None
+
+
+cases = {p.split("/")[-2] for p in glob.glob(res + "/" + pat + "/meta.json")}
+cases |= {p.split("/")[-2] for p in glob.glob(res + "/" + pat + "/driver.json")}
+cases |= {p.split("/")[-2] for p in glob.glob(res + "/" + pat + "/postcheck.json")}
+for case in sorted(cases):
+    m = load(res + "/" + case + "/meta.json")
+    if not isinstance(m, dict):
+        m = {}
+    reason = marker(case)
     # A declared outcome is the run's own conclusion, a proposal or not.
     declared = m.get("run_state") == "result_declared"
     if m.get("final_results") or declared:
@@ -653,42 +692,59 @@ for p in glob.glob(res + "/CASE*/meta.json"):
     elif m.get("signal") or str(m.get("launcher_reason") or "").startswith(
             ("terminated", "interrupted")):
         aborted.add(case)  # stopped from outside (a watchdog abort): neither done nor exhausted
+    elif reason == "aborted":
+        aborted.add(case)
+    elif reason is not None:
+        if case not in done:
+            ended[case] = reason
+        done.add(case)
     elif (m.get("runtime_s") or 0) >= floor:
         done.add(case)
 print("\\n".join(sorted(todo - done - aborted)))
 print("\\n".join("ABORTED " + c for c in sorted((aborted & todo) - done)))
+print("\\n".join("ENDED " + c + " " + r for c, r in sorted(ended.items()) if c in todo))
 """
 
 
-def pending_cases(results_dir: str) -> tuple[list[str], dict[str, str]]:
+def pending_cases(results_dir: str, data_dir: str = REMOTE_DATA,
+                  case_glob: str = DEFAULT_CASE_GLOB) -> tuple[list[str], dict[str, str]]:
     """Return (runnable cases in natural order, {skipped case: reason key}).
 
     Done means the run produced a `final_results.md`, OR a `meta.json`
     recording a declared outcome (a declined one leaves no final_results.md),
-    OR one recording an attempt that ran at least EXHAUSTED_MIN_RUNTIME_S
-    before giving up. The second clause retires genuine failures so they stop
-    consuming a chunk slot on every pass; the runtime floor keeps
-    instant-death runs (which also write meta.json) pending, since those
-    deserve a retry.
+    OR a terminal marker (`driver.json` / `postcheck.json` with `terminal: true`; such a
+    case is named in the log with its end reason), OR one recording an attempt that ran at
+    least EXHAUSTED_MIN_RUNTIME_S before giving up. The clauses retire genuine failures so
+    they stop consuming a chunk slot on every pass; the runtime floor keeps instant-death
+    runs without a marker pending, since those deserve a retry.
+
+    The batch and the team driver skip any case with `meta.json` or a terminal marker, so
+    an unsettled quick run is retried only in a fresh results folder, never by relaunching
+    an empty chunk.
 
     A run stopped by a signal (the launcher reports it; a quota abort is the
-    usual cause) is neither: it is skipped as "aborted" and named in the log.
-    Its record in <case>/ailsa-runs makes the launcher's blind check refuse a
-    second run in the same folder, so such a case is re-run in a fresh results
-    folder, never retired as exhausted.
+    usual cause), or a marker with end reason `aborted`, is neither: it is skipped as
+    "aborted" and named in the log. Its record in <case>/ailsa-runs makes the launcher's
+    blind check refuse a second run in the same folder, so such a case is re-run in a fresh
+    results folder, never retired as exhausted.
     """
     probe = base64.b64encode(_PENDING_PROBE.encode()).decode()
     out = ssh_run(
         f"echo {probe} | base64 -d | python3 - "
-        f"{shlex.quote(REMOTE_DATA)} {shlex.quote(results_dir)} "
-        f"{EXHAUSTED_MIN_RUNTIME_S}"
+        f"{shlex.quote(data_dir)} {shlex.quote(results_dir)} "
+        f"{EXHAUSTED_MIN_RUNTIME_S} {shlex.quote(case_glob)}"
     )
     lines = [c.strip() for c in out.splitlines() if c.strip()]
     aborted = {c.split(None, 1)[1] for c in lines if c.startswith("ABORTED ")}
-    cases = [c for c in lines if not c.startswith("ABORTED ")]
+    ended = [c.split(None, 2)[1:] for c in lines if c.startswith("ENDED ")]
+    cases = [c for c in lines if not c.startswith(("ABORTED ", "ENDED "))]
     cases.sort(key=lambda c: (len(c), c))  # CASE104 before CASE1040
+    for entry in ended:
+        if len(entry) == 2:
+            log(f"ended without a settled result: {entry[0]} ({entry[1]}); not relaunched, "
+                f"the gate judges it")
 
-    tainted = contaminated_cases()
+    tainted = contaminated_cases(data_dir)
     blocked: dict[str, str] = {}
     for c in cases:
         if c in tainted:
@@ -703,7 +759,8 @@ def pending_cases(results_dir: str) -> tuple[list[str], dict[str, str]]:
 _MODEL_PROBE = """
 import glob, json, sys
 models = set()
-for p in glob.glob(sys.argv[1] + "/CASE*/meta.json"):
+pat = sys.argv[2] if len(sys.argv) > 2 else "CASE*"
+for p in glob.glob(sys.argv[1] + "/" + pat + "/meta.json"):
     try:
         models.add(json.load(open(p)).get("model") or "<not recorded>")
     except Exception:
@@ -712,10 +769,11 @@ print("\\n".join(sorted(models)))
 """
 
 
-def results_models(results_dir: str) -> set[str]:
+def results_models(results_dir: str, case_glob: str = DEFAULT_CASE_GLOB) -> set[str]:
     """The models named by the meta.json files already in a remote results folder."""
     probe = base64.b64encode(_MODEL_PROBE.encode()).decode()
-    out = ssh_run(f"echo {probe} | base64 -d | python3 - {shlex.quote(results_dir)}")
+    out = ssh_run(f"echo {probe} | base64 -d | python3 - {shlex.quote(results_dir)} "
+                  f"{shlex.quote(case_glob)}")
     return {line.strip() for line in out.splitlines() if line.strip()}
 
 
@@ -766,7 +824,7 @@ SKILL_PROBE = ('test -r "$HOME/.claude/commands/ailsa/case.md" '
                '&& test -d "$HOME/.claude/ailsa/references"')
 
 
-def preflight() -> None:
+def preflight(binary: str | None = None) -> None:
     """Refuse to launch unless Sheldon can actually run a case.
 
     An unauthenticated `claude` fails in ~1.5 s per attempt, so a chunk
@@ -775,7 +833,7 @@ def preflight() -> None:
     remaining cases in minutes and retire every one of them. A missing
     /ailsa:case install fails the same way, so it is checked here too.
     """
-    binary = REMOTE_ENV["CLAUDE_BIN"]
+    binary = binary or REMOTE_ENV["CLAUDE_BIN"]
     q = shlex.quote(binary)
     inner = (f"test -x {q} || echo NO_BINARY; "
              f"{SKILL_PROBE} || echo NO_SKILL; "
@@ -805,19 +863,35 @@ def preflight() -> None:
         )
 
 
+ROUTES = ("headless", "team", "named-helpers")
+
+
 def launch(cases: list[str], concurrency: int, dry_run: bool,
-           results_dir: str, deadline: int = 0) -> None:
+           results_dir: str, deadline: int = 0, route: str = "headless",
+           agents_file: str | None = None, fence_file: str | None = None,
+           env_map: dict[str, str] | None = None) -> None:
+    """Start one chunk on Sheldon. Every launch takes stdin from /dev/null."""
     joined = " ".join(shlex.quote(c) for c in cases)
     logfile = f"/tmp/uat_chunk_{int(time.time())}.log"
-    env_map = dict(REMOTE_ENV, CASE_RESULTS_DIR=results_dir)
-    if deadline:
-        env_map["CASE_RUN_DEADLINE_S"] = str(deadline)
+    env_map = dict(env_map if env_map is not None else REMOTE_ENV, CASE_RESULTS_DIR=results_dir)
+    harness = REMOTE_HARNESS
+    if route == "team":
+        harness = REMOTE_HARNESS_TEAM
+        if deadline:
+            env_map["CASE_RUN_TIME_LIMIT_S"] = str(deadline)
+    else:
+        if deadline:
+            env_map["CASE_RUN_DEADLINE_S"] = str(deadline)
+    if route == "named-helpers":
+        env_map["CASE_AGENTS_FILE"] = agents_file or ""
+        env_map["CASE_HEADLESS_FENCE_FILE"] = fence_file or ""
+        env_map["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
     env = " ".join(f"export {k}={shlex.quote(v)};" for k, v in env_map.items())
     cmd = (
         f"cd {REMOTE_REPO} && source .venv/bin/activate && {env} "
-        f"nohup python {REMOTE_HARNESS} {joined} "
+        f"nohup python {harness} {joined} "
         f"-k {concurrency} --mode full --results {results_dir} "
-        f"> {logfile} 2>&1 &"
+        f"< /dev/null > {logfile} 2>&1 &"
     )
     if dry_run:
         log(f"DRY-RUN, would launch: {cmd}")
@@ -826,7 +900,81 @@ def launch(cases: list[str], concurrency: int, dry_run: bool,
     log(f"launched {len(cases)} case(s): {', '.join(cases)}  (log {logfile})")
 
 
+def parity_preflight(args, claude_bin: str | None = None) -> Path:
+    """Run `ailsa parity check` between this host and Sheldon; halt unless it is clean.
+
+    Exit 1 (a FAIL difference) and exit 2 (a probe that could not run) halt; differences pass
+    only through explicit --parity-waive options, which the check prints as WAIVED. The JSON is
+    kept under PARITY_STATE, one file per watchdog start.
+    """
+    remote_bin = claude_bin or getattr(args, "claude_bin", None) or REMOTE_ENV["CLAUDE_BIN"]
+    local_ailsa = shutil.which("ailsa") or str(Path(sys.executable).parent / "ailsa")
+    cmd = [local_ailsa, "parity", "check", "--remote", PARITY_ALIAS,
+           "--remote-ailsa", REMOTE_REPO + "/.venv/bin/ailsa",
+           "--remote-database", REMOTE_DB, "--remote-claude-bin", remote_bin,
+           "--format", "json"]
+    if getattr(args, "local_database", None):
+        cmd += ["--database", args.local_database]
+    if getattr(args, "local_claude_bin", None):
+        cmd += ["--claude-bin", args.local_claude_bin]
+    for field in getattr(args, "parity_waive", None) or ():
+        cmd += ["--waive", field]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=PARITY_TIMEOUT_S)
+    try:
+        result = json.loads(proc.stdout)
+    except ValueError:
+        result = None
+    saved = PARITY_STATE / (
+        f"{posixpath.basename(args.results_dir.rstrip('/'))}-"
+        f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json")
+    if result is not None:
+        PARITY_STATE.mkdir(parents=True, exist_ok=True)
+        saved.write_text(json.dumps(result, indent=2, sort_keys=True))
+    if proc.returncode == 2:
+        reason = (result or {}).get("probe_error") or proc.stderr.strip()[:300] or "no reason"
+        raise Halt(f"parity check could not probe the hosts: {reason}")
+    if proc.returncode != 0 or result is None:
+        fails = (result or {}).get("fail") or []
+        lines = [f"FAIL {d['field']}: local={d['local']} remote={d['remote']}" for d in fails]
+        detail = "\n  ".join(lines) or proc.stderr.strip()[:300] or f"exit {proc.returncode}"
+        raise Halt(f"vitus and Sheldon differ (parity check exit {proc.returncode}); waive a "
+                   f"field only with --parity-waive FIELD:\n  {detail}")
+    for d in result.get("waived") or []:
+        log(f"parity WAIVED {d['field']}: local={d['local']} remote={d['remote']}")
+    for d in result.get("warn") or []:
+        log(f"parity WARN {d['field']}: {d['message']}")
+    log(f"parity clean (saved {saved})")
+    return saved
+
+
 # ---------------------------------------------------------------------- main
+
+_MODEL_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_GLOB_RE = re.compile(r"^[A-Za-z0-9._*?-]+$")
+
+
+def _refuse_options(args) -> str | None:
+    """Why the start options cannot be used, or None. Nothing has touched Sheldon yet."""
+    if args.model and not _MODEL_RE.match(args.model):
+        return f"--model {args.model!r} is not a plain model id"
+    for flag, value in (("--claude-bin", args.claude_bin), ("--data-dir", args.data_dir),
+                        ("--agents-file", args.agents_file), ("--fence-file", args.fence_file)):
+        if value and not (value.startswith("/") and re.match(r"^[A-Za-z0-9._/@+-]+$", value)):
+            return f"{flag} must be an absolute path without spaces or shell characters"
+    if args.max_attempts < 0:
+        return "--max-attempts must be a positive number"
+    if args.max_attempts and args.route == "team":
+        return "--max-attempts does not apply to --route team (team runs have no resume attempts)"
+    if args.route == "named-helpers" and not (args.agents_file and args.fence_file):
+        return "--route named-helpers needs both --agents-file and --fence-file"
+    if not _GLOB_RE.match(args.case_glob):
+        return f"--case-glob {args.case_glob!r} may hold only letters, digits, . _ - * ?"
+    for case in args.cases or ():
+        if not fnmatch.fnmatchcase(case, args.case_glob):
+            return (f"case {case!r} does not match --case-glob {args.case_glob!r} (default "
+                    f"{DEFAULT_CASE_GLOB}); pass --case-glob so the run is found")
+    return None
+
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__,
@@ -853,22 +1001,62 @@ def main() -> int:
                         "Sheldon). Required: there is no default, the paper "
                         "folders are refused, and so is any folder holding runs "
                         "of another model")
+    p.add_argument("--route", choices=ROUTES, default="headless",
+                   help="headless: today's benchmark batch; team: the interactive team "
+                        "driver; named-helpers: headless runs whose specialists can message "
+                        "each other")
+    p.add_argument("--agents-file", help="route named-helpers: --agents JSON on Sheldon "
+                                         "(absolute path)")
+    p.add_argument("--fence-file", help="route named-helpers: fence text file on Sheldon "
+                                        "(absolute path)")
+    p.add_argument("--model", help="model for this start (default: the benchmark model)")
+    p.add_argument("--claude-bin", help="Claude Code binary on Sheldon for this start "
+                                        "(absolute; default: the pinned binary)")
+    p.add_argument("--data-dir", help="dataset folder on Sheldon for this start (absolute; "
+                                      "default: the benchmark data folder)")
+    p.add_argument("--max-attempts", type=int, default=0,
+                   help="CASE_RUN_MAX_ATTEMPTS for the headless routes (team runs have no "
+                        "resume attempts)")
+    p.add_argument("--case-glob", default=DEFAULT_CASE_GLOB,
+                   help="how the run's case folders are named (default CASE*)")
+    p.add_argument("--parity-waive", action="append", default=[], metavar="FIELD",
+                   help="accept a parity difference in FIELD (repeatable)")
+    p.add_argument("--local-database", help="reference database of this host for the parity "
+                                            "check")
+    p.add_argument("--local-claude-bin", help="Claude Code binary of this host for the "
+                                              "parity check")
     p.add_argument("--dry-run", action="store_true",
                    help="report decisions, never launch anything")
     p.add_argument("--once", action="store_true",
                    help="evaluate once and exit (status check)")
     args = p.parse_args()
 
-    model = REMOTE_ENV["CLAUDE_MODEL"]
+    refusal = _refuse_options(args)
+    if refusal:
+        log(f"REFUSED: {refusal}")
+        return 2
+    env_map = dict(REMOTE_ENV)
+    if args.model:
+        env_map["CLAUDE_MODEL"] = args.model
+    if args.claude_bin:
+        env_map["CLAUDE_BIN"] = args.claude_bin
+    if args.data_dir:
+        env_map["CASE_DATA_DIR"] = args.data_dir
+    if args.max_attempts:
+        env_map["CASE_RUN_MAX_ATTEMPTS"] = str(args.max_attempts)
+    model = env_map["CLAUDE_MODEL"]
+    data_dir = env_map["CASE_DATA_DIR"]
+    case_glob = args.case_glob
     why = check_results_dir(args.results_dir, model, set())
     if why:
         log(f"REFUSED: {why}")
         return 2
 
     log(f"thresholds: 7d < {args.seven_day_max:.0f} %  ·  5h < {args.five_hour_max:.0f} %  "
-        f"·  chunk {args.chunk}  ·  k {args.concurrency}"
+        f"·  chunk {args.chunk}  ·  k {args.concurrency}  ·  route {args.route}  ·  {model}"
         + ("  ·  DRY-RUN" if args.dry_run else ""))
 
+    parity_done = False
     launched = 0
     while True:
         try:
@@ -888,7 +1076,7 @@ def main() -> int:
                     log(f"ABORTING running chunk — 7d at {seven:.0f} % is "
                         f"{ABORT_MARGIN_PCT:.0f} pt past the {args.seven_day_max:.0f} % "
                         f"ceiling")
-                    for line in abort_chunk(args.results_dir).splitlines():
+                    for line in abort_chunk(args.results_dir, case_glob).splitlines():
                         if line.strip():
                             log(f"  abort: {line.strip()}")
                 else:
@@ -901,7 +1089,7 @@ def main() -> int:
                     # outstanding *in this results dir*, so re-invoking the
                     # same command resumes rather than re-running finished
                     # cases. Order follows the request, not the scan.
-                    outstanding, skipped = pending_cases(args.results_dir)
+                    outstanding, skipped = pending_cases(args.results_dir, data_dir, case_glob)
                     pending = [c for c in args.cases if c in set(outstanding)]
                     blocked = {c: why for c, why in skipped.items() if c in args.cases}
                     if not pending:
@@ -911,22 +1099,27 @@ def main() -> int:
                             f"{args.results_dir} or is skipped — nothing to do")
                         return 0
                 else:
-                    pending, blocked = pending_cases(args.results_dir)
+                    pending, blocked = pending_cases(args.results_dir, data_dir, case_glob)
                 if blocked:
                     log(f"SKIPPING {len(blocked)}: {describe_blocked(blocked)}")
                 if not pending:
                     log("no runnable cases left — benchmark complete")
                     return 0
                 why = check_results_dir(args.results_dir, model,
-                                        results_models(args.results_dir))
+                                        results_models(args.results_dir, case_glob))
                 if why:
                     raise Halt(why)
                 batch = pending[: args.chunk]
                 log(f"clear ({reason}) — {len(pending)} case(s) pending")
                 if not args.dry_run:
-                    preflight()
-                launch(batch, args.concurrency, args.dry_run,
-                       args.results_dir, args.deadline)
+                    preflight(env_map["CLAUDE_BIN"])
+                    if not parity_done:
+                        parity_preflight(args, env_map["CLAUDE_BIN"])
+                        parity_done = True
+                else:
+                    log("DRY-RUN: parity preflight skipped")
+                launch(batch, args.concurrency, args.dry_run, args.results_dir,
+                       args.deadline, args.route, args.agents_file, args.fence_file, env_map)
                 launched += 1
                 if args.dry_run:
                     return 0
