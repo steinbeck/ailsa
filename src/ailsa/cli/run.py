@@ -815,14 +815,14 @@ def mechanics_cmd(
     targets: list[tuple[str | None, Path, Path | None]] = []
     if results is not None:
         for events in sorted(results.glob("*/ailsa-runs/*/events.jsonl")):
-            run_dir = events.parent
-            case_dir = run_dir.parent.parent
-            targets.append((case_dir.name, run_dir, case_dir))
+            found_run = events.parent
+            found_case = found_run.parent.parent
+            targets.append((found_case.name, found_run, found_case))
         targets.sort(key=lambda t: (t[0] or "", t[1].name))
     else:
-        run_dir = _resolve_run(run_ref)
-        case_dir = run_dir.parent.parent if run_dir.parent.name == "ailsa-runs" else None
-        targets.append((case_dir.name if case_dir else None, run_dir, case_dir))
+        one_run = _resolve_run(run_ref)
+        one_case = one_run.parent.parent if one_run.parent.name == "ailsa-runs" else None
+        targets.append((one_case.name if one_case else None, one_run, one_case))
 
     reports: list[dict[str, Any]] = []
     for case, run_dir, case_dir in targets:
