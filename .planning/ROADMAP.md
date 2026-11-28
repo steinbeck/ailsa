@@ -480,8 +480,8 @@ Plans:
 **Wave 1**
 
 - [x] 107-01-PLAN.md — tool events carry the agent id (PreToolUse hook passes it to the ailsa tools)
-- [ ] 107-02-PLAN.md — mechanics report from the run record (`ailsa run mechanics`, table, unattended-run gate)
-- [ ] 107-03-PLAN.md — parity check Mac vs compute host (`ailsa parity`, explicit waivers, loud failure)
+- [x] 107-02-PLAN.md — mechanics report from the run record (`ailsa run mechanics`, table, unattended-run gate)
+- [x] 107-03-PLAN.md — parity check Mac vs compute host (`ailsa parity`, explicit waivers, loud failure)
 - [ ] 107-04-PLAN.md — seeded stratified draw of the private evaluation sample and the spike datasets
 
 **Wave 2** *(blocked on Wave 1 completion)*
@@ -568,7 +568,7 @@ Plans:
 | 105. Documentation and outside face | 10/10 | Complete   | 2026-10-14 |
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
-| 107. Evaluation bench and team-mode spike | 1/10 | In Progress|  |
+| 107. Evaluation bench and team-mode spike | 3/10 | In Progress|  |
 | 108. Foundation | 0/? | Not started | - |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
