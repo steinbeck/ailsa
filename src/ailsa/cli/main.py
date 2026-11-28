@@ -32,6 +32,7 @@ _COMMANDS: dict[str, str] = {
     "spectra": "ailsa.cli.spectra:spectra",
     "peaks": "ailsa.cli.peaks:peaks",
     "model": "ailsa.cli.model:model",
+    "parity": "ailsa.cli.parity:parity",
 }
 
 
@@ -114,6 +115,7 @@ def cli() -> None:
       spectra     Spectra view products for display
       peaks       Peak decisions recorded in a run
       model       Atom model recorded in a run
+      parity      Compare toolchain and data between Mac and compute host
     """
     pass
 

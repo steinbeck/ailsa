@@ -263,3 +263,115 @@ def test_remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         parity.check_remote("sheldon", "ailsa")
     with pytest.raises(parity.ProbeError):
         parity.check_remote("bad alias;", str(script))
+
+
+# ---------------------------------------------------------------- CLI
+
+
+@pytest.fixture
+def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    """Fake ssh on PATH; the local fingerprint is pinned to ``_fp()``."""
+    root = tmp_path / "remote"
+    ssh_bin = install_fake_ssh(tmp_path / "sshbin", root)
+    monkeypatch.setenv("PATH", f"{ssh_bin}:/usr/bin:/bin")
+    monkeypatch.setattr(parity, "fingerprint", lambda **kw: _fp())
+    return root, _fake_remote_ailsa(root, _fp())
+
+
+def _run(args: list[str]) -> Any:
+    from click.testing import CliRunner
+
+    from ailsa.cli.main import cli
+
+    return CliRunner().invoke(cli, ["parity", *args])
+
+
+def _remote_with(root: Path, **over: Any) -> Path:
+    return _fake_remote_ailsa(root, _fp(**over))
+
+
+def test_cli_equal_exit_zero(cli_env: tuple[Path, Path]) -> None:
+    root, script = cli_env
+    res = _run(["check", "--remote", "sheldon", "--remote-ailsa", str(script)])
+    assert res.exit_code == 0, res.output
+    assert "parity: 0 FAIL, 0 WAIVED" in res.output
+
+
+def test_cli_one_fail_exit_one(cli_env: tuple[Path, Path]) -> None:
+    root, _ = cli_env
+    script = _remote_with(root, **{"tools.lsd.version": "3.4.9"})
+    res = _run(["check", "--remote", "sheldon", "--remote-ailsa", str(script)])
+    assert res.exit_code == 1
+    assert "FAIL tools.lsd.version: local=\"3.5.3\" remote=\"3.4.9\"" in res.output
+
+
+def test_cli_waived_plus_other_fail(cli_env: tuple[Path, Path], tmp_path: Path) -> None:
+    root, _ = cli_env
+    script = _remote_with(root, **{"libraries.rdkit": "2026.03.3", "python.version": "3.12.12"})
+    out = tmp_path / "result.json"
+    res = _run(
+        [
+            "check", "--remote", "sheldon", "--remote-ailsa", str(script),
+            "--waive", "libraries.rdkit", "--out", str(out),
+        ]
+    )
+    assert res.exit_code == 1
+    assert "WAIVED libraries.rdkit" in res.output
+    assert "FAIL python.version" in res.output
+    assert json.loads(out.read_text())["waived"][0]["field"] == "libraries.rdkit"
+
+
+def test_cli_only_waived_exit_zero_json(cli_env: tuple[Path, Path]) -> None:
+    root, _ = cli_env
+    script = _remote_with(root, **{"python.version": "3.12.12"})
+    res = _run(
+        [
+            "check", "--remote", "sheldon", "--remote-ailsa", str(script),
+            "--waive", "python.version", "--format", "json",
+        ]
+    )
+    assert res.exit_code == 0
+    data = json.loads(res.output)
+    assert data["exit_code"] == 0 and data["fail"] == []
+    assert data["waived"][0]["field"] == "python.version"
+
+
+def test_cli_unreachable_exit_two(cli_env: tuple[Path, Path]) -> None:
+    _, script = cli_env
+    res = _run(["check", "--remote", "unreachable", "--remote-ailsa", str(script)])
+    assert res.exit_code == 2
+    assert "probe failed" in res.output
+
+
+def test_cli_relative_remote_ailsa_exit_two(cli_env: tuple[Path, Path]) -> None:
+    res = _run(["check", "--remote", "sheldon", "--remote-ailsa", "ailsa"])
+    assert res.exit_code == 2
+
+
+def test_cli_unknown_waiver_refused(cli_env: tuple[Path, Path]) -> None:
+    _, script = cli_env
+    res = _run(
+        ["check", "--remote", "sheldon", "--remote-ailsa", str(script), "--waive", "no.such"]
+    )
+    assert res.exit_code == 2
+
+
+def test_cli_fingerprint_json(tmp_path: Path, shims: dict[str, str]) -> None:
+    db = _make_db(tmp_path / "r.db")
+    res = _run(
+        [
+            "fingerprint", "--database", str(db), "--fragments", str(tmp_path / "no.db"),
+            "--claude-bin", shims["claude_bin"], "--lsd", shims["lsd"],
+            "--outlsd", shims["outlsd"],
+        ]
+    )
+    assert res.exit_code == 0, res.output
+    assert json.loads(res.output)["database"]["max_rowid"]["compounds"] == 5000
+
+
+def test_registry_and_exclusion() -> None:
+    from ailsa.cli.main import _COMMANDS
+    from ailsa.record import toolrec
+
+    assert _COMMANDS["parity"] == "ailsa.cli.parity:parity"
+    assert "parity" in toolrec.EXCLUDED

@@ -53,6 +53,7 @@ class TestCLIMain:
         assert "dereplicate" in result.output
         assert "lsd" in result.output
         assert "nus" in result.output
+        assert "parity" in result.output
 
     def test_subcommand_help(self) -> None:
         """Test subcommand help is accessible."""
