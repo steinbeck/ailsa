@@ -544,7 +544,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 108-09-PLAN.md — vitus follows Sheldon: LSD 3.5.3, pinned environment, skill installs, parity without waivers
+- [x] 108-09-PLAN.md — vitus follows Sheldon: LSD 3.5.3, pinned environment, skill installs, parity without waivers
 - [ ] 108-10-PLAN.md — figshare: evidence the public file is outdated, upload package, owner uploads the new version (human action)
 
 **Wave 6** *(blocked on Wave 5 completion)*
@@ -599,7 +599,7 @@ Plans:
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
-| 108. Foundation | 8/11 | In Progress|  |
+| 108. Foundation | 9/11 | In Progress|  |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
