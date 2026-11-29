@@ -48,7 +48,7 @@
 - [x] **FOUND-03**: The fragment DB is installed on the compute host and used, or fragment search is removed from the workflow (user's decision).
 - [ ] **FOUND-04**: The prerequisite check (`/ailsa:status` and the coordinator's first step) verifies every capability the skill relies on and stops with a clear message if one is missing.
 - [x] **FOUND-05**: The devil's-advocate structural checks run as a CLI command instead of shell snippets in the prompt.
-- [ ] **FOUND-06**: Sanitisation runs as a script whose final check fails loudly if a known compound name remains anywhere in the dataset, directory names included.
+- [x] **FOUND-06**: Sanitisation runs as a script whose final check fails loudly if a known compound name remains anywhere in the dataset, directory names included.
 
 ### CASE workflow (FLOW)
 
