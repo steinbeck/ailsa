@@ -242,6 +242,51 @@ def test_probe_error_is_exit_two() -> None:
     assert parity.result_exit_code([], "boom") == 2
 
 
+def test_soft_probe_errors_are_collected_not_dropped() -> None:
+    """A section that failed soft is a probe failure on either side, never "no difference"."""
+    local = _fp(**{"database": {"error": "DatabaseError: file is not a database"}})
+    remote = _fp(**{"database": {"error": "DatabaseError: disk I/O error"}})
+    assert _fails(parity.compare(local, remote)) == []  # nothing left to compare ...
+    errs = parity.probe_errors(local, "local") + parity.probe_errors(remote, "remote")
+    assert errs == [  # ... so the errors themselves must decide
+        "local database.error: DatabaseError: file is not a database",
+        "remote database.error: DatabaseError: disk I/O error",
+    ]
+    per_table = _fp(**{"database.max_rowid": {"compounds": {"error": "OperationalError: x"}}})
+    assert parity.probe_errors(per_table, "remote") == [
+        "remote database.max_rowid.compounds.error: OperationalError: x"
+    ]
+    tool = _fp(**{"tools.claude": {"error": "OSError: y"}})
+    assert parity.probe_errors(tool, "local") == ["local tools.claude.error: OSError: y"]
+    assert parity.probe_errors(_fp(), "local") == []
+
+
+def _db_with_unreadable_table(path: Path) -> Path:
+    """A reference DB with a virtual table whose module this host does not have."""
+    _make_db(path)
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA writable_schema=ON")
+    conn.execute(
+        "INSERT INTO sqlite_master VALUES "
+        "('table', 'vt', 'vt', 0, 'CREATE VIRTUAL TABLE vt USING nosuchmodule(x)')"
+    )
+    conn.commit()
+    conn.close()
+    return path
+
+
+def test_unreadable_table_keeps_the_database_section(tmp_path: Path, shims: dict[str, str]) -> None:
+    db = _db_with_unreadable_table(tmp_path / "vt.db")
+    d = parity.fingerprint(database=db, fragments=tmp_path / "no.db", **shims)["database"]
+    assert "error" not in d  # one bad table does not hide the whole section
+    assert d["max_rowid"]["compounds"] == 5000
+    assert "error" in d["max_rowid"]["vt"]
+    assert "error" in d["empty_errors"]["vt"]
+    assert d["empty_tables"] == ["bond_pair_stats"]
+    fp = {"database": d}
+    assert any("database.max_rowid.vt.error" in e for e in parity.probe_errors(fp, "local"))
+
+
 def _fake_remote_ailsa(root: Path, fingerprint: dict[str, Any]) -> Path:
     payload = root / "fp.json"
     payload.write_text(json.dumps(fingerprint))
@@ -341,6 +386,31 @@ def test_cli_unreachable_exit_two(cli_env: tuple[Path, Path]) -> None:
     res = _run(["check", "--remote", "unreachable", "--remote-ailsa", str(script)])
     assert res.exit_code == 2
     assert "probe failed" in res.output
+
+
+def test_cli_probe_error_on_both_hosts_exit_two(
+    cli_env: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _ = cli_env
+    broken = {"database": {"error": "DatabaseError: file is not a database"}}
+    monkeypatch.setattr(parity, "fingerprint", lambda **kw: _fp(**broken))
+    script = _remote_with(root, **broken)
+    res = _run(["check", "--remote", "sheldon", "--remote-ailsa", str(script)])
+    assert res.exit_code == 2, res.output
+    assert "probe failed" in res.output
+    assert "local database.error" in res.output and "remote database.error" in res.output
+
+
+def test_cli_probe_error_on_one_host_exit_two_with_its_text(cli_env: tuple[Path, Path]) -> None:
+    root, _ = cli_env
+    script = _remote_with(root, **{"tools.claude": {"error": "OSError: no claude"}})
+    res = _run(
+        ["check", "--remote", "sheldon", "--remote-ailsa", str(script), "--format", "json"]
+    )
+    assert res.exit_code == 2
+    data = json.loads(res.output)
+    assert data["exit_code"] == 2
+    assert "remote tools.claude.error: OSError: no claude" in data["probe_error"]
 
 
 def test_cli_relative_remote_ailsa_exit_two(cli_env: tuple[Path, Path]) -> None:

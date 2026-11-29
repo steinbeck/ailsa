@@ -20,6 +20,9 @@ Information only (never FAIL): ``host.*``, every ``*.path``, ``python.executable
 
 WARN lines never change the exit code (empty tables, absent fragment DB, dirty tree, page_count
 alone, no installed frontier skill).
+
+A probe that failed soft (a section or a per-table probe stored as ``{"error": ...}``, see
+``probe_errors``) is a probe failure, exit 2, on either host; it is never compared away.
 """
 
 from __future__ import annotations
@@ -163,10 +166,19 @@ def _database_section(path: Path | None, deep: bool) -> dict[str, Any]:
         maxes = _max_rowids(conn, safe)
         info["max_rowid"] = maxes
         empty: list[str] = []
+        empty_errors: dict[str, Any] = {}
         for name in safe:
-            if conn.execute(f"SELECT 1 FROM {_quote_ident(name)} LIMIT 1").fetchone() is None:
+            # Per table, as in _max_rowids: one unreadable table must not hide the section.
+            try:
+                row = conn.execute(f"SELECT 1 FROM {_quote_ident(name)} LIMIT 1").fetchone()
+            except sqlite3.Error as exc:
+                empty_errors[name] = {"error": f"{type(exc).__name__}: {exc}"}
+                continue
+            if row is None:
                 empty.append(name)
         info["empty_tables"] = empty
+        if empty_errors:
+            info["empty_errors"] = empty_errors
         samples: dict[str, str] = {}
         for name in SAMPLED_TABLES:
             top = maxes.get(name)
@@ -325,6 +337,20 @@ def _flatten(
         else:
             result[name] = value
     return result
+
+
+def probe_errors(fp: dict[str, Any], label: str) -> list[str]:
+    """Every soft-probe failure in one fingerprint, as ``"<label> <field>: <message>"``.
+
+    A section (or a per-table probe) that raised is stored as ``{"error": ...}``. Such a field
+    is neither compared nor information: it means the probe could not run, so the check must
+    end with exit 2 instead of reading the missing facts as equal.
+    """
+    return [
+        f"{label} {key}: {value}"
+        for key, value in sorted(_flatten(fp).items())
+        if key == "error" or key.endswith(".error")
+    ]
 
 
 def _is_info(field: str) -> bool:

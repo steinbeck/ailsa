@@ -109,7 +109,9 @@ fingerprint (schema and samples of its contents) and whether a fragment database
 how large it is.
 
 - **Exit codes:** 0 all fields equal (or waived), 1 at least one difference, 2 a probe failed
-  (never read as equal).
+  (never read as equal). A probe that failed on either host, for example a database or a
+  single table that cannot be read, also gives exit 2 with the error text, even when both hosts
+  failed the same way.
 - **No tolerance in code.** A difference is accepted only through an explicit `--waive FIELD`,
   and is then printed as WAIVED.
 - **WARN lines** note things that are not differences but matter: empty tables in the database,

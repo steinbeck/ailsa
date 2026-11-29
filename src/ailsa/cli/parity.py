@@ -135,6 +135,11 @@ def check(
             remote = core.check_remote(alias, remote_ailsa, remote_args=remote_args)
         except core.ProbeError as exc:
             probe_error = str(exc)
+    if probe_error is None and local is not None and remote is not None:
+        # A section that failed soft on either host is a failed probe, never "equal".
+        errs = core.probe_errors(local, "local") + core.probe_errors(remote, "remote")
+        if errs:
+            probe_error = "; ".join(errs)
 
     diffs: list[core.Difference] = []
     warns: list[core.Difference] = []
