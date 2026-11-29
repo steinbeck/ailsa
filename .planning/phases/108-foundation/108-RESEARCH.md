@@ -481,23 +481,31 @@ Stays with the DA (judgement, not mechanical): signal grouping applied, detectio
 | A7 | The remaining test failures without hosegen are limited to the 40 found plus possibly others in files not swept | Q9 | Low: sweep on Sheldon finds the rest |
 | A8 | The strategy of making `--formula` mandatory is acceptable to the owner (it changes the skill's call shape) | Pattern 3 | Medium: alternative is a hard atom cap without the formula, which is weaker; flag in plan review |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All six were resolved by the plan-phase orchestrator on 2026-11-29 as implementation details within the owner's decisions D-01..D-03; the plans adopt each recommendation.
 
 1. **Should `SCHEMA_VERSION` in code become 7?**
    - Known: files say 7, code says 6, `create_tables()` would downgrade the label.
    - Unclear: whether the owner wants the constant aligned (deliberate small change) or untouched.
    - Recommendation: leave code at 6, define "current" by capabilities in `ailsa check`, add a test that `generate-bond-pairs` leaves `schema_version` unchanged.
+   - RESOLVED: code constant stays 6; capability-based check in `ailsa check` (Plan 06); schema-version test in Plan 01.
 2. **Drop `coupling_path_stats` from the published file?**
    - Known: 3.77 M unused rows, disclosed in the v4 text; dropping changes DDL, so both hosts would have to follow.
    - Recommendation: no, out of scope; keep the disclosure.
+   - RESOLVED: kept; disclosed in the figshare record text (Plan 10).
 3. **Is "strictly below the molecule" enough for D-02, or add a cap?**
    - Known: a fragment missing a single atom is nearly the answer.
    - Unclear: where to cut; the owner's rule asks for measurement first.
    - Recommendation: ship the strict guard plus a logged `heavy_atom_fraction`; decide a cap from Phase 110 data.
+   - RESOLVED: strict guard + `heavy_atom_fraction` per hit (Plan 02); no cap until Phase 110 data.
 4. **Mandatory `--formula` vs. optional with a loud warning?**
    - Recommendation: mandatory (loud by construction). See A8.
+   - RESOLVED: mandatory, exit 2 without it (Plan 02); all skill call sites, frontier and lite, updated (Plan 07).
 5. **`ailsa sanitise` as package CLI or `scripts/`?** Recommendation: package CLI; trivial to move.
+   - RESOLVED: package CLI `ailsa sanitise run|check` (Plan 04).
 6. **Download via figshare API lookup instead of a fixed file id?** Recommendation: yes, but it is a behaviour change in a public-facing command; ask when pushing.
+   - RESOLVED: implemented in Plan 11, after the owner's upload checkpoint (Plan 10); pushing the public repo remains the owner's decision.
 
 ## Environment Availability
 

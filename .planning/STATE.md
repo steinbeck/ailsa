@@ -2,16 +2,15 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: ready_to_plan
-last_updated: 2026-11-29T13:27:37.616Z
-last_activity: 2026-11-29
+status: executing
+last_updated: "2026-11-29T20:59:05.308Z"
+last_activity: 2026-11-29 -- Phase 108 planning complete
 progress:
   total_phases: 11
   completed_phases: 6
-  total_plans: 73
+  total_plans: 84
   completed_plans: 73
   percent: 55
-stopped_at: Phase 107 complete (10/10) — ready to discuss Phase 108
 ---
 
 # lucy-ng State
@@ -27,12 +26,12 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 
 Phase: 108
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
   the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-11-29
+Last activity: 2026-11-29 -- Phase 108 planning complete
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in

@@ -519,7 +519,37 @@ Plans:
   5. The devil's-advocate structural checks run as a CLI command instead of shell snippets in the prompt.
   6. Sanitisation runs as a script whose final check fails loudly if a known compound name remains anywhere in the dataset, directory names included.
 
-**Plans**: TBD
+**Plans**: 11 plans in 6 waves (planned 2026-11-29)
+
+Plans:
+**Wave 1**
+
+- [ ] 108-01-PLAN.md — `detect hhb` reports no data on a missing/empty table; `ailsa database generate-bond-pairs`
+- [ ] 108-02-PLAN.md — fragment guard (fragments always smaller than the molecule, mandatory `--formula`), `LUCY_FRAGMENTS_DATABASE`, watchdog wiring
+- [ ] 108-03-PLAN.md — `ailsa lsd validate` for the devil's-advocate's mechanical checks; `lsd check` fails without outlsd
+- [ ] 108-04-PLAN.md — `ailsa sanitise run|check` with a loud final check (contents, archives, encodings, paths)
+- [ ] 108-05-PLAN.md — folded todos: empty 2D pick reports zero peaks; hosegen tests skip cleanly
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 108-06-PLAN.md — `ailsa check`: every capability the skill relies on, exit 1 with fix lines
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 108-07-PLAN.md — skill text uses `ailsa check`, `--formula`, `ailsa lsd validate`, `ailsa sanitise`; manifest regenerated; status todo closed
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 108-08-PLAN.md — Sheldon: code by bundle, bond-pair build on a copy and swap, fragment DB installed; rows copied to vitus; `ailsa check` green on both
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 108-09-PLAN.md — vitus follows Sheldon: LSD 3.5.3, pinned environment, skill installs, parity without waivers
+- [ ] 108-10-PLAN.md — figshare: evidence the public file is outdated, upload package, owner uploads the new version (human action)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 108-11-PLAN.md — download via figshare API with md5 check, docs, final Sheldon gate, parity without waivers
 
 #### Phase 109: Rework the CASE workflow
 
