@@ -33,6 +33,7 @@ _COMMANDS: dict[str, str] = {
     "peaks": "ailsa.cli.peaks:peaks",
     "model": "ailsa.cli.model:model",
     "parity": "ailsa.cli.parity:parity",
+    "sanitise": "ailsa.cli.sanitise:sanitise",
 }
 
 
@@ -116,6 +117,7 @@ def cli() -> None:
       peaks       Peak decisions recorded in a run
       model       Atom model recorded in a run
       parity      Compare toolchain and data between Mac and compute host
+      sanitise    Copy a dataset with compound names removed; prove none remain
     """
     pass
 

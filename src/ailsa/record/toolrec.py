@@ -21,7 +21,8 @@ from ailsa.record.events import ARGV_ITEM_CAP, artefact_id
 from ailsa.record.log import log_session, read_events
 from ailsa.record.resolve import RunRef, current_run_for_tool
 
-EXCLUDED = frozenset({"run", "skill", "database", "parity"})
+# "sanitise": its argv can carry a dataset path that names the compound.
+EXCLUDED = frozenset({"run", "skill", "database", "parity", "sanitise"})
 ARGV_MAX_ITEMS = 40
 LOCK_TIMEOUT = 5.0
 # Output trees only tools write into (REC-05 redirects): files a call writes there are
