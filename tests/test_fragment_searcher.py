@@ -34,11 +34,12 @@ def _make_ssc(
     smiles: str,
     shifts: list[float],
     bitset: bytes | None = None,
+    atom_count: int | None = None,
 ) -> SSCRecord:
     """Build an SSCRecord with computed avg/min/max from shifts."""
     return SSCRecord(
         smiles=smiles,
-        atom_count=len(shifts),
+        atom_count=len(shifts) if atom_count is None else atom_count,
         shift_list=shifts,
         avg_shift=sum(shifts) / len(shifts) if shifts else 0.0,
         min_shift=min(shifts) if shifts else 0.0,
@@ -151,6 +152,7 @@ class TestPrescreening:
         # Query has shifts at 30.0 AND 100.0 — superset of SSC's fingerprint
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[30.0, 100.0, 199.0],
                 dev_threshold=5.0,  # lenient for this test
                 avgdev_threshold=5.0,
@@ -175,6 +177,7 @@ class TestPrescreening:
         # Query only has shifts around 30.0 — does NOT cover bin 150
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[30.0, 31.0],
                 dev_threshold=5.0,
                 avgdev_threshold=5.0,
@@ -205,6 +208,7 @@ class TestFineMatching:
         # Query shifts differ by <1 ppm
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[30.8, 130.0, 199.5],
                 dev_threshold=2.0,
                 avgdev_threshold=1.0,
@@ -226,6 +230,7 @@ class TestFineMatching:
 
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[35.0],
                 dev_threshold=2.0,  # max allowed per-pair deviation
                 avgdev_threshold=5.0,  # lenient average
@@ -250,6 +255,7 @@ class TestFineMatching:
 
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[31.5, 131.5, 201.5],
                 dev_threshold=2.0,  # per-pair OK (1.5 < 2.0)
                 avgdev_threshold=1.0,  # average NOT OK (1.5 > 1.0)
@@ -289,6 +295,7 @@ class TestRanking:
 
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[30.0, 60.0, 130.0, 200.0],
                 dev_threshold=2.0,
                 avgdev_threshold=1.0,
@@ -329,6 +336,7 @@ class TestRanking:
 
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[30.0, 60.0, 130.0, 200.0],
                 dev_threshold=2.0,
                 avgdev_threshold=1.0,
@@ -381,6 +389,7 @@ class TestSearchEndToEnd:
 
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=query_shifts,
                 dev_threshold=2.0,
                 avgdev_threshold=1.0,
@@ -407,6 +416,7 @@ class TestSearchEndToEnd:
 
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[30.0, 130.0],
                 dev_threshold=2.0,
                 avgdev_threshold=1.0,
@@ -434,6 +444,7 @@ class TestSearchEndToEnd:
 
         with FragmentSearcher(db_path) as searcher:
             matches = searcher.search(
+                max_heavy_atoms=200,
                 experimental_shifts=[30.5, 130.0, 200.0],
                 dev_threshold=2.0,
                 avgdev_threshold=1.0,
@@ -447,3 +458,79 @@ class TestSearchEndToEnd:
         from ailsa.fragments import FragmentSearcher as FS
 
         assert FS is FragmentSearcher
+
+
+# ---------------------------------------------------------------------------
+# Size guard (molecule-size cap, heavy atoms counted from the SMILES)
+# ---------------------------------------------------------------------------
+
+
+class TestSizeGuard:
+    """The searcher never returns a fragment as large as the molecule."""
+
+    @staticmethod
+    def _db(tmp_path: Path, records: list[SSCRecord]) -> Path:
+        db_path = tmp_path / "frag.db"
+        with FragmentDatabaseManager(db_path) as db:
+            _populate_db(db, records)
+        return db_path
+
+    @staticmethod
+    def _rec(smiles: str, atom_count: int | None = None) -> SSCRecord:
+        shifts = [30.0, 130.0, 200.0]
+        return _make_ssc(
+            smiles, shifts, bitset=shifts_to_fingerprint(shifts), atom_count=atom_count
+        )
+
+    @staticmethod
+    def _search(db_path: Path, max_heavy: int) -> tuple[list, FragmentSearcher]:  # type: ignore[type-arg]
+        with FragmentSearcher(db_path) as searcher:
+            matches = searcher.search(
+                experimental_shifts=[30.5, 130.0, 200.0],
+                max_heavy_atoms=max_heavy,
+                min_atom_count=1,
+            )
+        return matches, searcher
+
+    def test_fragment_heavy_atoms(self) -> None:
+        from ailsa.fragments.searcher import fragment_heavy_atoms
+
+        assert fragment_heavy_atoms("CCO") == 3
+        assert fragment_heavy_atoms("[C@@H](O)C") == 3
+        assert fragment_heavy_atoms("C1CC") is None
+
+    def test_equal_count_dropped_smaller_kept(self, tmp_path: Path) -> None:
+        db_path = self._db(tmp_path, [self._rec("CCCC"), self._rec("CCCCC")])
+        matches, searcher = self._search(db_path, 5)
+        assert [m.smiles for m in matches] == ["CCCC"]
+        assert searcher.dropped_too_large == 1
+        assert matches[0].heavy_atoms == 4
+
+    def test_count_from_smiles_not_stored_column(self, tmp_path: Path) -> None:
+        db_path = self._db(tmp_path, [self._rec("CCCC", atom_count=40)])
+        matches, _ = self._search(db_path, 5)
+        assert len(matches) == 1
+        assert matches[0].heavy_atoms == 4
+
+    def test_unparseable_dropped(self, tmp_path: Path) -> None:
+        db_path = self._db(tmp_path, [self._rec("C1CC")])
+        matches, searcher = self._search(db_path, 50)
+        assert matches == []
+        assert searcher.dropped_unparseable == 1
+
+    def test_missing_argument_raises(self, tmp_path: Path) -> None:
+        db_path = self._db(tmp_path, [self._rec("CCCC")])
+        with FragmentSearcher(db_path) as searcher:
+            with pytest.raises(TypeError):
+                searcher.search(experimental_shifts=[30.0])  # type: ignore[call-arg]
+            with pytest.raises(ValueError):
+                searcher.search(experimental_shifts=[30.0], max_heavy_atoms=0)
+
+    def test_counters_reset(self, tmp_path: Path) -> None:
+        db_path = self._db(tmp_path, [self._rec("CCCCC")])
+        with FragmentSearcher(db_path) as searcher:
+            kw = {"experimental_shifts": [30.5, 130.0, 200.0], "min_atom_count": 1}
+            searcher.search(max_heavy_atoms=5, **kw)  # type: ignore[arg-type]
+            assert searcher.dropped_too_large == 1
+            searcher.search(max_heavy_atoms=50, **kw)  # type: ignore[arg-type]
+            assert searcher.dropped_too_large == 0

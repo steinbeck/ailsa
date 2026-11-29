@@ -67,3 +67,6 @@ class SSCMatch(BaseModel):
     matched_shifts: list[float]
     fragment_shifts: list[float]
     rank: int = 0
+    # Heavy atoms counted from the SMILES (not the stored atom_count, which can
+    # be the SMILES length for unsanitisable fragments).
+    heavy_atoms: int | None = None

@@ -26,6 +26,21 @@ from ailsa.fragments.fingerprint import expand_query_fingerprint, shifts_to_fing
 from ailsa.fragments.models import SSCMatch, SSCRecord
 
 
+def fragment_heavy_atoms(smiles: str) -> int | None:
+    """Count heavy atoms of a fragment SMILES (``None`` if it cannot be parsed).
+
+    The stored ``atom_count`` column is unreliable (for unsanitisable fragments
+    it holds the SMILES string length), so the size guard counts from the SMILES.
+    Dummy atoms (cut bonds) count as heavy atoms: conservative.
+    """
+    from rdkit import Chem
+
+    mol = Chem.MolFromSmiles(smiles, sanitize=False)
+    if mol is None:
+        return None
+    return sum(1 for atom in mol.GetAtoms() if atom.GetAtomicNum() != 1)
+
+
 class FragmentSearcher:
     """Search the SSC fragment database for matches to experimental 13C shifts.
 
@@ -56,6 +71,8 @@ class FragmentSearcher:
         self._db: FragmentDatabaseManager | None = None
         self.prescreening_count: int = 0
         self.fine_match_count: int = 0
+        self.dropped_too_large: int = 0
+        self.dropped_unparseable: int = 0
 
     def __enter__(self) -> FragmentSearcher:
         """Open the database connection."""
@@ -86,6 +103,8 @@ class FragmentSearcher:
         max_results: int = 20,
         min_atom_count: int = 3,
         verbose: bool = False,
+        *,
+        max_heavy_atoms: int,
     ) -> list[SSCMatch]:
         """Run the two-phase fragment search pipeline.
 
@@ -101,10 +120,21 @@ class FragmentSearcher:
             max_results: Maximum number of matches to return.
             min_atom_count: Minimum fragment atom count to include.
             verbose: If ``True``, print screening statistics to stderr.
+            max_heavy_atoms: Exclusive upper bound on a fragment's heavy-atom
+                count (the query molecule's heavy-atom count). Required: a
+                fragment must never amount to the whole molecule.
+
+        Raises:
+            ValueError: If ``max_heavy_atoms`` is below 1.
 
         Returns:
             Ranked list of :class:`SSCMatch` objects (best first).
         """
+        if max_heavy_atoms < 1:
+            raise ValueError("max_heavy_atoms must be at least 1")
+        self.dropped_too_large = 0
+        self.dropped_unparseable = 0
+
         if self._db is None:
             self._db = FragmentDatabaseManager(self._db_path)
             self._db.__enter__()
@@ -145,14 +175,25 @@ class FragmentSearcher:
                 match = self._fine_match_record(
                     record, sorted_query, dev_threshold, avgdev_threshold
                 )
-                if match is not None:
-                    matches.append(match)
+                if match is None:
+                    continue
+                heavy = fragment_heavy_atoms(record.smiles)
+                if heavy is None:
+                    self.dropped_unparseable += 1
+                    continue
+                if heavy >= max_heavy_atoms:
+                    self.dropped_too_large += 1
+                    continue
+                match.heavy_atoms = heavy
+                matches.append(match)
 
         self.fine_match_count = len(matches)
 
         if verbose:
             print(
-                f"Fine match: {len(matches)} matches passed",
+                f"Fine match: {len(matches)} matches passed "
+                f"(dropped too large: {self.dropped_too_large}, "
+                f"unparseable: {self.dropped_unparseable})",
                 file=sys.stderr,
             )
 
@@ -161,7 +202,15 @@ class FragmentSearcher:
         for i, match in enumerate(matches):
             match.rank = i + 1
 
-        return matches[:max_results]
+        result = matches[:max_results]
+        for m in result:
+            if m.heavy_atoms is None or m.heavy_atoms >= max_heavy_atoms:
+                raise RuntimeError(
+                    "fragment size guard violated: fragment "
+                    f"{m.ssc_id} has {m.heavy_atoms} heavy atoms, "
+                    f"limit is < {max_heavy_atoms}"
+                )
+        return result
 
     # ------------------------------------------------------------------
     # Internal methods
