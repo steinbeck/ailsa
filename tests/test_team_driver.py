@@ -721,6 +721,36 @@ def test_main_refuses_git_worktree(batch) -> None:
     assert batch["calls"] == []
 
 
+def test_main_refuses_when_git_cannot_tell(batch, monkeypatch) -> None:
+    """A git failure (dubious ownership, timeout) is no evidence of being outside a repo."""
+    monkeypatch.setattr(td, "git_worktree_state", lambda path: "unknown")
+    with pytest.raises(SystemExit) as e:
+        _main(batch, "CASEx1")
+    assert "could not tell" in str(e.value)
+    assert batch["calls"] == []
+
+
+@needs_bash
+def test_team_runner_refuses_when_git_cannot_tell(tmp_path: Path) -> None:
+    fakes = _fakes(tmp_path)
+    case = _case(tmp_path)
+    git = fakes["claude"].parent / "git"
+    git.write_text(
+        "#!/bin/sh\necho \"fatal: detected dubious ownership in repository at '/x'\" >&2\n"
+        "exit 128\n"
+    )
+    git.chmod(0o755)
+    results = tmp_path / "results" / "caseA"
+    env = dict(
+        os.environ, CLAUDE_MODEL="m-test", CLAUDE_BIN=str(fakes["claude"]),
+        AILSA_BIN=str(fakes["ailsa"]), PATH=f"{git.parent}:{os.environ['PATH']}",
+    )
+    rc, out = _run_in_pty(["bash", str(TEAM_SH), str(case), str(results), "full"], env)
+    assert rc == 2, out
+    meta = json.loads((results / "meta.json").read_text())
+    assert meta["reason"] == "results_git_state_unknown"
+
+
 def test_main_refuses_foreign_model(batch) -> None:
     (batch["results"] / "CASEx2").mkdir(parents=True)
     (batch["results"] / "CASEx2" / "meta.json").write_text('{"model": "other"}')

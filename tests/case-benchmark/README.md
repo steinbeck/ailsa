@@ -39,6 +39,7 @@ NMR + molecular formula alone. Any leak of the answer invalidates the result, so
 | `team_driver.py CASE… [-k N] [--mode full\|smoke] [--results DIR]` | Unattended driver for interactive team runs (see "Interactive team runs"). |
 | `make_spike_agents.py --out-agents FILE --out-fence FILE` | Builds the `--agents` JSON and the fence text for the named-helper variant from the packaged skill files (read only; outputs outside any repository). |
 | `draw_eval_sample.py` | Seeded, stratified draw of the private evaluation sample (see "Drawing the evaluation sample"). |
+| `gitguard.py` | Shared check whether a folder lies inside a git work tree, for the team driver, the sample draw and the agents generator (the two runners carry the same rules in shell). A `.git` entry in a parent counts as inside; a git failure other than "not a git repository" (dubious ownership, a broken config) counts as unknown and is refused like inside. |
 | `grade_blind.py [--results DIR]` | Extracts each run's top structure, computes InChIKey (RDKit), compares to ground truth → `SOLVED_TOP1` / `CORRECT_RANK_n` / `WRONG` / `NO_RESULT`. Writes `scorecard.tsv`. |
 
 ## Requirements

@@ -27,11 +27,15 @@ import hashlib
 import math
 import random
 import re
-import subprocess
 import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from gitguard import INSIDE, OUTSIDE, git_worktree_state  # noqa: E402
 
 FORBIDDEN_COLUMNS = ("name", "true_name", "true_ik", "top_ik", "smiles", "inchikey")
 NEEDED = ("HSQC", "HMBC")
@@ -210,25 +214,18 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def inside_git_worktree(d: Path) -> bool:
-    d = Path(d)
-    probe = d
-    while not probe.exists():
-        probe = probe.parent
-    r = subprocess.run(
-        ["git", "-C", str(probe), "rev-parse", "--is-inside-work-tree"],
-        capture_output=True,
-        text=True,
-    )
-    return r.returncode == 0 and r.stdout.strip() == "true"
-
-
 def write_outputs(
     out_dir: Path, sample: list[dict], spike: list[dict], log_lines: list[str], seeds: dict
 ) -> None:
     out_dir = Path(out_dir)
-    if inside_git_worktree(out_dir):
+    git_state = git_worktree_state(out_dir)
+    if git_state == INSIDE:
         raise DrawError(f"output folder {out_dir} lies inside a git work tree")
+    if git_state != OUTSIDE:
+        raise DrawError(
+            f"git could not tell whether output folder {out_dir} lies inside a git work tree "
+            "(a git error is no evidence of being outside); refusing"
+        )
     names = ["sample.tsv", "spike.tsv", "cases.txt", "spike-cases.txt", "seed.txt", "draw.log"]
     if any((out_dir / n).exists() for n in names):
         raise DrawError(f"output folder {out_dir} already holds output files; use a new folder")

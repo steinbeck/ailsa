@@ -61,6 +61,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import blind_case_batch as bcb  # noqa: E402  (has_dataset, lockout, restore, foreign_runs)
+from gitguard import INSIDE, OUTSIDE, git_worktree_state  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 TRUST_RE = re.compile(r"do you trust|trust this folder|trust the files", re.IGNORECASE)
@@ -769,23 +770,6 @@ def _seams() -> dict[str, Any]:
     return {"tmux": Tmux(), "ps": ps_table, "signal_fn": send_signal, "clock": Clock()}
 
 
-def _inside_git_worktree(path: Path) -> bool:
-    probe = path
-    while not probe.exists() and probe != probe.parent:
-        probe = probe.parent
-    try:
-        out = subprocess.run(
-            ["git", "-C", str(probe), "rev-parse", "--is-inside-work-tree"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return out == "true"
-
-
 def _is_done(case_results: Path) -> bool:
     if (case_results / "meta.json").exists():
         return True
@@ -882,9 +866,13 @@ def main(argv: list[str] | None = None) -> int:
     if not os.path.isabs(claude_bin) or not os.access(claude_bin, os.X_OK):
         sys.exit("CLAUDE_BIN must be the absolute path of an executable Claude Code binary")
     results = Path(args.results).absolute()
-    if _inside_git_worktree(results):
+    git_state = git_worktree_state(results)
+    if git_state == INSIDE:
         sys.exit(f"results folder {results} lies inside a git work tree; use one outside any "
                  "repository (the harness would load its CLAUDE.md)")
+    if git_state != OUTSIDE:
+        sys.exit(f"git could not tell whether results folder {results} lies inside a git work "
+                 "tree (a git error is no evidence of being outside); refusing")
     bad = bcb.foreign_runs(results, model)
     if bad:
         sys.exit(f"{results} already holds {len(bad)} run(s) not recorded as {model} "

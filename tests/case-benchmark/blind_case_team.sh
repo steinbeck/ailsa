@@ -69,10 +69,34 @@ RESULTS_DIR="$(cd "$RESULTS_DIR" && pwd)"
 # The harness works in a folder under $RESULTS_DIR, and Claude Code loads the CLAUDE.md of
 # its working folder and of every parent. Inside a repository (this one names private files)
 # that is project memory in a blind run, so a results folder in a git work tree is refused.
-if [ "$(git -C "$RESULTS_DIR" rev-parse --is-inside-work-tree 2>/dev/null)" = true ]; then
+# inside | outside | unknown, with the rules of gitguard.py: a .git entry in the folder or a
+# parent is inside; a git failure other than "not a git repository" (dubious ownership, a
+# broken config) is unknown and refused like inside; no git and no .git entry is outside.
+git_state () { # $1 existing folder
+  local d="$1" out rc err
+  while :; do
+    [ -e "$d/.git" ] && { echo inside; return; }
+    [ "$d" = / ] && break
+    d="$(dirname "$d")"
+  done
+  command -v git >/dev/null 2>&1 || { echo outside; return; }
+  out="$(LC_ALL=C LANGUAGE=C git -C "$1" rev-parse --is-inside-work-tree 2>/dev/null)"; rc=$?
+  if [ "$rc" -eq 0 ]; then
+    if [ "$out" = true ]; then echo inside; else echo outside; fi
+    return
+  fi
+  err="$(LC_ALL=C LANGUAGE=C git -C "$1" rev-parse --is-inside-work-tree 2>&1 >/dev/null)"
+  case "$rc:$err" in 128:*"not a git repository"*) echo outside;; *) echo unknown;; esac
+}
+GIT_STATE="$(git_state "$RESULTS_DIR")"
+if [ "$GIT_STATE" = inside ]; then
   echo "results folder $RESULTS_DIR lies inside a git work tree; a blind run would load" \
     "its CLAUDE.md. Use a results folder outside any repository." >&2
   echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"results_inside_git_worktree"}' > "$RESULTS_DIR/meta.json"; exit 2
+elif [ "$GIT_STATE" != outside ]; then
+  echo "git could not tell whether results folder $RESULTS_DIR lies inside a git work tree;" \
+    "a git error is no evidence of being outside, so the run is refused." >&2
+  echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"results_git_state_unknown"}' > "$RESULTS_DIR/meta.json"; exit 2
 fi
 if [ -z "$CLAUDE_BIN" ]; then
   echo "CLAUDE_BIN $CLAUDE_BIN_GIVEN is not an executable on PATH" >&2

@@ -245,6 +245,15 @@ def test_refuses_repo_output(tmp_path):
     assert not out.exists()
 
 
+def test_refuses_output_when_git_cannot_tell(tmp_path, monkeypatch):
+    """A git failure (dubious ownership, timeout) is no evidence of being outside a repo."""
+    idx, cards, lc, _ = _build(tmp_path)
+    monkeypatch.setattr(D, "git_worktree_state", lambda path: "unknown")
+    out = tmp_path / "out"
+    assert D.main(_argv(idx, cards, lc, out)) == 2
+    assert not out.exists()
+
+
 def test_refuses_overwrite(tmp_path):
     idx, cards, lc, _ = _build(tmp_path)
     assert D.main(_argv(idx, cards, lc, tmp_path / "o")) == 0

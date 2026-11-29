@@ -14,9 +14,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from gitguard import INSIDE, OUTSIDE, git_worktree_state  # noqa: E402
 
 SPECIALISTS = (
     "ailsa-nmr-chemist",
@@ -96,23 +100,17 @@ def build_agents(skill_dir: Path) -> dict:
     return agents
 
 
-def _in_git_worktree(path: Path) -> bool:
-    folder = path.parent if not path.is_dir() else path
-    try:
-        out = subprocess.run(["git", "-C", str(folder), "rev-parse", "--is-inside-work-tree"],
-                             capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return out.stdout.strip() == "true"
-
-
 def _refuse_target(target: Path, skill_dir: Path) -> None:
     resolved = target.resolve()
     root = skill_dir.resolve()
     if resolved == root or root in resolved.parents:
         raise SystemExit(f"refusing to write inside the skill folder: {target}")
-    if _in_git_worktree(resolved):
+    git_state = git_worktree_state(resolved)
+    if git_state == INSIDE:
         raise SystemExit(f"refusing to write into a git work tree: {target}")
+    if git_state != OUTSIDE:
+        raise SystemExit(f"refusing to write {target}: git could not tell whether it lies "
+                         "inside a git work tree")
 
 
 def main(argv: list[str] | None = None) -> int:

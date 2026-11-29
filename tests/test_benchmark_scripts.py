@@ -1354,6 +1354,65 @@ def test_generator_keeps_the_specialists_and_adds_sendmessage(tmp_path):
     assert "devils-advocate" in fence and "Never delete files" in fence
 
 
+def _fake_git(folder: Path, body: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    git = folder / "git"
+    git.write_text("#!/bin/sh\n" + body)
+    git.chmod(0o755)
+    return folder
+
+
+DUBIOUS = "echo \"fatal: detected dubious ownership in repository at '/x'\" >&2\nexit 128\n"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_gitguard_reads_a_git_failure_as_unknown(tmp_path, monkeypatch):
+    gg = _load("gitguard_t", "tests/case-benchmark/gitguard.py")
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    # The message test must not depend on the host's language.
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    assert gg.git_worktree_state(plain / "not-yet" / "made") == "outside"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=20)
+    assert gg.git_worktree_state(repo / "a" / "b") == "inside"
+    monkeypatch.setenv("PATH", f"{_fake_git(tmp_path / 'dubious', DUBIOUS)}:/usr/bin:/bin")
+    assert gg.git_worktree_state(plain) == "unknown"
+    assert gg.git_worktree_state(repo / "a") == "inside"  # the .git entry decides
+    broken = _fake_git(tmp_path / "broken", "exit 1\n")
+    monkeypatch.setenv("PATH", f"{broken}:/usr/bin:/bin")
+    assert gg.git_worktree_state(plain) == "unknown"
+    empty = tmp_path / "nogit"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))  # git not installed
+    assert gg.git_worktree_state(plain) == "outside"
+    assert gg.git_worktree_state(repo) == "inside"
+
+
+def test_generator_refuses_when_git_cannot_tell(tmp_path, monkeypatch):
+    gen = _load("make_spike_agents_t4", "tests/case-benchmark/make_spike_agents.py")
+    monkeypatch.setattr(gen, "git_worktree_state", lambda path: "unknown")
+    with pytest.raises(SystemExit) as exc:
+        gen.main(["--out-agents", str(tmp_path / "a.json"), "--out-fence", str(tmp_path / "f")])
+    assert "git" in str(exc.value)
+    assert not (tmp_path / "a.json").exists()
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_runner_refuses_when_git_cannot_tell(tmp_path):
+    argv_file = tmp_path / "argv.txt"
+    fake = _fake_harness(tmp_path, f'printf "%s\\n" "$@" > "{argv_file}"')
+    path = f"{_fake_git(tmp_path / 'dubious', DUBIOUS)}:{os.environ['PATH']}"
+    r, meta, results = _run_runner(tmp_path, fake, PATH=path)
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert meta["reason"] == "results_git_state_unknown"
+    post = json.loads((results / "postcheck.json").read_text())
+    assert post["terminal"] is True and post["end_reason"] == "error"
+    assert not argv_file.exists()
+
+
 def test_generator_reads_a_scalar_tools_line(tmp_path):
     """`tools: Read, Bash` (a common frontmatter form) is a list of names, not characters."""
     gen = _load("make_spike_agents_t3", "tests/case-benchmark/make_spike_agents.py")
