@@ -36,9 +36,9 @@ def lsd_check() -> None:
     if outlsd_ok:
         click.echo("outlsd: available (SMILES conversion enabled)")
     else:
-        click.echo("outlsd: not found (solution ranking will be limited)")
+        click.echo("outlsd: not found (solutions cannot be converted to SMILES)", err=True)
 
-    if not lsd_ok:
+    if not lsd_ok or not outlsd_ok:
         raise SystemExit(1)
 
 
@@ -1319,3 +1319,107 @@ def lsd_analyze(
                     smiles = graph.to_smiles()
                     click.echo(f"\nSMILES: {smiles}")
                     click.echo(f"Structure image: {img_path}")
+
+
+def _read_inventory(content: str) -> tuple[dict | None, str | None]:
+    """Parse the v2 inventory of LSD text without raising: (inventory, error)."""
+    if "=== CONSTRAINT INVENTORY v1 ===" in content:
+        return None, "Legacy v1 inventory detected -- upgrade to v2 format"
+    raw_json = _extract_inventory_block(content)
+    if raw_json is None:
+        if "=== CONSTRAINT INVENTORY v2 ===" in content:
+            return None, "Malformed inventory block: START delimiter found but END is missing"
+        return None, None
+    try:
+        instance = json.loads(raw_json)
+    except json.JSONDecodeError as e:
+        return None, f"JSON parse failure in inventory block: {e}"
+    try:
+        with open(_get_schema_path()) as f:
+            schema = json.load(f)
+    except (FileNotFoundError, OSError, json.JSONDecodeError) as e:
+        return None, f"inventory schema unavailable: {e}"
+    errors = list(jsonschema.Draft202012Validator(schema).iter_errors(instance))
+    if errors:
+        return None, (
+            f"Invalid constraint inventory v2 ({len(errors)} error(s)): "
+            + "; ".join(e.message for e in errors)
+        )
+    return instance, None
+
+
+@lsd.command("validate")
+@click.argument("lsd_file", type=click.Path())
+@click.option("--previous", "previous", type=click.Path(), default=None,
+              help="LSD file of the previous iteration (enables the diff checks).")
+@click.option("--formula", default=None, help="Molecular formula for the H budget.")
+@click.option("--iteration", type=int, default=None, help="Iteration number (default: inventory).")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    help="Output format (json for machine-readable, used by devils-advocate).",
+)
+def lsd_validate(
+    lsd_file: str,
+    previous: str | None,
+    formula: str | None,
+    iteration: int | None,
+    output_format: str,
+) -> None:
+    """Mechanical structural checks on an LSD input file for the devil's advocate.
+
+    Exit 0 no CRITICAL, 1 CRITICAL found, 2 unreadable or not an LSD file.
+    """
+    from ailsa.lsd.validate import NotAnLSDFile, decode_text, validate_file
+
+    def fail(msg: str) -> None:
+        if output_format == "json":
+            click.echo(json.dumps({"file": lsd_file, "error": msg}, indent=2))
+        else:
+            click.echo(f"Error: {msg}", err=True)
+        raise SystemExit(2)
+
+    try:
+        content = decode_text(Path(lsd_file).read_bytes())
+    except OSError as e:
+        fail(f"Cannot read file: {e}")
+        return
+    inventory, inv_error = _read_inventory(content)
+
+    prev_inventory: dict | None = None
+    prev_error: str | None = None
+    if previous is not None:
+        try:
+            prev_content = decode_text(Path(previous).read_bytes())
+        except OSError as e:
+            fail(f"Cannot read previous file: {e}")
+            return
+        prev_inventory, prev_error = _read_inventory(prev_content)
+
+    try:
+        report = validate_file(
+            lsd_file,
+            formula=formula,
+            iteration=iteration,
+            inventory=inventory,
+            inventory_error=inv_error,
+            previous_path=previous,
+            previous_inventory=prev_inventory,
+            previous_inventory_error=prev_error,
+        )
+    except NotAnLSDFile as e:
+        fail(str(e))
+        return
+    except OSError as e:
+        fail(f"Cannot read file: {e}")
+        return
+
+    if output_format == "json":
+        click.echo(json.dumps(report.to_dict(), indent=2))
+    else:
+        for c in report.checks:
+            click.echo(f"{c.status.upper()} {c.severity} {c.id}: {c.message}")
+        click.echo(f"md5: {report.md5}")
+    raise SystemExit(report.exit_code())

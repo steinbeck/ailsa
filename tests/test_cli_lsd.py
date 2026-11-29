@@ -227,3 +227,104 @@ EXIT
         data = json.loads(result.output)
         assert len(data["solutions"]) == 1
         assert data["solutions"][0]["solution_number"] == 2
+
+
+class TestLSDCheckOutlsd:
+    """`ailsa lsd check` must fail when outlsd is missing."""
+
+    def test_missing_outlsd_exits_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from ailsa.lsd import LSDRunner
+
+        monkeypatch.setattr(LSDRunner, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(LSDRunner, "is_outlsd_available", staticmethod(lambda: False))
+        result = CliRunner().invoke(lsd, ["check"])
+        assert result.exit_code == 1
+        assert "outlsd: not found" in result.output
+
+    def test_both_present_exits_0(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from ailsa.lsd import LSDRunner
+
+        monkeypatch.setattr(LSDRunner, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(LSDRunner, "is_outlsd_available", staticmethod(lambda: True))
+        assert CliRunner().invoke(lsd, ["check"]).exit_code == 0
+
+
+_VALIDATE_OK = """\
+FORM "C2H4O1"
+MULT 1 C 3 3 ; 20.0
+MULT 2 C 3 1 ; 60.0
+MULT 3 O 3 0
+HSQC 1 1
+HSQC 2 2
+HMBC 1 2
+DUPL 1
+MAXS 20000
+DEFF F1 "ring3"
+DEFF F2 "ring4"
+FEXP "NOT F1 AND NOT F2"
+"""
+
+
+class TestLSDValidate:
+    """Tests for `ailsa lsd validate` exit codes and JSON."""
+
+    def test_help_lists_options(self) -> None:
+        out = CliRunner().invoke(lsd, ["validate", "--help"]).output
+        for opt in ("--previous", "--formula", "--iteration", "--format"):
+            assert opt in out
+
+    def test_valid_file_exit_0_json(self, tmp_path: Path) -> None:
+        p = tmp_path / "c.lsd"
+        p.write_text(_VALIDATE_OK)
+        result = CliRunner().invoke(lsd, ["validate", str(p), "--format", "json"])
+        assert result.exit_code == 0, result.output
+        data = json.loads(result.output)
+        assert set(data) == {"file", "md5", "iteration", "formula", "summary", "checks"}
+        assert data["summary"]["critical"] == 0
+
+    def test_critical_failure_exit_1(self, tmp_path: Path) -> None:
+        p = tmp_path / "c.lsd"
+        p.write_text(_VALIDATE_OK)
+        result = CliRunner().invoke(
+            lsd, ["validate", str(p), "--formula", "C2H9O1", "--format", "json"]
+        )
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        assert any(c["id"] == "h-budget" and c["status"] == "fail" for c in data["checks"])
+
+    def test_text_output(self, tmp_path: Path) -> None:
+        p = tmp_path / "c.lsd"
+        p.write_text(_VALIDATE_OK)
+        result = CliRunner().invoke(lsd, ["validate", str(p)])
+        assert "PASS CRITICAL ring-exclusion" in result.output
+        assert "md5: " in result.output
+
+    def test_missing_file_exit_2(self, tmp_path: Path) -> None:
+        result = CliRunner().invoke(
+            lsd, ["validate", str(tmp_path / "nope.lsd"), "--format", "json"]
+        )
+        assert result.exit_code == 2
+        assert "error" in json.loads(result.output)
+
+    def test_not_an_lsd_file_exit_2(self, tmp_path: Path) -> None:
+        p = tmp_path / "x.lsd"
+        p.write_text("just some text\n")
+        result = CliRunner().invoke(lsd, ["validate", str(p), "--format", "json"])
+        assert result.exit_code == 2
+
+    def test_missing_previous_exit_2(self, tmp_path: Path) -> None:
+        p = tmp_path / "c.lsd"
+        p.write_text(_VALIDATE_OK)
+        result = CliRunner().invoke(
+            lsd, ["validate", str(p), "--previous", str(tmp_path / "gone.lsd"), "--format", "json"]
+        )
+        assert result.exit_code == 2
+
+    def test_malformed_inventory_is_critical_not_crash(self, tmp_path: Path) -> None:
+        p = tmp_path / "c.lsd"
+        p.write_text("; === CONSTRAINT INVENTORY v2 ===\n; {not json\n" + _VALIDATE_OK)
+        result = CliRunner().invoke(lsd, ["validate", str(p), "--format", "json"])
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        inv = next(c for c in data["checks"] if c["id"] == "inventory-present")
+        assert inv["status"] == "fail" and inv["severity"] == "CRITICAL"
