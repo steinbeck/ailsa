@@ -20,7 +20,8 @@ status: all_fixed
 - Findings in scope: 19 (CR-01 to CR-03, WR-07 to WR-21, WR-23)
 - Fixed: 19, one commit each, test-first (each new test was run and seen failing on the old code)
 - Skipped: 0
-- Deferred by decision (not in scope): 7 (WR-01 to WR-06 to Phase 109, WR-22 to an owner decision)
+- Deferred by decision (not in scope): 6 (WR-01 to WR-06 to Phase 109)
+- WR-22 fixed after the owner decision of 2026-11-29 (commit d631868)
 
 Fixes marked "requires human verification" change a counting rule, a gate criterion or a
 process-selection rule; the tests pin the behaviour, but the choice itself should be confirmed.
@@ -47,7 +48,7 @@ The real vitus/Sheldon waivers of Plan 07 contain no error field, so the spike's
 
 **Files modified:** `src/ailsa/cli/run.py`, `tests/record/test_run_commands.py`, `docs/RUN-RECORD.md`
 **Commit:** d28438b
-**Status:** fixed: requires human verification
+**Status:** fixed; re-validated 2026-11-29: the stricter gate still passes all six spike runs
 **Applied fix:** `ailsa run mechanics --results` lists every case folder that was attempted
 (`driver.json`, `postcheck.json` or `meta.json`) and every case named in the new
 `--cases-file FILE` (one folder name per line, `#` comments; path-like names refused, exit 2).
@@ -61,7 +62,7 @@ gate (`missing: ["run"]`); a tree without any run fails the gate too. Both are a
 
 **Files modified:** `scripts/uat_watchdog.py`, `tests/case-benchmark/blind_case_batch.py`, `tests/case-benchmark/team_driver.py`, `scripts/README.md`, `tests/test_benchmark_scripts.py`, `tests/test_team_driver.py`
 **Commit:** 9f09da1
-**Status:** fixed: requires human verification
+**Status:** fixed; confirmed by the owner on 2026-11-29 (kept as implemented)
 **Applied fix:** `blind_case_batch.py` and `team_driver.py` write their pid to
 `<results>/batch.pid` at start and remove it at the end (only while it still names them). A new
 `_SERIES_BATCH` helper (run remotely) trusts that pid only while the process still runs one of the
@@ -83,7 +84,7 @@ belongs to the deferred live-driver area; it is listed in the Phase 109 todo.
 
 **Files modified:** `src/ailsa/record/hook.py`, `src/ailsa/record/mechanics.py`, `tests/record/test_hook.py`, `tests/record/test_mechanics.py`, `docs/RUN-RECORD.md`
 **Commit:** 8c34d3f
-**Status:** fixed: requires human verification
+**Status:** fixed; confirmed by the owner on 2026-11-29 (kept as implemented)
 **Applied fix:** The PreToolUse hook always prepends its own line, also before a command that
 already sets the id. PostToolUse strips only the exact line the hook produced for that payload
 (same agent id, permission prompts off, valid id), never an agent-written line. The mechanics report
@@ -121,7 +122,7 @@ channel. The review's question whether prefix permission rules match against `up
 
 **Files modified:** `src/ailsa/record/mechanics.py`, `tests/record/test_mechanics.py`, `docs/RUN-RECORD.md`
 **Commit:** cc42c9e
-**Status:** fixed: requires human verification
+**Status:** fixed; re-validated 2026-11-29: the stricter gate still passes all six spike runs
 **Applied fix:** `distinct_specialists` is the number of specialist types. `formed` needs at least
 two types that were spawned as named teammates (two types or more) or that messaged each other
 directly at least once; one-at-a-time spawns alone are no team.
@@ -131,7 +132,7 @@ directly at least once; one-at-a-time spawns alone are no team.
 
 **Files modified:** `src/ailsa/record/mechanics.py`, `tests/record/test_mechanics.py`, `docs/RUN-RECORD.md`
 **Commit:** 346ce76
-**Status:** fixed: requires human verification
+**Status:** fixed; re-validated 2026-11-29: the stricter gate still passes all six spike runs
 **Applied fix:** One unit per tool call: solver outcomes written during an `ailsa lsd` call are
 attached to that call of the same agent (a non-zero exit wins, then `solutions`, then the unusable
 outcomes, then the negative ones); a solver run without such a call counts as its own unit
@@ -145,7 +146,7 @@ per agent), outside the unusable count. The usability rule table says so (`one_u
 
 **Files modified:** `src/ailsa/record/mechanics.py`, `tests/record/test_mechanics.py`, `docs/RUN-RECORD.md`
 **Commit:** 219464f
-**Status:** fixed: requires human verification
+**Status:** fixed; re-validated 2026-11-29: the stricter gate still passes all six spike runs
 **Applied fix:** A failed `input`, `execution` or `messages` section makes its criteria None
 (missing), not zero. New criteria `report_complete` (no report error and `hook_errors == 0`) and
 `hooks_recorded`. `exit_command`/`self` count as a clean exit only with `launcher_rc` 0 or unknown.
@@ -159,7 +160,7 @@ test still passes.
 
 **Files modified:** `src/ailsa/record/mechanics.py`, `tests/record/test_mechanics.py`, `docs/RUN-RECORD.md`
 **Commit:** 3196f20
-**Status:** fixed: requires human verification
+**Status:** fixed; re-validated 2026-11-29: the stricter gate still passes all six spike runs
 **Applied fix:** Only the exact id or the id plus a bracket suffix (`[1m]`) matches. The model of
 every agent is judged, including each spawn of one specialist type (kept per label as
 `all_actual`); a wrong model gives False, an agent without a model gives None (missing).
@@ -194,7 +195,7 @@ The read-only URI is built with `Path.resolve().as_uri()`. An `OSError` starting
 
 **Files modified:** `scripts/uat_watchdog.py`, `tests/test_benchmark_scripts.py`, `scripts/README.md`
 **Commit:** 31f9c90
-**Status:** fixed: requires human verification
+**Status:** fixed; re-validated 2026-11-29: the stricter gate still passes all six spike runs
 **Applied fix:** A recorded launcher pid is signalled only while the launcher's dataset argument
 (after `run start`) is this case's folder, exactly `<data dir>/<case>` when the data folder is
 passed (the watchdog now passes it to the abort), and, where `/proc/<pid>/environ` is readable, its
@@ -217,7 +218,7 @@ absolute-path character check in `_refuse_options` (exit 2 before any ssh call).
 
 **Files modified:** `scripts/uat_watchdog.py`, `tests/test_benchmark_scripts.py`, `scripts/README.md`
 **Commit:** db59bdb
-**Status:** fixed: requires human verification
+**Status:** fixed; confirmed by the owner on 2026-11-29 (kept as implemented)
 **Applied fix:** Markers with `no_start` or `error` still retire their case (the batch and the
 driver skip such a case in that folder, so keeping it pending would only launch empty chunks), but
 after `EARLY_FAILURE_HALT = 2` consecutive early ends among the cases this watchdog launched, it
@@ -292,8 +293,11 @@ as it is, and a change needs real runs on the compute host to re-validate. Recor
 ### WR-22: The public repo carries the relay endpoint and the private host layout
 
 **File:** `scripts/uat_watchdog.py:46-47, 49-56, 80-95`
-**Reason:** Predates the phase and needs an owner decision about the repository history and where
-host configuration should live. Not changed.
+**Status:** fixed in `d631868` (owner decision 2026-11-29): the watchdog reaches the compute host
+through the `sheldon` SSH alias from `~/.ssh/config`; address, port and user are gone from all
+tracked files, and `test_watchdog_reaches_the_host_by_alias_only` guards against their return.
+The git history is left as it is (owner decision). The directory layout on the host stays in
+the script: paths are not credentials and appear throughout the docs and planning history.
 
 ## Verification
 

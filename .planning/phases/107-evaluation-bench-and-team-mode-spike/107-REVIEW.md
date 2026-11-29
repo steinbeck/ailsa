@@ -515,7 +515,7 @@ git fails with anything other than a clean "not a git repository" (exit 128 with
 
 **File:** `scripts/uat_watchdog.py:46-47, 49-56, 80-95, 866`
 **Issue:** The tracked script, in a public repo, holds:
-- the SSH relay address, port and user (`chris@35.198.180.5 -p 2222`);
+- the SSH relay address, port and user (since replaced by the `sheldon` SSH alias);
 - the raid layout (`/mnt/raid_drive/chris/...`);
 - the names and location of the former answer-key files (`case-smiles.txt`,
   `downloaded_datasets.tsv`);
