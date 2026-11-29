@@ -1,0 +1,300 @@
+"""Tests for ailsa.lsd.validate (mechanical devil's-advocate checks)."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from ailsa.lsd.validate import (
+    NotAnLSDFile,
+    parse_lsd,
+    run_checks,
+    validate_file,
+)
+
+# Synthetic file: formula C4H6O2 (6 H), 2 sp2 atoms.
+BASE = """\
+FORM "C4H6O2"
+MULT 1 C 2 0 ; 170.0
+MULT 2 C 2 1 ; 130.0
+MULT 3 C 3 2 ; 40.0
+MULT 4 C 3 3 ; 20.0
+HSQC 2 2
+HSQC 3 3
+HSQC 4 4
+HMBC 1 4
+HMBC (1 2) 3
+DUPL 1
+MAXS 20000
+DEFF F1 "ring3"
+DEFF F2 "ring4"
+FEXP "NOT F1 AND NOT F2"
+"""
+
+
+def run(text: str, **kw):  # type: ignore[no-untyped-def]
+    return run_checks(text, **kw)
+
+
+def by_id(report, cid: str):  # type: ignore[no-untyped-def]
+    return next(c for c in report.checks if c.id == cid)
+
+
+def test_base_file_passes_all_critical() -> None:
+    r = run(BASE)
+    assert r.exit_code() == 0, [c for c in r.checks if c.status == "fail"]
+
+
+def test_md5_matches_file_bytes(tmp_path: Path) -> None:
+    p = tmp_path / "c.lsd"
+    p.write_bytes(BASE.encode())
+    r = validate_file(p)
+    assert r.md5 == hashlib.md5(BASE.encode()).hexdigest()
+    assert r.to_dict()["md5"] == r.md5
+
+
+def test_not_an_lsd_file() -> None:
+    with pytest.raises(NotAnLSDFile):
+        parse_lsd("hello\nworld\n")
+
+
+def test_ring_exclusion_missing_f2() -> None:
+    r = run(BASE.replace('DEFF F2 "ring4"\n', ""))
+    c = by_id(r, "ring-exclusion")
+    assert c.status == "fail" and c.severity == "CRITICAL"
+
+
+def test_ring_exclusion_deff_not() -> None:
+    r = run(BASE + "DEFF NOT C1CC1\n")
+    c = by_id(r, "ring-exclusion")
+    assert c.status == "fail" and "DEFF NOT" in c.message
+    assert c.lines == [16]
+
+
+def test_filter_expression_two_fexp() -> None:
+    r = run(BASE + 'FEXP "F3"\n')
+    c = by_id(r, "filter-expression")
+    assert c.status == "fail" and "402" in c.message
+
+
+def test_filter_expression_missing_not() -> None:
+    r = run(BASE.replace("NOT F1 AND NOT F2", "NOT F1"))
+    assert by_id(r, "filter-expression").status == "fail"
+
+
+def test_filter_expression_fragment_not_named() -> None:
+    r = run(BASE + 'DEFF F3 "frag.sst"\n')
+    c = by_id(r, "filter-expression")
+    assert c.status == "fail" and "F3" in c.message
+
+
+def test_fragment_files(tmp_path: Path) -> None:
+    text = BASE.replace("NOT F1 AND NOT F2", "F3 AND NOT F1 AND NOT F2") + 'DEFF F3 "frag.sst"\n'
+    p = tmp_path / "c.lsd"
+    p.write_text(text)
+    r = validate_file(p)
+    assert by_id(r, "fragment-files").status == "fail"  # file absent
+    (tmp_path / "frag.sst").write_text("; no commands\n")
+    assert by_id(validate_file(p), "fragment-files").status == "fail"  # no SSTR
+    (tmp_path / "frag.sst").write_text("SSTR S1 C 2 (0 1)\n")
+    assert by_id(validate_file(p), "fragment-files").status == "pass"
+
+
+def test_fragment_files_inventory_applied_without_deff() -> None:
+    inv = {"deff_fexp": {"status": "applied"}}
+    assert by_id(run(BASE, inventory=inv), "fragment-files").status == "fail"
+    assert by_id(run(BASE, inventory={"deff_fexp": None}), "fragment-files").status == "pass"
+
+
+def test_sp2_parity() -> None:
+    assert by_id(run(BASE), "sp2-parity").status == "pass"
+    odd = BASE.replace("MULT 3 C 3 2", "MULT 3 C 2 2")
+    c = by_id(run(odd), "sp2-parity")
+    assert c.status == "fail" and "1, 2, 3" in c.message
+
+
+def test_h_budget_from_form_and_argument() -> None:
+    assert by_id(run(BASE), "h-budget").status == "pass"
+    c = by_id(run(BASE, formula="C4H8O2"), "h-budget")
+    assert c.status == "fail" and "6" in c.message and "8" in c.message
+
+
+def test_h_budget_without_formula_fails() -> None:
+    c = by_id(run(BASE.replace('FORM "C4H6O2"\n', "")), "h-budget")
+    assert c.status == "fail" and c.severity == "CRITICAL"
+    assert "no molecular formula" in c.message
+
+
+def test_h_budget_junk_formula() -> None:
+    assert by_id(run(BASE, formula="xx!"), "h-budget").status == "fail"
+
+
+def test_hsqc_unique() -> None:
+    c = by_id(run(BASE + "HSQC 2 2\n"), "hsqc-unique")
+    assert c.status == "fail" and len(c.lines) == 2
+
+
+def test_hmbc_h_declared_plain_ranged_grouped() -> None:
+    ok = BASE + "HMBC 1 4 2 4\n"  # H side 4 (declared), not the range end
+    assert by_id(run(ok), "hmbc-h-declared").status == "pass"
+    bad = BASE + "HMBC 1 9 2 4\n"  # H side 9 undeclared
+    assert by_id(run(bad), "hmbc-h-declared").status == "fail"
+    grouped_bad = BASE + "HMBC (3 4) 9 ; comment 2\n"
+    assert by_id(run(grouped_bad), "hmbc-h-declared").status == "fail"
+    comment = BASE + "HMBC 1 3 ; trailing 77\n"
+    assert by_id(run(comment), "hmbc-h-declared").status == "pass"
+
+
+def test_hmbc_atoms_defined() -> None:
+    assert by_id(run(BASE), "hmbc-atoms-defined").status == "pass"
+    c = by_id(run(BASE + "HMBC (3 9) 2\n"), "hmbc-atoms-defined")
+    assert c.status == "fail" and "9" in c.message
+
+
+def test_correlation_order() -> None:
+    assert by_id(run(BASE), "correlation-order").status == "pass"
+    swapped = BASE.replace("HMBC 1 4\n", "").replace("HSQC 2 2\n", "HMBC 1 4\nHSQC 2 2\n")
+    c = by_id(run(swapped), "correlation-order")
+    assert c.status == "fail" and c.severity == "WARNING"
+
+
+def test_ranking_prerequisites() -> None:
+    assert by_id(run(BASE), "ranking-prerequisites").status == "pass"
+    assert by_id(run(BASE.replace("DUPL 1\n", "")), "ranking-prerequisites").status == "fail"
+    assert by_id(run(BASE.replace("MAXS 20000\n", "")), "ranking-prerequisites").status == "fail"
+    assert by_id(run(BASE.replace("; 40.0", "; CH2")), "ranking-prerequisites").status == "fail"
+
+
+def test_elim_usage() -> None:
+    assert by_id(run(BASE), "elim-usage").status == "pass"
+    c = by_id(run(BASE + "ELIM 1 2\n", iteration=1), "elim-usage")
+    assert c.status == "fail" and "iteration 1" in c.message
+    assert by_id(run(BASE + "ELIM 1 2\n", iteration=2), "elim-usage").status == "pass"
+    assert by_id(run(BASE + "ELIM 4 2\n", iteration=2), "elim-usage").status == "fail"
+    ranged = BASE + "HMBC 1 4 2 4\nELIM 1 2\n"
+    assert by_id(run(ranged, iteration=2), "elim-usage").status == "fail"
+    plain = BASE + "COSY 3 4 ; equiv-pair\nELIM 1 2\n"
+    assert by_id(run(plain, iteration=2), "elim-usage").status == "fail"
+    protected = BASE + "COSY 3 4 3 3 ; equiv-pair\nELIM 1 2\n"
+    assert by_id(run(protected, iteration=2), "elim-usage").status == "pass"
+    unknown = by_id(run(BASE + "ELIM 1 2\n"), "elim-usage")
+    assert "not evaluated" in unknown.message
+
+
+def test_inventory_present() -> None:
+    assert by_id(run(BASE), "inventory-present").status == "fail"
+    assert by_id(run(BASE), "inventory-present").severity == "WARNING"
+    c = by_id(run(BASE, inventory_error="bad json"), "inventory-present")
+    assert c.status == "fail" and c.severity == "CRITICAL"
+    assert by_id(run(BASE, inventory={"iteration": 1}), "inventory-present").status == "pass"
+
+
+def test_exit_code_only_critical() -> None:
+    r = run(BASE.replace("DUPL 1\n", ""))  # WARNING only
+    assert r.exit_code() == 0
+    assert r.summary()["warning"] >= 1
+
+
+# --- diff and inventory checks (iteration > 1) ----------------------------
+
+PREV = BASE + "BOND 1 2\nCOSY 3 4 3 3 ; equiv-pair\nPROP 3 C\n"
+
+
+def test_previous_file_required_after_iteration_one() -> None:
+    assert by_id(run(BASE, iteration=2), "previous-file").status == "fail"
+    assert by_id(run(BASE, iteration=1), "previous-file").status == "pass"
+    ok = run(BASE, iteration=2, previous_text=BASE)
+    assert by_id(ok, "previous-file").status == "pass"
+
+
+def test_previous_constraints_kept() -> None:
+    assert by_id(run(BASE), "previous-constraints-kept").status == "skip"
+    assert by_id(run(PREV, previous_text=PREV), "previous-constraints-kept").status == "pass"
+    lost_bond = by_id(run(BASE, previous_text=PREV), "previous-constraints-kept")
+    assert lost_bond.status == "fail" and "BOND" in lost_bond.message
+    changed = by_id(run(PREV.replace("HSQC 4 4\n", ""), previous_text=PREV),
+                    "previous-constraints-kept")
+    assert changed.status == "fail" and "HSQC" in changed.message
+    lost_ring = by_id(run(PREV.replace('DEFF F2 "ring4"\n', ""), previous_text=PREV),
+                      "previous-constraints-kept")
+    assert lost_ring.status == "fail"
+    lost_fexp = by_id(run(PREV.replace("NOT F1 AND NOT F2", "NOT F1"), previous_text=PREV),
+                      "previous-constraints-kept")
+    assert lost_fexp.status == "fail"
+    lost_group = by_id(run(PREV.replace("HMBC (1 2) 3", "HMBC 1 3"), previous_text=PREV),
+                       "previous-constraints-kept")
+    assert lost_group.status == "fail"
+
+
+def test_previous_soft_counts() -> None:
+    assert by_id(run(BASE), "previous-soft-counts").status == "skip"
+    c = by_id(run(BASE, previous_text=PREV), "previous-soft-counts")
+    assert c.status == "fail" and c.severity == "WARNING"
+    fewer_hmbc = by_id(run(BASE.replace("HMBC 1 4\n", ""), previous_text=BASE),
+                       "previous-soft-counts")
+    assert fewer_hmbc.status == "fail"
+
+
+def _inv(**kw):  # type: ignore[no-untyped-def]
+    inv = {"iteration": 2, "mult_count": 4, "hsqc_count": 3, "hmbc_total": 2,
+           "ring_exclusion_enabled": True, "bond_constraints": [],
+           "grouped_hmbc": ["HMBC (1 2) 3"], "cosy_equiv_pairs": []}
+    inv.update(kw)
+    return inv
+
+
+def test_inventory_accuracy() -> None:
+    assert by_id(run(BASE), "inventory-accuracy").status == "skip"
+    assert by_id(run(BASE, inventory=_inv()), "inventory-accuracy").status == "pass"
+    for bad in ({"mult_count": 5}, {"hsqc_count": 2}, {"hmbc_total": 9},
+                {"bond_constraints": ["1 2"]}, {"grouped_hmbc": []},
+                {"cosy_equiv_pairs": ["3 4"]}, {"ring_exclusion_enabled": False},
+                {"deff_fexp": {"status": "applied"}},
+                {"deff_fexp": {"status": "none"}}):
+        text = BASE + 'DEFF F3 "x.sst"\n' if bad == {"deff_fexp": {"status": "none"}} else BASE
+        c = by_id(run(text, inventory=_inv(**bad)), "inventory-accuracy")
+        assert c.status == "fail", bad
+        assert c.severity == "CRITICAL"
+
+
+def test_inventory_regression() -> None:
+    assert by_id(run(BASE, inventory=_inv()), "inventory-regression").status == "skip"
+    prev = _inv(bond_constraints=["1 2"], cosy_equiv_pairs=["3 4"])
+    ok = run(BASE, inventory=_inv(bond_constraints=["1 2"], cosy_equiv_pairs=["3 4"]),
+             previous_inventory=prev)
+    assert by_id(ok, "inventory-regression").status == "pass"
+    for cur in (_inv(mult_count=3), _inv(hmbc_total=1),
+                _inv(ring_exclusion_enabled=False), _inv()):
+        c = by_id(run(BASE, inventory=cur, previous_inventory=prev), "inventory-regression")
+        assert c.status == "fail", cur
+    applied = _inv(deff_fexp={"status": "applied"})
+    disc = _inv(deff_fexp={"status": "discarded"})
+    c = by_id(run(BASE, inventory=disc, previous_inventory=applied), "inventory-regression")
+    assert c.status == "pass" and "INFO" in c.message
+    gone = by_id(run(BASE, inventory=_inv(), previous_inventory=applied), "inventory-regression")
+    assert gone.status == "fail"
+
+
+PROP_FILE = BASE.replace("MULT 4 C 3 3", "MULT 4 O 3 3").replace(
+    'FORM "C4H6O2"', 'FORM "C3H6O1"'
+) + "BOND 3 4\n"
+
+
+def test_prop_evidence() -> None:
+    assert by_id(run(BASE), "prop-evidence").status == "pass"
+    c = by_id(run(PROP_FILE), "prop-evidence")
+    assert c.status == "skip" and "BOND 3 4" in c.message
+    typical = _inv(applied_from_detection=["BOND 3 4: O neighbour, constraint_type typical"])
+    assert by_id(run(PROP_FILE, inventory=typical), "prop-evidence").status == "fail"
+    renorm = _inv(applied_from_detection=[
+        {"constraint": "BOND 3 4", "cited_frequency": 0.9, "raw_frequency": 0.4}])
+    assert by_id(run(PROP_FILE, inventory=renorm), "prop-evidence").status == "fail"
+    fine = _inv(applied_from_detection=["BOND 3 4: HMBC evidence"])
+    assert by_id(run(PROP_FILE, inventory=fine), "prop-evidence").status == "pass"
+
+
+def test_prop_evidence_carbonyl_exception() -> None:
+    text = BASE.replace("MULT 4 C 3 3", "MULT 4 O 2 0") + "BOND 1 4\n"
+    assert by_id(run(text), "prop-evidence").status == "pass"
