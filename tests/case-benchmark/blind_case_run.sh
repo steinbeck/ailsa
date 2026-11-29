@@ -259,6 +259,13 @@ if run_dir:
             leftover.append({"pid": int(pid), "args": args.strip()})
 post = {"exit_path": "launcher_ended", "verify": verify, "verify_clean": vrc == "0",
         "leftover": leftover, "terminal": True, "end_reason": end_reason}
+try:
+    with open(results + "/meta.json") as fh:
+        meta = json.load(fh)
+    post["launcher_reason"] = meta.get("launcher_reason")
+    post["launcher_rc"] = meta.get("launcher_rc")
+except Exception:
+    pass
 with open(results + "/postcheck.json", "w") as fh:
     json.dump(post, fh, indent=2, sort_keys=True)
     fh.write("\n")' "$RESULTS_DIR" "$RUN_DIR" "$VERIFY_OUT" "$VERIFY_RC" "$END_REASON" 2>/dev/null || true

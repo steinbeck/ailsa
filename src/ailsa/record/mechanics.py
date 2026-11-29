@@ -618,9 +618,15 @@ def team_gate(
     elif exit_path in ("sigterm", "sigkill", "no_start"):
         clean_exit = False
     elif exit_path == "launcher_ended":
+        # An agent that closes the run itself seals the record before the launcher can append
+        # its attempt-ended event; the runner's own launcher result then stands in for it.
+        last_reason = reasons[-1] if reasons else ""
+        if not last_reason and post.get("launcher_reason") == "exited" and post.get(
+            "launcher_rc"
+        ) == 0:
+            last_reason = "exited"
         clean_exit = (
-            bool(reasons)
-            and reasons[-1] == "exited"
+            last_reason == "exited"
             and (bool(report.get("closed")) or declared)
             and resumes <= max_resumes
         )

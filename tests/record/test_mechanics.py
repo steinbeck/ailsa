@@ -485,6 +485,26 @@ def test_team_gate_headless_launcher_ended(tmp_path: Path) -> None:
     assert gate["criteria"]["no_time_limit"] is False
 
 
+def test_team_gate_headless_agent_closed_before_the_launcher_ended(tmp_path: Path) -> None:
+    """The agent's close seals the record, so no attempt-ended event follows: the runner's own
+    launcher result in postcheck.json stands in for it."""
+    run = build_fixture_record(tmp_path / "g8", declared=True)
+    add(
+        run,
+        "run.attempt.started",
+        {"attempt": 1, "harness": "claude-code", "argv": ["claude", "-p"]},
+        TOOL,
+    )
+    post = {**GOOD_POST, "exit_path": "launcher_ended"}
+    assert team_gate(mechanics(run), post)["criteria"]["clean_exit"] is False
+    ok = {**post, "launcher_reason": "exited", "launcher_rc": 0}
+    gate = team_gate(mechanics(run), ok)
+    assert gate["criteria"]["clean_exit"] is True
+    assert gate["criteria"]["resumes_within_cap"] is True
+    bad = {**post, "launcher_reason": "exited", "launcher_rc": 143}
+    assert team_gate(mechanics(run), bad)["criteria"]["clean_exit"] is False
+
+
 def test_team_gate_exited_but_unsettled(tmp_path: Path) -> None:
     run = build_fixture_record(tmp_path / "g6", declared=False)
     _attempt(run, 1, ["claude", "-p"], "exited", 10)

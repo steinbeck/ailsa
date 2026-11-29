@@ -1030,6 +1030,10 @@ def test_runner_writes_mechanics_and_postcheck(tmp_path):
     assert post["end_reason"] == "declared"
     assert post["verify_clean"] is True and post["leftover"] == []
     assert isinstance(post["verify"], dict)
+    # The agent's close seals the record before the launcher can log its attempt end, so the
+    # launcher's own result travels in postcheck.json for the gate.
+    assert post["launcher_reason"] == meta["launcher_reason"]
+    assert post["launcher_rc"] == meta["launcher_rc"] == 0
     assert (results / "mechanics.json").is_file()
     json.loads((results / "mechanics.json").read_text())
 
