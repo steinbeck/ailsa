@@ -528,7 +528,7 @@ Plans:
 - [x] 108-02-PLAN.md — fragment guard (fragments always smaller than the molecule, mandatory `--formula`), `LUCY_FRAGMENTS_DATABASE`, watchdog wiring
 - [x] 108-03-PLAN.md — `ailsa lsd validate` for the devil's-advocate's mechanical checks; `lsd check` fails without outlsd
 - [x] 108-04-PLAN.md — `ailsa sanitise run|check` with a loud final check (contents, archives, encodings, paths)
-- [ ] 108-05-PLAN.md — folded todos: empty 2D pick reports zero peaks; hosegen tests skip cleanly
+- [x] 108-05-PLAN.md — folded todos: empty 2D pick reports zero peaks; hosegen tests skip cleanly
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -599,7 +599,7 @@ Plans:
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
-| 108. Foundation | 4/11 | In Progress|  |
+| 108. Foundation | 5/11 | In Progress|  |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
