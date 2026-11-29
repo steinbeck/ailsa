@@ -1354,6 +1354,18 @@ def test_generator_keeps_the_specialists_and_adds_sendmessage(tmp_path):
     assert "devils-advocate" in fence and "Never delete files" in fence
 
 
+def test_generator_reads_a_scalar_tools_line(tmp_path):
+    """`tools: Read, Bash` (a common frontmatter form) is a list of names, not characters."""
+    gen = _load("make_spike_agents_t3", "tests/case-benchmark/make_spike_agents.py")
+    for name in gen.SPECIALISTS:
+        (tmp_path / f"{name}.md").write_text(
+            f"---\nname: {name}\ndescription: d\ntools: Read, Bash\n---\nDo the work.\n"
+        )
+    agents = gen.build_agents(tmp_path)
+    for entry in agents.values():
+        assert entry["tools"] == ["Read", "Bash", "SendMessage"]
+
+
 def test_generator_refuses_the_skill_folder_and_git_worktrees(tmp_path):
     gen = _load("make_spike_agents_t2", "tests/case-benchmark/make_spike_agents.py")
     skill = gen.default_skill_dir()

@@ -82,7 +82,10 @@ def build_agents(skill_dir: Path) -> dict:
         fields, body = parsed["fields"], parsed["body"]
         if not body.strip():
             raise ValueError(f"{name}: empty instructions")
-        tools = list(fields.get("tools") or [])
+        raw = fields.get("tools") or []
+        # `tools: Read, Bash` is a scalar line: split it, never list() its characters.
+        tools = [t.strip() for t in raw.split(",") if t.strip()] if isinstance(raw, str) \
+            else list(raw)
         if "SendMessage" not in tools:
             tools.append("SendMessage")
         entry = {"description": " ".join(str(fields["description"]).split()),
