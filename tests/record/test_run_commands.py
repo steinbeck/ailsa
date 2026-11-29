@@ -558,6 +558,28 @@ def test_mechanics_out_files_and_refusal(tmp_path: Path) -> None:
     assert not inside.exists()
 
 
+def test_mechanics_out_names_come_from_the_folder_not_the_record(
+    workspace: Path, tmp_path: Path
+) -> None:
+    """A damaged or tampered record whose run id holds path parts never writes outside --out."""
+    run_dir = _fixture(workspace)
+    events = run_dir / "events.jsonl"
+    lines = [json.loads(x) for x in events.read_text(encoding="utf-8").splitlines() if x.strip()]
+    for ev in lines:
+        ev["run_id"] = "../../escaped"
+    events.write_text("".join(json.dumps(ev) + "\n" for ev in lines), encoding="utf-8")
+    out = tmp_path / "a" / "b" / "out"
+    res = _invoke(["mechanics", "--run", str(run_dir), "--out", str(out)])
+    assert res.exit_code == 0, res.output
+    assert not list(tmp_path.rglob("escaped*"))
+    assert sorted(p.name for p in out.iterdir()) == [
+        f"{run_dir.name}.mechanics.json",
+        f"{run_dir.name}.mechanics.md",
+        "table.json",
+        "table.md",
+    ]
+
+
 def test_mechanics_gate_exit_codes(tmp_path: Path) -> None:
     good = _tree(tmp_path, "good", ("case-a", False))
     nudged = _tree(tmp_path, "nudged", ("case-a", False), ("case-b", True))

@@ -753,9 +753,25 @@ def _read_cases_file(path: Path) -> list[str]:
     return names
 
 
+def _safe_stem(*parts: str | None) -> str:
+    """A file name stem from folder names: no path separators, no leading dot, no ``..``."""
+    cleaned = []
+    for part in parts:
+        if not part:
+            continue
+        text = re.sub(r"[^A-Za-z0-9._-]", "_", part).lstrip(".")
+        cleaned.append(text.replace("..", "_") or "_")
+    return "__".join(cleaned) or "_"
+
+
 def _no_run_report(case: str, gate: bool, caps: dict[str, int]) -> dict[str, Any]:
     """The report of a case that was expected or attempted but has no run folder."""
-    report: dict[str, Any] = {"run_id": None, "case": case, "errors": {"report": "no run folder"}}
+    report: dict[str, Any] = {
+        "run_id": None,
+        "run_folder": None,
+        "case": case,
+        "errors": {"report": "no run folder"},
+    }
     if gate:
         report["gate"] = {"pass": False, "criteria": {}, "missing": ["run"], "caps": caps}
     return report
@@ -875,6 +891,8 @@ def mechanics_cmd(
                 "case": case,
                 "errors": {"report": f"{type(exc).__name__}: {exc}"[:300]},
             }
+        # The folder name, not the run id from the log, names the --out files.
+        report["run_folder"] = run_dir.name
         if gate:
             post = _read_post(case_dir) if case_dir is not None else None
             report["gate"] = mech.team_gate(report, post, expect_model=expect_model, **caps)
@@ -893,7 +911,9 @@ def mechanics_cmd(
     if out is not None:
         out.mkdir(parents=True, exist_ok=True)
         for r in reports:
-            stem = f"{r['case']}__{r['run_id']}" if r.get("case") else str(r["run_id"])
+            # Folder names only (the case folder and the run folder found on disk): the run id
+            # inside a damaged or tampered record may hold path parts.
+            stem = _safe_stem(r.get("case"), r.get("run_folder") or "no-run")
             body = json.dumps(r, indent=2, sort_keys=True, default=str) + "\n"
             (out / f"{stem}.mechanics.json").write_text(body, encoding="utf-8")
             (out / f"{stem}.mechanics.md").write_text(mech.render_markdown(r), encoding="utf-8")
