@@ -1,0 +1,249 @@
+"""Tests for ``ailsa check`` (readiness probes) on synthetic fixtures only."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from ailsa import readiness
+from ailsa.database.manager import DatabaseManager
+from ailsa.fragments.db import FragmentDatabaseManager
+from tests.record.conftest import make_shim
+
+REQUIRED_IDS = [
+    "ailsa",
+    "lsd",
+    "outlsd",
+    "rdkit",
+    "hosegen",
+    "reference-db",
+    "reference-db-columns",
+    "detection-hybridisation-data",
+    "detection-neighbours-data",
+    "detection-hhb-data",
+    "fragment-db",
+]
+ALL_IDS = REQUIRED_IDS + ["python3", "nmrpipe", "skill-installed"]
+
+
+class _Env:
+    def __init__(self, tmp: Path, bin_dir: Path) -> None:
+        self.tmp = tmp
+        self.bin = bin_dir
+        self.db = tmp / "ref.db"
+        self.frag = tmp / "frag.db"
+
+
+def _make_ref_db(
+    path: Path, *, hose_row: bool = True, bond_row: bool = True, sp2: int = 1, oxy: int = 1
+) -> None:
+    mgr = DatabaseManager(path)
+    mgr.create_tables()
+    mgr.close()
+    conn = sqlite3.connect(path)
+    if hose_row:
+        conn.execute(
+            "INSERT INTO hose_stats (hose_code, radius, mean, std, count, sp2_count, "
+            "has_oxygen_neighbor) VALUES ('C-4;C(//)', 1, 10.0, 1.0, 5, ?, ?)",
+            (sp2, oxy),
+        )
+    if bond_row:
+        conn.execute(
+            "INSERT INTO bond_pair_stats VALUES ('C2H6O', 'C', 'O', 1, 1, 1.0)",
+        )
+    conn.commit()
+    conn.close()
+
+
+def _make_old_schema_db(path: Path) -> None:
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE hose_stats (hose_code TEXT, radius INTEGER, mean REAL, std REAL, "
+        "count INTEGER)"
+    )
+    conn.execute("INSERT INTO hose_stats VALUES ('x', 1, 1.0, 1.0, 1)")
+    conn.commit()
+    conn.close()
+
+
+def _make_frag_db(path: Path, *, ssc_row: bool = True, bitset_row: bool = True) -> None:
+    mgr = FragmentDatabaseManager(path)
+    mgr.create_tables()
+    mgr.close()
+    conn = sqlite3.connect(path)
+    if ssc_row:
+        conn.execute(
+            "INSERT INTO ssc (id, smiles, atom_count, shift_list, avg_shift, min_shift, "
+            "max_shift) VALUES (1, 'CC', 2, '[10.0]', 10.0, 10.0, 10.0)"
+        )
+    if bitset_row:
+        conn.execute("INSERT INTO ssc_bitset (ssc_id, bitset) VALUES (1, x'00')")
+    conn.commit()
+    conn.close()
+
+
+@pytest.fixture
+def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
+    """A fully green environment; every test breaks one thing."""
+    monkeypatch.delenv("LUCY_DATABASE", raising=False)
+    monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE", raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+
+    def no_mdfind(*args, **kwargs):  # noqa: ANN002, ANN003
+        raise FileNotFoundError("mdfind disabled in tests")
+
+    monkeypatch.setattr("ailsa.database.finder.subprocess.run", no_mdfind)
+
+    bin_dir = tmp_path / "bin"
+    make_shim(bin_dir, "LSD", "#!/bin/sh\necho 'LSD-3.5.3'\n")
+    make_shim(bin_dir, "outlsd", "#!/bin/sh\nexit 0\n")
+    make_shim(bin_dir, "nmrPipe", "#!/bin/sh\nexit 0\n")
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+
+    e = _Env(tmp_path, bin_dir)
+    _make_ref_db(e.db)
+    _make_frag_db(e.frag)
+    monkeypatch.setenv("LUCY_DATABASE", str(e.db))
+    monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(e.frag))
+    monkeypatch.setattr("ailsa.prediction.hose.HOSEGEN_AVAILABLE", True)
+    return e
+
+
+def _run() -> tuple[dict[str, readiness.CheckItem], int]:
+    items, probe_failed = readiness.run_checks()
+    return {i.id: i for i in items}, readiness.exit_code(items, probe_failed)
+
+
+def _assert_fail(items: dict[str, readiness.CheckItem], code: int, id_: str) -> None:
+    assert code == 1
+    assert items[id_].status == "fail"
+    assert items[id_].fix
+    assert items[id_].detail
+
+
+def test_all_green(env: _Env) -> None:
+    items, code = _run()
+    assert list(items) == ALL_IDS
+    for id_ in REQUIRED_IDS:
+        assert items[id_].status == "ok", (id_, items[id_].detail)
+    assert code == 0
+    assert str(env.db) in items["reference-db"].detail
+    assert "LUCY_DATABASE" in items["reference-db"].detail
+
+
+def test_lsd_missing(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(readiness, "probe_lsd", lambda: {"path": None})
+    items, code = _run()
+    _assert_fail(items, code, "lsd")
+
+
+def test_outlsd_missing(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(readiness, "probe_outlsd", lambda: {"path": None})
+    items, code = _run()
+    _assert_fail(items, code, "outlsd")
+
+
+def test_database_env_set_to_missing_file(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LUCY_DATABASE", str(env.tmp / "nope.db"))
+    items, code = _run()
+    _assert_fail(items, code, "reference-db")
+    assert "LUCY_DATABASE" in items["reference-db"].detail
+    assert items["reference-db-columns"].detail.startswith("not checked")
+    assert items["detection-hhb-data"].detail == "not checked: reference database missing"
+    assert items["detection-hybridisation-data"].status == "fail"
+
+
+def test_no_reference_db_anywhere(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LUCY_DATABASE")
+    items, code = _run()
+    _assert_fail(items, code, "reference-db")
+    assert "bundled" in items["reference-db"].detail
+
+
+def test_old_schema_columns(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    old = env.tmp / "old.db"
+    _make_old_schema_db(old)
+    monkeypatch.setenv("LUCY_DATABASE", str(old))
+    items, code = _run()
+    _assert_fail(items, code, "reference-db-columns")
+    assert items["detection-hybridisation-data"].status == "fail"
+    assert items["detection-neighbours-data"].status == "fail"
+
+
+def test_columns_present_but_zero(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    zero = env.tmp / "zero.db"
+    _make_ref_db(zero, sp2=0, oxy=0)
+    monkeypatch.setenv("LUCY_DATABASE", str(zero))
+    items, code = _run()
+    assert code == 1
+    assert items["reference-db-columns"].status == "ok"
+    _assert_fail(items, code, "detection-hybridisation-data")
+    _assert_fail(items, code, "detection-neighbours-data")
+
+
+def test_bond_pair_stats_empty(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = env.tmp / "nobond.db"
+    _make_ref_db(empty, bond_row=False)
+    monkeypatch.setenv("LUCY_DATABASE", str(empty))
+    items, code = _run()
+    _assert_fail(items, code, "detection-hhb-data")
+    failing = [i.id for i in items.values() if i.status == "fail"]
+    assert failing == ["detection-hhb-data"]
+
+
+def test_fragment_env_set_to_missing_file(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(env.tmp / "nope.db"))
+    items, code = _run()
+    _assert_fail(items, code, "fragment-db")
+    assert "LUCY_FRAGMENTS_DATABASE" in items["fragment-db"].detail
+
+
+def test_fragment_db_absent(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE")
+    items, code = _run()
+    _assert_fail(items, code, "fragment-db")
+
+
+def test_fragment_db_empty_ssc(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = env.tmp / "emptyfrag.db"
+    _make_frag_db(empty, ssc_row=False, bitset_row=False)
+    monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(empty))
+    items, code = _run()
+    _assert_fail(items, code, "fragment-db")
+
+
+def test_hosegen_unavailable(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ailsa.prediction.hose.HOSEGEN_AVAILABLE", False)
+    items, code = _run()
+    _assert_fail(items, code, "hosegen")
+
+
+def test_probe_error_gives_exit_2(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom() -> dict:
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(readiness, "probe_lsd", boom)
+    items, code = _run()
+    assert code == 2
+    assert items["lsd"].status == "fail"
+    assert items["lsd"].detail == "probe error: RuntimeError: kaputt"
+
+
+def test_nmrpipe_missing_is_only_a_warning(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    real_which = readiness.shutil.which
+    monkeypatch.setattr(
+        readiness.shutil, "which", lambda name: None if name == "nmrPipe" else real_which(name)
+    )
+    items, code = _run()
+    assert items["nmrpipe"].status == "warn"
+    assert items["python3"].status == "ok"
+    assert code == 0
