@@ -138,6 +138,17 @@ def test_input_classification(tmp_path: Path) -> None:
     assert inp["other_waits"] == 1
 
 
+def test_launcher_resume_nudge_is_not_a_human_message(tmp_path: Path) -> None:
+    from ailsa.record.launcher import RESUME_NUDGE
+
+    run = build_fixture_record(tmp_path / "resume")
+    add(run, "prompt.submitted", {"text": RESUME_NUDGE, "chars": len(RESUME_NUDGE), "auto": False})
+    inp = mechanics(run)["input"]
+    assert inp["human_messages"] == 0
+    assert inp["launcher_resumes"] == 1
+    assert inp["driver_nudges"] == 0
+
+
 def _attempt(run: Path, n: int, argv: list[str], reason: str, elapsed: float) -> None:
     add(
         run,
@@ -505,6 +516,16 @@ def test_team_gate_headless_launcher_ended(tmp_path: Path) -> None:
     assert gate["criteria"]["clean_exit"] is False
     assert gate["pass"] is False
     assert team_gate(mechanics(resumed), post, max_resumes=1)["criteria"]["clean_exit"] is True
+    # The launcher's resume prompt of the second attempt is not human input.
+    from ailsa.record.launcher import RESUME_NUDGE
+
+    nudged = _gate_run(tmp_path, "g4b", attempts=["interrupted"], close=None)
+    add(nudged, "prompt.submitted", {"text": RESUME_NUDGE, "chars": 1, "auto": False})
+    _attempt(nudged, 2, ["claude", "--resume", "s", "-p", RESUME_NUDGE], "exited", 10)
+    finish(nudged, {"kind": "launcher", "name": "ailsa run start"}, "launcher ended")
+    gate = team_gate(mechanics(nudged), post, max_resumes=1)
+    assert gate["criteria"]["no_human_messages"] is True
+    assert gate["pass"] is True
     limit = _gate_run(tmp_path, "g5", attempts=["time_limit"], close="launcher")
     gate = team_gate(mechanics(limit), post)
     assert gate["criteria"]["clean_exit"] is False

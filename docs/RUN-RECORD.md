@@ -206,7 +206,8 @@ What it reports:
   transcript is missing.
 - **Attempts and resumes** of the launcher.
 - **Inputs.** Human messages, driver nudges (they start with the prefix `[ailsa-driver]`) and
-  waits for a permission versus idle waits.
+  waits for a permission versus idle waits. The launcher's own prompt that resumes a headless
+  attempt is counted as a launcher resume, not as a human message.
 - **Claude Code version** and the **model of each agent**.
 
 **The gate** (`--gate`, exit 1 on failure) applies the unattended-run criteria of the phase: the

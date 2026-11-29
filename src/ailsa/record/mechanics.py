@@ -16,6 +16,7 @@ from typing import Any
 
 from ailsa.record.events import HEARTBEAT, HOOK_ERRORS
 from ailsa.record.fold import fold
+from ailsa.record.launcher import RESUME_NUDGE
 from ailsa.record.log import read_events
 
 SCHEMA = 1
@@ -279,8 +280,9 @@ def _messages(events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
 
 
 def _input(events: list[dict[str, Any]]) -> dict[str, Any]:
-    nudges = humans = prompts = 0
+    nudges = humans = prompts = resumes = 0
     waits = {"permission_waits": 0, "idle_waits": 0, "other_waits": 0}
+    resume_text = RESUME_NUDGE.strip()
     for ev in events:
         typ = ev.get("type")
         p = _payload(ev)
@@ -288,8 +290,13 @@ def _input(events: list[dict[str, Any]]) -> dict[str, Any]:
             prompts += 1
             if prompts == 1:
                 continue
-            if str(p.get("text") or "").startswith(DRIVER_NUDGE_PREFIX):
+            text = str(p.get("text") or "")
+            if text.startswith(DRIVER_NUDGE_PREFIX):
                 nudges += 1
+            elif text.strip() == resume_text:
+                # The launcher's own prompt of a resumed headless attempt, not human input
+                # (the resume itself is counted, and capped, under execution.resumes).
+                resumes += 1
             elif not p.get("auto"):
                 humans += 1
         elif typ == "human.waiting":
@@ -300,7 +307,13 @@ def _input(events: list[dict[str, Any]]) -> dict[str, Any]:
                 waits["idle_waits"] += 1
             else:
                 waits["other_waits"] += 1
-    return {"prompts": prompts, "human_messages": humans, "driver_nudges": nudges, **waits}
+    return {
+        "prompts": prompts,
+        "human_messages": humans,
+        "driver_nudges": nudges,
+        "launcher_resumes": resumes,
+        **waits,
+    }
 
 
 def _models(manifest: dict[str, Any], t: Tables) -> dict[str, Any]:
