@@ -25,41 +25,22 @@ read-only agent.
 
 ## Extract the inventory
 
-Use the CLI validator; do not extract the inventory with grep, sed or awk. The validator also
-checks the block against the schema and tells a legacy v1 block, a missing block and a malformed
-block apart, as the branches below show.
+Use the CLI; do not extract the inventory with text tools. `ailsa lsd validate <compound.lsd>
+--format json` reports the inventory checks (`inventory-present`, `inventory-accuracy`,
+`inventory-regression`) together with the structural checks; `ailsa lsd validate-inventory
+--format json <compound.lsd>` returns the inventory itself (`valid`, `errors`, and the inventory
+fields) for the judgement checks below. It checks the block against the schema and tells a legacy
+v1 block, a missing block and a malformed block apart:
 
-```bash
-# Validate and extract inventory from current LSD file
-RESULT=$(ailsa lsd validate-inventory --format json {work_dir}/iteration_NN/compound.lsd)
-VALID=$(echo "$RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['valid'])")
+- valid v2 block: use it for the reconciliation checks and the judgement checks.
+- "Legacy v1 inventory detected": flag `WARNING` ("Legacy v1 inventory -- using fallback
+  validation"), do not block the run, and use the count-based constraint diff protocol.
+- "No v2 inventory block found": flag `WARNING`, use the same fallback.
+- malformed or schema-invalid block: `CRITICAL`, block with "Inventory validation failed:
+  <errors>" (reported as `inventory-present`).
 
-if [ "$VALID" = "True" ]; then
-    # Inventory is valid v2 — parse for use in the reconciliation checks
-    INVENTORY=$(echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(json.dumps(d))")
-else
-    # Check error type
-    ERRORS=$(echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); [print(e['message']) for e in d.get('errors',[])]")
-    if echo "$ERRORS" | grep -q "Legacy v1 inventory detected"; then
-        # WARNING path: do not block the run
-        # emit WARNING: "Legacy v1 inventory — using fallback validation"
-        # proceed with the legacy grep-based count comparison (constraint diff protocol) as fallback
-        echo "WARNING: Legacy v1 inventory — using fallback validation"
-    elif echo "$ERRORS" | grep -q "No v2 inventory block found"; then
-        # No inventory block at all
-        echo "WARNING: No inventory block found — using legacy validation"
-        # Fall back to the count-based comparison (legacy constraint diff protocol)
-    else
-        # Malformed or schema-invalid inventory: BLOCK
-        # BLOCK with error details: "Inventory validation failed: $ERRORS"
-        echo "BLOCK: Inventory validation failed: $ERRORS"
-    fi
-fi
-
-# Extract inventory from previous iteration (for the no-regression check)
-PREV_RESULT=$(ailsa lsd validate-inventory --format json {work_dir}/iteration_MM/compound.lsd)
-PREV_INVENTORY=$(echo "$PREV_RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(json.dumps(d))")
-```
+From iteration 2 on, run the same command on the previous iteration's file, or pass it as
+`--previous {work_dir}/iteration_MM/compound.lsd` to `ailsa lsd validate`.
 
 If no inventory block is found: fall back to the count-based constraint diff protocol and flag
 `WARNING`: "No constraint inventory found -- using legacy validation."
@@ -71,26 +52,30 @@ file.
 
 ### Check 1: inventory accurate
 
-The inventory counts match the actual LSD file.
+The inventory counts match the actual LSD file. The command makes this comparison and reports it
+as `inventory-accuracy`; the table defines what it compares.
 
-| Inventory field | Grep command | Match |
-|-----------------|--------------|-------|
-| `mult_count` | `grep -c "^MULT" compound.lsd` | Exact |
-| `hsqc_count` | `grep -c "^HSQC" compound.lsd` | Exact |
-| `hmbc_total` | `grep -c "^HMBC" compound.lsd` | Exact |
-| `ring_exclusion_enabled` | `grep -c "^DEFF F" compound.lsd` >= 2 and `grep -c "^FEXP" compound.lsd` == 1 | True when enabled |
-| `cosy_equiv_pairs` (array length) | `grep -c "^COSY.*; equiv-pair" compound.lsd` | Exact; counts only equivalence-derived COSY, not peak-data COSY |
-| `bond_constraints` (array length) | `grep -c "^BOND" compound.lsd` | Exact |
-| `grouped_hmbc` (array length) | `grep -c "^HMBC (" compound.lsd` | Exact |
-| `deff_fexp.status == "applied"` | `grep -c "^DEFF F[3-9] " compound.lsd` == 1 and `grep -c "^FEXP" compound.lsd` == 1 | Both present if applied |
+| Inventory field | Counted in the file | Match |
+|-----------------|---------------------|-------|
+| `mult_count` | MULT lines | Exact |
+| `hsqc_count` | HSQC lines | Exact |
+| `hmbc_total` | HMBC lines | Exact |
+| `ring_exclusion_enabled` | at least two DEFF filter lines and exactly one FEXP line | True when enabled |
+| `cosy_equiv_pairs` (array length) | COSY lines tagged `; equiv-pair` | Exact; counts only equivalence-derived COSY, not peak-data COSY |
+| `bond_constraints` (array length) | BOND lines | Exact |
+| `grouped_hmbc` (array length) | HMBC lines starting `HMBC (` | Exact |
+| `deff_fexp.status == "applied"` | exactly one DEFF line F3-F9 and exactly one FEXP line | Both present if applied |
 
 If any count differs: flag `CRITICAL` -- "Inventory claims N {type} but file has M. Inventory is
 inaccurate."
 
-If `deff_fexp.status` is "none" or "discarded", check that `grep -c "^DEFF F[3-9] " compound.lsd`
-is 0 (no stale fragment references; the ring filters F1 and F2 stay).
+If `deff_fexp.status` is "none" or "discarded", check that the file has no DEFF line F3-F9 (no
+stale fragment references; the ring filters F1 and F2 stay).
 
 ### Check 2: no regression
+
+Reported as `inventory-regression` (inventory against the previous inventory) and
+`previous-constraints-kept` / `previous-soft-counts` (file against the previous file).
 
 The current counts are at least the previous iteration's counts.
 
@@ -126,13 +111,9 @@ tried first per the ELIM Escalation procedure."
 
 **G-ELIM-2: HMBC with an explicit bond range is immune to ELIM.**
 
-```bash
-grep -cE "^HMBC [0-9]+ [0-9]+ [0-9]+ [0-9]+" {work_dir}/iteration_NN/compound.lsd
-```
-
 If any HMBC line contains an explicit bond range (4 numeric arguments) and `ELIM` is present:
 `WARNING` — "HMBC with explicit bond range is immune to ELIM. Use plain `HMBC X Y` (no range) so
-ELIM can act on it (LSD manual line 549)."
+ELIM can act on it (LSD manual line 549)." Reported as `elim-usage`.
 
 **G-ELIM-3: ELIM added in the first iteration before all HMBC lines are included.** If ELIM is
 present in iteration 1 (inventory `iteration == 1`) and `elim_budget > 0`: `WARNING` — "ELIM should
@@ -141,14 +122,10 @@ Escalation procedure."
 
 **G-ELIM-4: plain COSY equivalence pairs can be dropped by ELIM.**
 
-```bash
-grep -E "^COSY [0-9]+ [0-9]+[[:space:]]*(;|$)" {work_dir}/iteration_NN/compound.lsd | grep -c "equiv-pair"
-```
-
 If any aromatic COSY equivalence pair (tagged `; equiv-pair`) is written as plain `COSY X Y` (no
 explicit range, only 2 numeric arguments) and ELIM is present: `WARNING` — "Plain `COSY X Y` is
 ELIM-droppable. Write `COSY X Y 3 3` to protect aromatic equivalence pairs from elimination (LSD
-manual line 521)."
+manual line 521)." Reported as `elim-usage`.
 
 All G-ELIM gates are `WARNING`, not `CRITICAL`. They flag procedural deviations and do not block the
 solver run.
@@ -163,12 +140,8 @@ Severity `CRITICAL`; the LSD engineer's self-check, not a check the DA runs itse
 file hash into its `[VALIDATION-PASSED]` message, and the LSD engineer verifies the hash before it
 invokes the solver.
 
-The DA's part: with `[VALIDATION-PASSED]`, compute the file hash and include it.
-
-```bash
-FILE_HASH=$(md5sum {work_dir}/iteration_NN/compound.lsd 2>/dev/null \
-  || md5 -q {work_dir}/iteration_NN/compound.lsd 2>/dev/null)
-```
+The DA's part: with `[VALIDATION-PASSED]`, include the `md5` field of the JSON that
+`ailsa lsd validate` printed for this file.
 
 Add to the `[VALIDATION-PASSED]` message:
 
@@ -176,7 +149,8 @@ Add to the `[VALIDATION-PASSED]` message:
 File hash at approval: <FILE_HASH>  (md5)
 ```
 
-The LSD engineer's part, before running the solver: recompute the file hash and compare it with
+The LSD engineer's part, before running the solver: recompute the file hash with
+`ailsa lsd validate <file> --format json` (the `md5` field) and compare it with
 the hash in the `[DA-APPROVED]` relay message from the coordinator. If the hashes differ, do not
 run the solver; send a `CRITICAL` error to the coordinator.
 
@@ -195,15 +169,11 @@ inventory's `applied_from_detection` entry for it does not cite (i) direct conne
 (HMBC, HSQC or exchangeable H) or (ii) convergent multi-source corroboration (Cq + 160-220 ppm
 shift + C=O context + O in the formula).
 
-Step 1: detect the hard heteroatom constraints.
-
-```bash
-grep -E "^PROP [0-9]+ (O|N)" {work_dir}/iteration_NN/compound.lsd
-grep -E "^BOND [0-9]+ [0-9]+" {work_dir}/iteration_NN/compound.lsd
-```
-
-For BOND lines, cross-reference the MULT definitions to see whether a BOND atom is a heteroatom.
-If there is no hard heteroatom constraint, the gate passes.
+Step 1: detect the hard heteroatom constraints. The `prop-evidence` check of `ailsa lsd validate`
+lists them (line numbers and text) and already fails on a 'typical' constraint type and on a cited
+frequency that differs from the raw tool output. If it lists none, the gate passes. It cannot
+judge the evidence itself: steps 2-4 and sub-check (b) stay with the DA, which reads the listed
+constraints against the inventory.
 
 Step 2: for each hard heteroatom constraint, look up its entry in the inventory's
 `applied_from_detection` array (see Extract the inventory above). The constraint passes if the
@@ -261,14 +231,14 @@ Review the `pending_from_detection` array in the inventory:
 
 The inventory is a structured source of truth for the failure-mode checks (ring exclusion, signal
 grouping, grouped HMBC notation, detection constraints). With an inventory, use these
-inventory-based checks instead of, or in addition to, the grep-based ones:
+inventory-based checks instead of, or in addition to, the command's file checks:
 
 - **Ring exclusion block present:** use the inventory's `ring_exclusion_enabled` field as the
-  source of truth. Check 1 confirms `grep -c "^DEFF F"` >= 2 and `grep -c "^FEXP"` == 1 when it is
+  source of truth. Check 1 confirms at least two DEFF filter lines and exactly one FEXP line when it is
   enabled; Check 2 confirms that `ring_exclusion_enabled` does not revert from true to false. An
   older inventory with a non-empty `deff_not_patterns` means the file still carries `DEFF NOT`
   lines: `CRITICAL` (LSD `error 150`); rewrite them as the native DEFF F1/F2 + FEXP block.
-  Without inventory (legacy): the grep-based count comparison of the ring exclusion check.
+  Without inventory (legacy): the `ring-exclusion` and `filter-expression` checks of the command.
 - **Signal grouping applied:** check the `pending_from_detection` array. Grouping that was detected
   but never applied stays pending and triggers the `WARNING` above after 3 iterations.
   Without inventory (legacy): cross-reference the NMR chemist's detection message with the COSY

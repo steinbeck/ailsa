@@ -349,44 +349,49 @@ Read from other agents:
 
    Read file: ~/.claude/ailsa/references/inventory-validation.md
 
-3. Extract the constraint inventory from the current LSD file ("Extract the inventory" in
-   `inventory-validation.md`). If there is no inventory, flag `WARNING` and use the legacy
-   validation.
-4. If iteration > 1: extract the inventory from the previous iteration's LSD file the same way.
-5. If iteration > 1: read the previous iteration's LSD file for the diff comparison. Run the
-   reconciliation checks with both inventories, including the content-preserved check, and the
-   detection coverage check (all in `inventory-validation.md`).
-6. Run the structural integrity checks (`validation-checks.md`), among them:
-   a. sp2 count parity
-   b. H budget balance
-   c. Correlation order (HSQC before HMBC)
-   d. HMBC reference validity
-   e. Badlist completeness
-   f. ELIM usage
-7. If iteration > 1: run the constraint diff. With an inventory, use the reconciliation checks;
-   without one, use the count and content comparison of the constraint diff protocol above.
-8. Run the checks for known failure modes, all of them (`validation-checks.md`). With an
-   inventory, use their inventory-based form (`inventory-validation.md`); without one, use the
-   grep-based checks.
-9. Run the G-PROP-EVIDENCE gate (`inventory-validation.md`): for each hard heteroatom PROP or BOND
-   in the LSD file, verify that the constraint inventory cites direct connectivity evidence or
-   convergent corroboration (Cq + 160-220 ppm + C=O context). Sub-checks: flag `CRITICAL` if
-   constraint_type is 'typical', if carbon is the dominant neighbour, or if a renormalised or
-   inflated probability is documented.
-10. Classify each issue by severity (`CRITICAL`, `WARNING`, `INFO`).
-11. If there is any `CRITICAL` issue: send `[VALIDATION-BLOCKED]` to the coordinator, and also tell
+3. Run the mechanical checks with one command:
+
+   `ailsa lsd validate {work_dir}/iteration_NN/compound.lsd --formula <formula> --iteration NN --format json`
+
+   From iteration 2 on, add `--previous {work_dir}/iteration_MM/compound.lsd`. Read the `checks`
+   array: every failed `CRITICAL` check is a `CRITICAL` issue, every failed `WARNING` check a
+   `WARNING` issue; relay each message. Exit 2 means the file is unreadable or not an LSD file:
+   report it to the coordinator as `CRITICAL`. The command covers ring exclusion, the filter
+   expression, fragment files, sp2 parity, the H budget, one HSQC line per atom, HMBC reference
+   validity, correlation order, ranking prerequisites, ELIM usage, the inventory (presence,
+   accuracy, regression against the previous inventory) and the carry-over of constraints from the
+   previous file. With no inventory in the file, flag `WARNING` and use the legacy comparison of
+   the constraint diff protocol.
+4. Apply the judgement checks, which the command does not make (`validation-checks.md`,
+   `inventory-validation.md`):
+   a. signal grouping applied, detection constraints present, PROP used where documented
+   b. G-COSY-EQUIV, with `ailsa detect aromatic-cosy` as the authoritative source
+   c. G-ELIM-1: the escalation history in the generated progress log
+   d. detection coverage: items pending for three or more iterations
+   e. G-PROP-EVIDENCE steps 2-4 and sub-check (b): read the constraints the `prop-evidence` check
+      lists against the inventory's `applied_from_detection` entries; for each hard heteroatom
+      PROP or BOND verify that the inventory cites direct connectivity evidence or convergent
+      corroboration (Cq + 160-220 ppm + C=O context). Flag `CRITICAL` if constraint_type is
+      'typical', if carbon is the dominant neighbour, or if a renormalised or inflated
+      probability is documented.
+   f. aromatic ring expectation, after ranking
+5. Compare with the previous iteration where the command's previous-file checks do not reach
+   (content of PROP/LIST/ELEM groupings, expected changes: constraint diff protocol above).
+6. Classify each issue by severity (`CRITICAL`, `WARNING`, `INFO`).
+7. If there is any `CRITICAL` issue: send `[VALIDATION-BLOCKED]` to the coordinator, and also tell
     the LSD engineer that fixes are required.
-12. If there is no `CRITICAL` issue: send `[VALIDATION-PASSED]` to the coordinator, with the
-    `WARNING` and `INFO` issues listed under Concerns and the file hash for G7.
-13. The `[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]` message is the validation summary; no
+8. If there is no `CRITICAL` issue: send `[VALIDATION-PASSED]` to the coordinator, with the
+   `WARNING` and `INFO` issues listed under Concerns and the file hash for G7 (the `md5` field of
+   the JSON from step 3).
+9. The `[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]` message is the validation summary; no
     separate post is needed. The coordinator relays the decision to the LSD engineer.
 
 ## Post-solution review pass
 
-Steps 1-13 are the pre-solver, per-iteration constraint validation. The G-IDENT gate runs on a
+Steps 1-9 are the pre-solver, per-iteration constraint validation. The G-IDENT gate runs on a
 different trigger and a different input:
 
-14. After the solution analyst sends `[RANKING-COMPLETE]` (post-solution) and before the result is
+10. After the solution analyst sends `[RANKING-COMPLETE]` (post-solution) and before the result is
     declared, the coordinator sends you a `[BEGIN] G-IDENT` request with the reported name and the
     candidate SMILES. Run the G-IDENT gate (see "G-IDENT: name and structure cross-check" above): read
     the reported name and the candidate SMILES from that message, and reason independently about

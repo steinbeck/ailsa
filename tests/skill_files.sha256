@@ -1,5 +1,5 @@
 d27ea5a6fd5c5d7cbd6d3f68ab48cda22adddc75b2a15da298911a9289559b4b  ./INDEX.md
-7d1cc6bb03662a0d31ad805d89855d4405c0c5e6ed3bd5ad6174c376195c48c8  ./agents/ailsa-devils-advocate.md
+a741324558b4b25c8e1e11a0ab249dd419d9b745d837ad411f6b2e1ba573a8e2  ./agents/ailsa-devils-advocate.md
 074d9f7742c9977201d4afd516773c1024dbd355ebd0efc97e36c2bb19cbb802  ./agents/ailsa-diagnostic.md
 dcda4ac67a573b08699963a88a9cbe63c92694be2a9e386fb168dbbce6cbbcf1  ./agents/ailsa-lsd-engineer.md
 92874204dc32ae39005762aec1e030ee3b903651255e6790e098a46c6f5b8095  ./agents/ailsa-nmr-chemist.md
@@ -17,7 +17,7 @@ f0590cb94543b38fe743ed2c9b03ddaff05540325295323b99d641156985925c  ./references/c
 4fd4e0b7eb2207e9d4c5925b2c90bc4994745c489b15ab0c00005cbef0ab1ff1  ./references/diagnose-zero-solutions.md
 1705d7446895ce787308d9dc1ab4749f58383c8388e54dbd312f56c8f4928110  ./references/diagnostic-report.md
 3e235bb5bf9681e5e57ee1340b1f27bb67b6d8fbee70decefd3a4027cc93fe2c  ./references/intervention.md
-6758f5cefb5eb9bc327cbb0e7b65ee7a4c8bea99937fd4f2a09c9338b4f35b68  ./references/inventory-validation.md
+c161b0861c992c9ba9d5e94215d24fbec387da109b584ab7dcc3ed288acfd6c9  ./references/inventory-validation.md
 deadef8a40460728fe0db7c62e577a57fe0c3210c1f3c93e4153fc3fe6ff2a2e  ./references/loop-patterns.md
 d44dc8fddf3690a158deadbacb51b231d9fa52ddaf03daa1bdbdf8abadd3350c  ./references/lsd-reference.md
 1a2be3253facce9b6fd2f8e24f14dff494da4fd4e6827dfecdfbfdc571627f62  ./references/lsd-search.md
@@ -26,4 +26,4 @@ d44dc8fddf3690a158deadbacb51b231d9fa52ddaf03daa1bdbdf8abadd3350c  ./references/l
 432f482fbfc1340ef066d9d5981ae14896abf4b437000362271f5675a6883472  ./references/nmr-basics.md
 bc485d5652dc22679de6476e12b4df8438472a344d5ddfb2678801f6ae4cbaf2  ./references/run-record.md
 fb731b8e4263a43a4c6388a279f1e720cf828a2b4f7fad92d194498b93542feb  ./references/smoke-test.md
-d579c7ac773e553d80ac3ddd8859fa2d7448b14e109c3ad10ad6ded96e71f93f  ./references/validation-checks.md
+af5d88d9940530b2929fd201f9b8cfc95eaa6a3aff002a6fd1490f94f5b33c64  ./references/validation-checks.md
