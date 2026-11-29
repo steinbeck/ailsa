@@ -578,6 +578,65 @@ def test_mechanics_gate_without_evidence_fails(tmp_path: Path) -> None:
     assert _invoke(["mechanics", "--results", str(root), "--gate"]).exit_code == 1
 
 
+def test_mechanics_gate_fails_a_case_without_a_run(tmp_path: Path) -> None:
+    """A case whose launcher never started leaves evidence but no run folder: it fails."""
+    root = _tree(tmp_path, "miss", ("case-a", False))
+    (root / "case-b").mkdir()
+    (root / "case-b" / "driver.json").write_text(
+        json.dumps({"terminal": True, "end_reason": "no_start", "exit_path": "no_start"}),
+        encoding="utf-8",
+    )
+    res = _invoke(["mechanics", "--results", str(root), "--gate", "--format", "json"])
+    assert res.exit_code == 1, res.output
+    reports = {r["case"]: r for r in json.loads(res.stdout)["reports"]}
+    assert reports["case-a"]["gate"]["pass"] is True
+    assert reports["case-b"]["gate"]["pass"] is False
+    assert reports["case-b"]["gate"]["missing"] == ["run"]
+    assert reports["case-b"]["errors"] == {"report": "no run folder"}
+
+
+def test_mechanics_gate_fails_without_any_run(tmp_path: Path) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    res = _invoke(["mechanics", "--results", str(empty), "--gate"])
+    assert res.exit_code == 1
+    assert "no runs" in res.output
+
+
+def test_mechanics_cases_file_names_the_expected_cases(tmp_path: Path) -> None:
+    root = _tree(tmp_path, "listed", ("case-a", False))
+    listing = tmp_path / "cases.txt"
+    listing.write_text("# expected\ncase-a\n\ncase-c\n", encoding="utf-8")
+    res = _invoke(
+        ["mechanics", "--results", str(root), "--gate", "--cases-file", str(listing),
+         "--format", "json"]
+    )
+    assert res.exit_code == 1, res.output
+    gates = {r["case"]: r["gate"]["pass"] for r in json.loads(res.stdout)["reports"]}
+    assert gates == {"case-a": True, "case-c": False}
+    listing.write_text("case-a\n", encoding="utf-8")
+    res = _invoke(["mechanics", "--results", str(root), "--gate", "--cases-file", str(listing)])
+    assert res.exit_code == 0, res.output
+
+
+@pytest.mark.parametrize("body", ["../x\n", "a/b\n", ".\n"])
+def test_mechanics_cases_file_refuses_paths(tmp_path: Path, body: str) -> None:
+    root = _tree(tmp_path, "bad", ("case-a", False))
+    listing = tmp_path / "cases.txt"
+    listing.write_text(body, encoding="utf-8")
+    res = _invoke(["mechanics", "--results", str(root), "--cases-file", str(listing)])
+    assert res.exit_code == 2
+
+
+def test_mechanics_cases_file_needs_results(tmp_path: Path, workspace: Path) -> None:
+    listing = tmp_path / "cases.txt"
+    listing.write_text("case-a\n", encoding="utf-8")
+    run_dir = _fixture(workspace)
+    res = _invoke(["mechanics", "--run", str(run_dir), "--cases-file", str(listing)])
+    assert res.exit_code == 2
+    assert "--results" in res.output
+
+
 def test_mechanics_needs_a_target() -> None:
     res = _invoke(["mechanics"])
     assert res.exit_code == 2

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -734,6 +735,30 @@ def index_cmd(rebuild: bool, fmt: str) -> None:
 
 
 _POST_FILES = ("driver.json", "postcheck.json")
+# Files that show a case was attempted in a results tree (the runner's or the driver's).
+_ATTEMPT_FILES = (*_POST_FILES, "meta.json")
+_CASE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*$")
+
+
+def _read_cases_file(path: Path) -> list[str]:
+    """Case folder names, one per line; blank lines and ``#`` comments are ignored."""
+    names: list[str] = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        name = raw.split("#", 1)[0].strip()
+        if not name:
+            continue
+        if not _CASE_NAME.match(name) or ".." in name:
+            raise click.UsageError(f"--cases-file: {name!r} is not a case folder name")
+        names.append(name)
+    return names
+
+
+def _no_run_report(case: str, gate: bool, caps: dict[str, int]) -> dict[str, Any]:
+    """The report of a case that was expected or attempted but has no run folder."""
+    report: dict[str, Any] = {"run_id": None, "case": case, "errors": {"report": "no run folder"}}
+    if gate:
+        report["gate"] = {"pass": False, "criteria": {}, "missing": ["run"], "caps": caps}
+    return report
 
 
 def _read_post(case_dir: Path) -> dict[str, Any] | None:
@@ -786,6 +811,13 @@ def _inside_run_folder(target: Path) -> bool:
     "resumed run is a stalled run].",
 )
 @click.option("--expect-model", default=None, help="Gate: every agent must have run this model.")
+@click.option(
+    "--cases-file",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    default=None,
+    help="With --results: the cases that must each have a run (one folder name per line, "
+    "# comments). A listed case without a run folder fails the gate.",
+)
 @_format_option
 def mechanics_cmd(
     run_ref: str | None,
@@ -795,16 +827,22 @@ def mechanics_cmd(
     max_nudges: int | None,
     max_resumes: int | None,
     expect_model: str | None,
+    cases_file: Path | None,
     fmt: str,
 ) -> None:
     """Report how a run executed (team, messages, tool outputs, runtime, tokens) from its record.
 
-    Writes nothing into run folders.
+    Writes nothing into run folders. Over a results tree, a case that was attempted (driver.json,
+    postcheck.json or meta.json) or listed in --cases-file but has no run folder is reported
+    and fails the gate, and so does a tree without any run.
     """
     from ailsa.record import mechanics as mech
 
     if run_ref is None and results is None:
         raise click.UsageError("give --run <run> or --results <results tree>")
+    if cases_file is not None and results is None:
+        raise click.UsageError("--cases-file needs --results <results tree>")
+    expected = _read_cases_file(cases_file) if cases_file is not None else []
     caps = {
         "max_nudges": mech.GATE_MAX_NUDGES if max_nudges is None else max_nudges,
         "max_resumes": mech.GATE_MAX_RESUMES if max_resumes is None else max_resumes,
@@ -813,12 +851,15 @@ def mechanics_cmd(
         raise click.UsageError(f"--out {out} lies inside a run folder; choose another folder")
 
     targets: list[tuple[str | None, Path, Path | None]] = []
+    no_run: list[str] = []
     if results is not None:
         for events in sorted(results.glob("*/ailsa-runs/*/events.jsonl")):
             found_run = events.parent
             found_case = found_run.parent.parent
             targets.append((found_case.name, found_run, found_case))
         targets.sort(key=lambda t: (t[0] or "", t[1].name))
+        attempted = {p.parent.name for n in _ATTEMPT_FILES for p in results.glob(f"*/{n}")}
+        no_run = sorted((attempted | set(expected)) - {t[0] for t in targets})
     else:
         one_run = _resolve_run(run_ref)
         one_case = one_run.parent.parent if one_run.parent.name == "ailsa-runs" else None
@@ -838,8 +879,16 @@ def mechanics_cmd(
             post = _read_post(case_dir) if case_dir is not None else None
             report["gate"] = mech.team_gate(report, post, expect_model=expect_model, **caps)
         reports.append(report)
+    if results is not None:
+        reports += [_no_run_report(case, gate, caps) for case in no_run]
+        reports.sort(key=lambda r: (str(r.get("case") or ""), str(r.get("run_id") or "")))
+        if not targets:
+            click.echo(f"ailsa: no runs found under {results}", err=True)
+        if no_run:
+            click.echo(f"ailsa: no run folder for: {', '.join(no_run)}", err=True)
     table = mech.sample_table(reports)
-    failed = gate and any(not r["gate"]["pass"] for r in reports)
+    # An empty tree, or a case without a run, is missing evidence: the gate fails.
+    failed = gate and (not targets or any(not r["gate"]["pass"] for r in reports))
 
     if out is not None:
         out.mkdir(parents=True, exist_ok=True)

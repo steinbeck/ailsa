@@ -183,8 +183,8 @@ spike was graded.
 
 ## Mechanics report
 
-`ailsa run mechanics --run RUN | --results DIR [--out DIR] [--gate] [--max-nudges N]
-[--max-resumes N] [--expect-model M] [--format text|json]` reports how a run executed, read from
+`ailsa run mechanics --run RUN | --results DIR [--cases-file FILE] [--out DIR] [--gate]
+[--max-nudges N] [--max-resumes N] [--expect-model M] [--format text|json]` reports how a run executed, read from
 its record, its transcripts and the driver's post-run files. It is a pure read: it never writes
 into a run folder, and `--out` refuses a folder inside one (the reports go next to the run, for
 example in the results folder). The reports contain no structures or names.
@@ -219,6 +219,12 @@ resume to rescue it. For a headless run whose agent sealed the record itself, th
 append its attempt-ended event; the runner then writes the launcher's reason and exit code into
 `postcheck.json` and the gate uses them only when no attempt-ended event exists (a non-zero exit,
 a resume or an unsettled run still fail).
+
+Over a results tree the gate also fails when a run is missing: a case folder that holds
+`driver.json`, `postcheck.json` or `meta.json` but no run folder (its launcher was refused or
+never started), every case named in `--cases-file` (one folder name per line) that has no run
+folder, and a tree without any run at all (a wrong `--results` path). Such a case is listed in
+the report with the error `no run folder`.
 
 The driver and the headless runner call the report after each run; `mechanics.json` and
 `mechanics.md` land beside the run in the results folder, never inside it.
