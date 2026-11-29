@@ -81,7 +81,7 @@ def pre_tool_use_output(data: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(command, str) or not command or command.startswith(AGENT_PREFIX):
         return None
     agent_id = data.get("agent_id") or "main"
-    if not isinstance(agent_id, str) or not AGENT_ID_RE.match(agent_id):
+    if not isinstance(agent_id, str) or not AGENT_ID_RE.fullmatch(agent_id):
         return None
     run_dir = _bound_run(data.get("session_id"), data.get("cwd"))
     if run_dir is None or (run_dir / FINISHED).exists():

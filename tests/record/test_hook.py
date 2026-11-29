@@ -463,6 +463,7 @@ def test_pre_tool_use_main_agent_id(new_run, monkeypatch):
         {"tool_input": {"command": ""}},
         {"tool_input": {"command": 5}},
         {"agent_id": "bad id;x"},
+        {"agent_id": "main\n"},
         {"tool_input": {"command": "export AILSA_AGENT_ID=main\nls"}},
     ],
 )

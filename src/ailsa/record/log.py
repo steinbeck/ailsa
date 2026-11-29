@@ -42,13 +42,14 @@ from ailsa.record.workspace import host_alias
 _TAIL_WINDOW = 64 * 1024
 _ACTOR_KEYS = ("kind", "name", "role", "agent_id", "model")
 AGENT_ID_ENV = "AILSA_AGENT_ID"
-AGENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$")
+# \Z, not $: "$" also matches before a final newline, which would let "main\n" through.
+AGENT_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\Z")
 
 
 def agent_id_from_env(env: Mapping[str, str] | None = None) -> str | None:
     """The agent id the PreToolUse hook passed to this tool, if valid (this one variable only)."""
     value = (os.environ if env is None else env).get(AGENT_ID_ENV)
-    if value is not None and AGENT_ID_RE.match(value):
+    if value is not None and AGENT_ID_RE.fullmatch(value):
         return value
     return None
 

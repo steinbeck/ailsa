@@ -189,7 +189,16 @@ def test_agent_id_unset_is_null(workspace: Path, new_run, monkeypatch, tmp_path:
     assert _actor_of_tool_call(run_dir, monkeypatch, tmp_path)["agent_id"] is None
 
 
-@pytest.mark.parametrize("bad", ["", "a b", "x;rm", "a" * 200])
+@pytest.mark.parametrize("bad", ["main\n", "alsd-engineer-0f3a\n", "main\nx"])
+def test_agent_id_with_a_newline_is_invalid(bad: str) -> None:
+    """``$`` also matches before a final newline; the id must match as a whole."""
+    from ailsa.record.log import AGENT_ID_RE, agent_id_from_env
+
+    assert agent_id_from_env({"AILSA_AGENT_ID": bad}) is None
+    assert AGENT_ID_RE.match(bad) is None
+
+
+@pytest.mark.parametrize("bad", ["", "a b", "x;rm", "a" * 200, "main\n"])
 def test_agent_id_invalid_is_ignored(
     workspace: Path, new_run, monkeypatch, tmp_path: Path, bad: str
 ) -> None:
