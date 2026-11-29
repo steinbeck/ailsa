@@ -568,7 +568,7 @@ Plans:
 | 105. Documentation and outside face | 10/10 | Complete   | 2026-10-14 |
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
-| 107. Evaluation bench and team-mode spike | 10/10 | Complete   | 2026-11-29 |
+| 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 0/? | Not started | - |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |

@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: verifying
-last_updated: "2026-11-29T12:20:50.760Z"
+status: ready_to_plan
+last_updated: 2026-11-29T13:27:37.616Z
 last_activity: 2026-11-29
 progress:
   total_phases: 11
@@ -11,6 +11,7 @@ progress:
   total_plans: 73
   completed_plans: 73
   percent: 55
+stopped_at: Phase 107 complete (10/10) — ready to discuss Phase 108
 ---
 
 # lucy-ng State
@@ -20,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Phase 107 — evaluation-bench-and-team-mode-spike
+**Current focus:** Phase 108 — foundation
 
 ## Current Position
 
-Phase: 107 (evaluation-bench-and-team-mode-spike) — EXECUTING
-Plan: 10 of 10
-Status: Phase complete — ready for verification
+Phase: 108
+Plan: Not started
+Status: Ready to plan
   the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
@@ -1094,7 +1095,7 @@ file on a host where several people have root; a technical account is being cons
 
 **Velocity:**
 
-- Total plans completed: 255 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
+- Total plans completed: 265 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
   - v9.2: 3 phases (90-92), 10 plans, shipped 2026-07-07; tests: 1174 passing at close
   - v9.1: 4 phases (86-89), 9 plans, shipped 2026-06-29; tests: 1131 passing at close
   - v9.3: 4 phases (93-96), 16 plans, shipped 2026-07-12 (~107 commits, +16,988/-287 lines)
