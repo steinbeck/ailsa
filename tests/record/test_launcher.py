@@ -818,6 +818,30 @@ def test_result_file_written_with_the_printed_result(
     assert json.loads((tmp_path / "launch.json").read_text()) == res
 
 
+def test_result_file_write_failure_keeps_the_result(
+    claude: Path, dataset: Path, tmp_path: Path
+) -> None:
+    """A result file that cannot be written (missing folder, full disk) never hides the result
+    of a run that may have taken hours: stdout still carries it and the exit code is the run's."""
+    target = tmp_path / "missing-folder" / "launch.json"
+    res = _start(dataset, "--model", "haiku", "--headless", "--time-limit", "30",
+                 "--result-file", str(target))
+    data = _result(res)
+    assert data["run_id"] and data["exit_code"] == 0
+    assert "result file" in res.stderr and str(target) in res.stderr
+    assert not target.exists()
+
+
+def test_result_file_write_failure_on_refusal_still_exits_two(
+    claude: Path, dataset: Path, tmp_path: Path
+) -> None:
+    assert CliRunner().invoke(run, ["init", str(dataset), "--no-views"]).exit_code == 0
+    target = tmp_path / "missing-folder" / "refused.json"
+    res = _start(dataset, "--model", "haiku", "--blind", "--result-file", str(target))
+    assert res.exit_code == 2
+    assert "--allow-prior-runs" in res.stderr and "result file" in res.stderr
+
+
 def test_result_file_written_on_refusal(claude: Path, dataset: Path, tmp_path: Path) -> None:
     assert CliRunner().invoke(run, ["init", str(dataset), "--no-views"]).exit_code == 0
     target = tmp_path / "refused.json"

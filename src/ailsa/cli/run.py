@@ -585,6 +585,17 @@ def start_cmd(
 
     if result_file is not None:
         result_file = result_file.absolute()  # the harness may change folders
+
+    def write_result_file(data: dict[str, Any]) -> None:
+        # A failed write (missing folder, full disk) must never hide a result that may have
+        # taken hours, nor replace the run's exit code: warn and carry on.
+        if result_file is None:
+            return
+        try:
+            atomic_write_json(result_file, data)
+        except OSError as exc:
+            click.echo(f"ailsa: warning: result file {result_file} not written: {exc}", err=True)
+
     try:
         prepared = prepare_run(
             dataset,
@@ -611,14 +622,12 @@ def start_cmd(
         )
     except LauncherError as exc:
         click.echo(f"ailsa: {exc}", err=True)
-        if result_file is not None:
-            atomic_write_json(result_file, {"error": str(exc), "exit_code": 2})
+        write_result_file({"error": str(exc), "exit_code": 2})
         raise SystemExit(2) from None
     for warning in prepared["warnings"]:
         click.echo(f"ailsa: warning: {warning}", err=True)
     result = launch(prepared)
-    if result_file is not None:
-        atomic_write_json(result_file, result)
+    write_result_file(result)
     _emit(
         result,
         fmt,
