@@ -71,6 +71,17 @@ def _load_watchdog():
     return mod
 
 
+def test_watchdog_reaches_the_host_by_alias_only():
+    """The public repo carries no address, port or user of the compute host's SSH relay."""
+    wd = _load_watchdog()
+    assert wd.SSH[-1] == wd.BENCH_HOST == "sheldon"
+    assert "-p" not in wd.SSH
+    assert wd.PARITY_ALIAS == wd.BENCH_HOST
+    src = (ROOT / "scripts" / "uat_watchdog.py").read_text()
+    assert not re.search(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", src), "IPv4 literal in the watchdog"
+    assert not re.search(r"ssh\s+-p\s+\d+", src), "explicit SSH port in the watchdog"
+
+
 def test_watchdog_pins():
     env = _load_watchdog().REMOTE_ENV
     binary = env["CLAUDE_BIN"]

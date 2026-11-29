@@ -43,8 +43,10 @@ from pathlib import Path
 
 SNAPSHOT = Path.home() / ".claude" / "usage-snapshot.json"
 
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222",
-       "chris@35.198.180.5"]
+# The compute host is reached through the SSH alias `sheldon`, which every maintainer machine
+# defines in ~/.ssh/config. Address, port and user stay out of this public repository.
+BENCH_HOST = "sheldon"
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", BENCH_HOST]
 
 REMOTE_REPO = "/mnt/raid_drive/chris/lucy-ng"
 REMOTE_DATA = "/mnt/raid_drive/chris/case-data"
@@ -52,7 +54,7 @@ REMOTE_HARNESS = "tests/case-benchmark/blind_case_batch.py"
 REMOTE_HARNESS_TEAM = "tests/case-benchmark/team_driver.py"
 # The current reference DB; the runs get it through LUCY_DATABASE (REMOTE_ENV).
 REMOTE_DB = "/mnt/raid_drive/chris/ailsa-db/ailsa-derep.db"
-PARITY_ALIAS = "sheldon"
+PARITY_ALIAS = BENCH_HOST
 PARITY_STATE = Path.home() / ".local" / "state" / "ailsa-bench" / "parity"
 PARITY_TIMEOUT_S = 240  # above the check's own 180 s bound for the remote leg plus the local leg
 DEFAULT_CASE_GLOB = "CASE*"
@@ -1054,7 +1056,7 @@ def preflight(binary: str | None = None) -> None:
             "Claude Code on Sheldon is not authenticated "
             "('Not logged in · Please run /login').\n"
             "  Log in there interactively, then re-run this watchdog:\n"
-            "    ssh -p 2222 chris@35.198.180.5   →   claude   →   /login"
+            f"    ssh {BENCH_HOST}   →   claude   →   /login"
         )
 
 
