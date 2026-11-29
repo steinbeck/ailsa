@@ -263,6 +263,17 @@ class StatisticalDetector:
             has_data=True,
         )
 
+    def _bond_pair_table_usable(self) -> bool:
+        """True if bond_pair_stats exists and holds at least one row."""
+        cursor = self._db.connection.cursor()
+        cursor.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'bond_pair_stats'"
+        )
+        if cursor.fetchone() is None:
+            return False
+        cursor.execute("SELECT 1 FROM bond_pair_stats LIMIT 1")
+        return cursor.fetchone() is not None
+
     def detect_hhb(
         self,
         formula: str,
@@ -293,6 +304,21 @@ class StatisticalDetector:
                 formula=formula,
                 threshold=threshold,
                 has_heteroatoms=False,
+            )
+
+        # An absent or empty bond_pair_stats table must not look like "no HHB"
+        if not self._bond_pair_table_usable():
+            return HHBResult(
+                formula=formula,
+                threshold=threshold,
+                has_data=False,
+                warning=(
+                    "The bond_pair_stats table is missing or empty in the reference "
+                    f"database ({self.db_path}); hetero-hetero bond statistics are "
+                    "unavailable. Build it with "
+                    f"'ailsa database generate-bond-pairs --db {self.db_path}' or "
+                    "fetch the current database with 'ailsa database download'."
+                ),
             )
 
         # Query bond pair stats by formula

@@ -273,3 +273,32 @@ def test_cli_detect_group_exists() -> None:
     assert result.exit_code == 0
     assert "Statistical detection" in result.output
     assert "hybridisation" in result.output
+
+
+def _schema3_db(tmp_path: Path) -> Path:
+    import sqlite3
+
+    db_path = tmp_path / "schema3.db"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """
+        CREATE TABLE compounds (id INTEGER PRIMARY KEY, smiles TEXT, formula_normalized TEXT);
+        CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT);
+        INSERT INTO schema_meta VALUES ('schema_version', '3');
+        CREATE TABLE hose_stats (hose_code TEXT, radius INTEGER, mean REAL, std REAL,
+                                 count INTEGER, m2 REAL);
+        INSERT INTO hose_stats VALUES ('C-3;=CC(=C/)', 3, 130.0, 2.0, 100, 1.0);
+        INSERT INTO hose_stats VALUES ('C-4;CC(C/C)', 3, 25.0, 1.5, 100, 1.0);
+        """
+    )
+    conn.commit()
+    conn.close()
+    return db_path
+
+
+def test_hybridisation_schema3_no_data(tmp_path: Path) -> None:
+    """A schema-3 style DB (no hybridisation columns) yields has_data False, no crash."""
+    with StatisticalDetector(_schema3_db(tmp_path)) as detector:
+        result = detector.detect_hybridisation(130.0, radius=3, window_ppm=2.0)
+    assert result.has_data is False
+    assert result.warning

@@ -496,3 +496,13 @@ def test_case9_truth_not_excluded_by_fix10_conformant_constraints() -> None:
     # Truth has 0 ring-O and at least one aromatic C with aliphatic C substituent.
     # A FIX-10-conformant constraint set (no hard PROP/BOND from typical/carbon-dominant
     # detect-neighbours) does not exclude this structure.
+
+
+def test_neighbours_schema3_no_data(tmp_path: Path) -> None:
+    """A schema-3 style DB (no neighbour columns) yields has_data False, no crash."""
+    from tests.test_detection_hybridisation import _schema3_db
+
+    with StatisticalDetector(_schema3_db(tmp_path)) as detector:
+        result = detector.detect_neighbours(130.0, radius=3, window_ppm=2.0)
+    assert result.has_data is False
+    assert result.warning
