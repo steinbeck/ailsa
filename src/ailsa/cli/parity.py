@@ -152,7 +152,16 @@ def check(
     code = core.result_exit_code(diffs, probe_error)
 
     def rows(items: list[core.Difference]) -> list[dict[str, Any]]:
-        return [{"field": d.field, "local": d.local, "remote": d.remote} for d in items]
+        out_rows: list[dict[str, Any]] = []
+        for d in items:
+            row: dict[str, Any] = {"field": d.field, "local": d.local, "remote": d.remote}
+            if d.message:
+                row["message"] = d.message
+            out_rows.append(row)
+        return out_rows
+
+    def note(d: core.Difference) -> str:
+        return f" ({d.message})" if d.message else ""
 
     fails = [d for d in diffs if d.severity == "FAIL"]
     waived = [d for d in diffs if d.severity == "WAIVED"]
@@ -171,9 +180,13 @@ def check(
         click.echo(json.dumps(result, indent=2, sort_keys=True, default=str))
     else:
         for d in fails:
-            click.echo(f"FAIL {d.field}: local={_short(d.local)} remote={_short(d.remote)}")
+            click.echo(
+                f"FAIL {d.field}: local={_short(d.local)} remote={_short(d.remote)}{note(d)}"
+            )
         for d in waived:
-            click.echo(f"WAIVED {d.field}: local={_short(d.local)} remote={_short(d.remote)}")
+            click.echo(
+                f"WAIVED {d.field}: local={_short(d.local)} remote={_short(d.remote)}{note(d)}"
+            )
         for d in warns:
             click.echo(f"WARN {d.field}: {d.message}")
         if probe_error:

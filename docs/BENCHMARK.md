@@ -111,7 +111,8 @@ how large it is.
 - **Exit codes:** 0 all fields equal (or waived), 1 at least one difference, 2 a probe failed
   (never read as equal). A probe that failed on either host, for example a database or a
   single table that cannot be read, also gives exit 2 with the error text, even when both hosts
-  failed the same way.
+  failed the same way; so does an `ssh` that cannot be started. No reference database on either
+  host is a FAIL on `database.present` (both sides would otherwise compare as equal).
 - **No tolerance in code.** A difference is accepted only through an explicit `--waive FIELD`,
   and is then printed as WAIVED.
 - **WARN lines** note things that are not differences but matter: empty tables in the database,

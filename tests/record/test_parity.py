@@ -238,6 +238,38 @@ def test_warnings_do_not_fail() -> None:
     assert parity.result_exit_code(warns, None) == 0
 
 
+def test_no_reference_database_on_either_host_fails() -> None:
+    """Both sides equal (None) is no parity when neither host has the reference DB."""
+    missing = {"database": {"present": False, "path": None}}
+    diffs = parity.compare(_fp(**missing), _fp(**missing))
+    assert _fails(diffs) == ["database.present"]
+    assert "either host" in diffs[0].message
+    assert parity.result_exit_code(diffs, None) == 1
+    waived = parity.compare(_fp(**missing), _fp(**missing), waive=("database.present",))
+    assert [d.severity for d in waived] == ["WAIVED"]
+    assert parity.result_exit_code(waived, None) == 0
+
+
+@pytest.mark.parametrize("name", ["a?b.db", "c#d.db", "e%41f.db", "g h.db"])
+def test_database_path_with_uri_characters(
+    tmp_path: Path, shims: dict[str, str], name: str
+) -> None:
+    """The read-only URI is percent-encoded: '?', '#' and '%' in a path open that file."""
+    db = _make_db(tmp_path / name)
+    d = parity.fingerprint(database=db, fragments=tmp_path / "no.db", **shims)["database"]
+    assert "error" not in d, d
+    assert d["max_rowid"]["compounds"] == 5000
+
+
+def test_remote_ssh_oserror_is_a_probe_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_ssh(*args: Any, **kwargs: Any) -> Any:
+        raise FileNotFoundError(2, "No such file or directory: 'ssh'")
+
+    monkeypatch.setattr(parity, "_ssh", no_ssh)
+    with pytest.raises(parity.ProbeError, match="ssh"):
+        parity.check_remote("sheldon", "/abs/ailsa")
+
+
 def test_probe_error_is_exit_two() -> None:
     assert parity.result_exit_code([], "boom") == 2
 
@@ -411,6 +443,32 @@ def test_cli_probe_error_on_one_host_exit_two_with_its_text(cli_env: tuple[Path,
     data = json.loads(res.output)
     assert data["exit_code"] == 2
     assert "remote tools.claude.error: OSError: no claude" in data["probe_error"]
+
+
+def test_cli_no_database_anywhere_fails(
+    cli_env: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _ = cli_env
+    missing = {"database": {"present": False, "path": None}}
+    monkeypatch.setattr(parity, "fingerprint", lambda **kw: _fp(**missing))
+    script = _remote_with(root, **missing)
+    res = _run(["check", "--remote", "sheldon", "--remote-ailsa", str(script)])
+    assert res.exit_code == 1, res.output
+    assert "FAIL database.present" in res.output and "either host" in res.output
+
+
+def test_cli_ssh_missing_exit_two(
+    cli_env: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, script = cli_env
+
+    def no_ssh(*args: Any, **kwargs: Any) -> Any:
+        raise FileNotFoundError(2, "No such file or directory: 'ssh'")
+
+    monkeypatch.setattr(parity, "_ssh", no_ssh)
+    res = _run(["check", "--remote", "sheldon", "--remote-ailsa", str(script)])
+    assert res.exit_code == 2
+    assert "probe failed" in res.output
 
 
 def test_cli_relative_remote_ailsa_exit_two(cli_env: tuple[Path, Path]) -> None:

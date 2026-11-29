@@ -13,7 +13,8 @@ Must be equal (FAIL otherwise): ``code.tree_hash``, ``skill.files``, ``tools.lsd
 ``database.page_size``, ``database.schema_meta``, ``database.ddl_sha256``, ``database.max_rowid.*``,
 ``database.samples.*``, ``fragments.present``, ``fragments.max_rowid.*``, ``libraries.*`` (full
 patch level) and ``python.version`` (major.minor.patch). Per-table fields are built from the
-union of both sides, so a table missing on one side is a FAIL.
+union of both sides, so a table missing on one side is a FAIL. No reference database on either
+host is a FAIL on ``database.present`` too (all database fields would otherwise be equal).
 
 Information only (never FAIL): ``host.*``, every ``*.path``, ``python.executable``, every
 ``*.mtime``, every ``tools.*.sha256`` and ``database.sha256``. Everything else is not compared.
@@ -102,7 +103,10 @@ def _quote_ident(name: str) -> str:
 
 
 def _connect_ro(path: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True, timeout=5)
+    # as_uri() percent-encodes the path: a '?', '#' or '%' in it would otherwise end the path
+    # part of the URI and open another file.
+    uri = Path(path).resolve().as_uri() + "?mode=ro&immutable=1"
+    return sqlite3.connect(uri, uri=True, timeout=5)
 
 
 def _tables(conn: sqlite3.Connection) -> tuple[list[str], list[str]]:
@@ -382,6 +386,15 @@ def compare(
             out.append(Difference(field, lv, rv, "INFO"))
         elif _is_must_equal(field):
             out.append(Difference(field, lv, rv, "WAIVED" if field in waived else "FAIL"))
+    if flat_l.get("database.present") is False and flat_r.get("database.present") is False:
+        # Every database field is then equal (absent), which is no parity at all.
+        field = "database.present"
+        out.append(
+            Difference(
+                field, False, False, "WAIVED" if field in waived else "FAIL",
+                "no reference database on either host",
+            )
+        )
     return out
 
 
@@ -444,7 +457,10 @@ def check_remote(
     if not remote_ailsa.startswith("/"):
         raise ProbeError(f"remote ailsa must be an absolute path: {remote_ailsa!r}")
     command = shlex.join([remote_ailsa, "parity", "fingerprint", "--format", "json", *remote_args])
-    proc = _ssh(alias, command, timeout=timeout)
+    try:
+        proc = _ssh(alias, command, timeout=timeout)
+    except OSError as exc:  # ssh missing or not executable: the probe could not run (exit 2)
+        raise ProbeError(f"ssh to {alias} could not start: {exc}") from exc
     if proc.returncode == 255:
         detail = proc.stderr.decode("utf-8", errors="replace").strip().splitlines()
         raise ProbeError(f"ssh to {alias} failed: {detail[-1] if detail else 'no output'}")
