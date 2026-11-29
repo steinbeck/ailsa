@@ -191,7 +191,10 @@ example in the results folder). The reports contain no structures or names.
 
 What it reports:
 
-- **Team.** Distinct specialists, spawn events and named spawns.
+- **Team.** Distinct specialist types (not spawn ids: in hub-and-spoke mode every call gets a
+  new id), spawn events and named spawns. A team counts as formed only when at least two
+  specialist types took part and were spawned as named teammates or messaged each other
+  directly; one-at-a-time spawns alone are not a team.
 - **Messages.** The sender-to-receiver matrix, with the number of messages between two
   specialists (not through the coordinator).
 - **Tool outputs, usable or not.** Judged by a rule table, not by the model; the text of each

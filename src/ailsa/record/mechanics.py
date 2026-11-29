@@ -225,16 +225,23 @@ def _runtime(events: list[dict[str, Any]], execution: dict[str, Any]) -> dict[st
 
 
 def _team(events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
-    specialists = sorted(
-        {
-            _strip(t["types"].get(a))
-            for a in t["spawned"]
-            if _strip(t["types"].get(a)) in SPECIALIST_TYPES
-        }
-    )
-    distinct = sum(1 for a in t["spawned"] if _strip(t["types"].get(a)) in SPECIALIST_TYPES)
+    """Specialist types (not spawn ids) and whether they worked as a team.
+
+    In hub-and-spoke mode every Agent call gets a new id, so ids would count one specialist
+    several times, and spawns alone show no team. A team is formed when at least two
+    specialist types took part and they either were spawned as named teammates (two types or
+    more) or messaged each other directly at least once.
+    """
+
+    def kind(aid: Any) -> str:
+        return _strip(t["types"].get(str(aid)))
+
+    specialists = sorted({kind(a) for a in t["spawned"] if kind(a) in SPECIALIST_TYPES})
+    named = {kind(a) for a in t["name_to_agent"].values() if kind(a) in SPECIALIST_TYPES}
+    direct = _messages(events, t)["specialist_to_specialist"]
+    distinct = len(specialists)
     return {
-        "formed": distinct >= 2,
+        "formed": distinct >= 2 and (len(named) >= 2 or direct >= 1),
         "distinct_specialists": distinct,
         "specialists": specialists,
         "spawn_events": sum(1 for e in events if e.get("type") == "agent.spawned"),

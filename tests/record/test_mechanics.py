@@ -106,6 +106,27 @@ def test_hub_and_spoke_has_no_direct_messages(tmp_path: Path) -> None:
     assert rep["team"]["formed"] is False
 
 
+def test_spawn_ids_are_not_specialists_and_spawns_alone_form_no_team(tmp_path: Path) -> None:
+    """Hub-and-spoke gives every Agent call a new id: three nmr-chemist calls are one
+    specialist type, and one-at-a-time spawns of two types are not a team."""
+    run = build_fixture_record(tmp_path / "spokes")
+    for i in range(3):
+        add(run, "agent.spawned", {"agent_id": f"anmr-{i}", "agent_type": "ailsa-nmr-chemist"})
+    add(run, "agent.spawned", {"agent_id": "alsd-9", "agent_type": "ailsa-lsd-engineer"})
+    team = mechanics(run)["team"]
+    assert team["distinct_specialists"] == 2
+    assert team["specialists"] == ["lsd-engineer", "nmr-chemist"]
+    assert team["formed"] is False
+    msg(run, "anmr-0", "alsd-9")  # one direct specialist-to-specialist message
+    assert mechanics(run)["team"]["formed"] is True
+    named = build_fixture_record(tmp_path / "named")
+    for aid, atype, name in (("anmr-1", "ailsa-nmr-chemist", "nmr"),
+                             ("alsd-1", "ailsa-lsd-engineer", "lsd")):
+        add(named, "agent.spawned", {"agent_id": aid, "agent_type": atype})
+        msg(named, "main", name, "task", name=name, agent_id=aid)
+    assert mechanics(named)["team"]["formed"] is True  # named teammates of two types
+
+
 def test_input_classification(tmp_path: Path) -> None:
     run = build_fixture_record(tmp_path / "inp")
     add(
