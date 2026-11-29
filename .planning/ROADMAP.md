@@ -499,7 +499,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 107-09-PLAN.md — route decision from the gate results; owner decision only if no route passed
+- [x] 107-09-PLAN.md — route decision from the gate results; owner decision only if no route passed
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -568,7 +568,7 @@ Plans:
 | 105. Documentation and outside face | 10/10 | Complete   | 2026-10-14 |
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
-| 107. Evaluation bench and team-mode spike | 8/10 | In Progress|  |
+| 107. Evaluation bench and team-mode spike | 9/10 | In Progress|  |
 | 108. Foundation | 0/? | Not started | - |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
