@@ -1042,7 +1042,7 @@ def launch(cases: list[str], concurrency: int, dry_run: bool,
     cmd = (
         f"cd {REMOTE_REPO} && source .venv/bin/activate && {env} "
         f"nohup python {harness} {joined} "
-        f"-k {concurrency} --mode full --results {results_dir} "
+        f"-k {concurrency} --mode full --results {shlex.quote(results_dir)} "
         f"< /dev/null > {logfile} 2>&1 &"
     )
     if dry_run:
@@ -1109,7 +1109,8 @@ def _refuse_options(args) -> str | None:
     """Why the start options cannot be used, or None. Nothing has touched Sheldon yet."""
     if args.model and not _MODEL_RE.match(args.model):
         return f"--model {args.model!r} is not a plain model id"
-    for flag, value in (("--claude-bin", args.claude_bin), ("--data-dir", args.data_dir),
+    for flag, value in (("--results-dir", args.results_dir),
+                        ("--claude-bin", args.claude_bin), ("--data-dir", args.data_dir),
                         ("--agents-file", args.agents_file), ("--fence-file", args.fence_file)):
         if value and not (value.startswith("/") and re.match(r"^[A-Za-z0-9._/@+-]+$", value)):
             return f"{flag} must be an absolute path without spaces or shell characters"

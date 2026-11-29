@@ -1001,6 +1001,23 @@ def test_bad_start_options_exit_2_before_any_probe(watchdog, monkeypatch, tmp_pa
     assert _main(watchdog, monkeypatch, tmp_path, "--results-dir", "/r/series", *args) == 2
 
 
+def test_launch_quotes_the_results_dir(monkeypatch):
+    """The remote command runs through bash -lc: the results folder must be one word."""
+    mod = _load_watchdog()
+    logged: list[str] = []
+    monkeypatch.setattr(mod, "log", logged.append)
+    mod.launch(["terpineol"], 1, True, "/r/my series;touch x")
+    cmd = next(m for m in logged if m.startswith("DRY-RUN, would launch"))
+    assert "--results '/r/my series;touch x' " in cmd
+
+
+@pytest.mark.parametrize("bad", ["/r/a b", "/r/$(id)", "/r/x;y", "/r/`id`", "/r/x'y"])
+def test_results_dir_with_shell_characters_is_refused(watchdog, monkeypatch, tmp_path, bad,
+                                                       capsys):
+    assert _main(watchdog, monkeypatch, tmp_path, "--results-dir", bad) == 2
+    assert "--results-dir" in capsys.readouterr().out
+
+
 def test_listed_case_outside_the_glob_exits_2(watchdog, monkeypatch, tmp_path, capsys):
     code = _main(watchdog, monkeypatch, tmp_path, "--results-dir", "/r/series",
                  "--cases", "terpineol")
