@@ -76,3 +76,15 @@ to tool events). It would still depend on the hooks.
 
 Owned by Phase 107 (evaluation bench and team-mode spike), which decides the route for unattended
 team runs; Phase 109 then writes that route into the coordinator's procedure.
+
+## Resolution (Phase 107)
+
+- **Gap A (tool events without agent id):** fixed in Plan 107-01, commits `730bfb9` (tool events
+  carry the agent id from `AILSA_AGENT_ID`) and `bbb2bf1` (a PreToolUse hook passes the agent id
+  to the `ailsa` tools). The spike runs recorded the agent on every tool event.
+- **Gap B (team formed without the team-creation tools):** answered by the spike in
+  `107-SPIKE.md`. Teams form through named `Agent` spawns; the team-creation tools are not offered
+  in 2.1.332 and are not in the current documentation. The unattended route is the driven
+  interactive session. Phase 109 rewrites the team step of the skill accordingly.
+- The "not yet measured" case (a run typed as the slash command in an open session) stays open
+  and is listed under Limits in `docs/RUN-RECORD.md`.

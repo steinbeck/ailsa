@@ -13,6 +13,8 @@ and the frontier skill `ailsa` ([SKILLS.md](SKILLS.md)).
 - [Environment variables](#environment-variables)
 - [Starting a run](#starting-a-run)
 - [Team runs](#team-runs)
+- [Mechanics report](#mechanics-report)
+- [Agent ids on tool events](#agent-ids-on-tool-events)
 - [Commands](#commands)
 - [Hooks for open sessions](#hooks-for-open-sessions)
 - [Remote solves](#remote-solves)
@@ -95,6 +97,7 @@ Launcher options for the skill and for long runs:
 | `--resume-attempts N` | headless Claude Code only; default 1. When the harness ends before the run is settled, the launcher resumes the same session (`claude --resume`) with a short nudge to finish and declare, inside the same record. It stops when the run declares a result or is closed, when it is interrupted, when the deadline passes, or after N attempts in total. |
 | `--deadline SECONDS` | total time over all attempts. Each attempt gets the smaller of `--time-limit` and the time left; a run stopped by the deadline is closed with the reason "deadline". |
 | `--harness-bin PATH` | the harness executable to run, for every attempt (default: the harness name on the child's PATH). A pinned binary may have any name. Each `run.attempt.started` event records the binary that ran (`harness_bin`) and the first line of its `--version` (`harness_version`); a missing or non-executable file is refused before a run folder exists. |
+| `--result-file PATH` | also write the launcher's result JSON to PATH. Needed for interactive runs, whose stdout is the terminal UI. |
 
 Whatever happens, the launcher closes the run once at the end (unless the agent already closed
 it), copies the transcripts and renders the reports.
@@ -150,7 +153,8 @@ matching, no unregistered file), a declared result and a byte-identical dataset.
   their agent ids, and the steps of the `ailsa` tools were recorded too (four solver rounds, two
   rankings, one identity check, eight peak lists), but without an agent id (see
   [Limits](#limits)). The team-creation tools named in the coordinator's procedure were not offered
-  by that Claude Code version, so the coordinator spawned the teammates directly by name.
+  by that Claude Code version, so the coordinator spawned the teammates directly by name (see
+  the Phase 107 spike below).
 - *Headless run* (`claude -p`). The session offered no team tools; the coordinator noted this and
   ran the specialists one after another, each reply returning as the result of its call. The
   record has the same parts: spawns, messages, model evidence from three sources per agent, every
@@ -158,6 +162,81 @@ matching, no unregistered file), a declared result and a byte-identical dataset.
 
 Neither run was started by typing the slash command in an open session, where the skill's own
 `ailsa run init` creates the record; in both, that first step found the launcher's run.
+
+**What the spike showed about teams (Phase 107).** A team forms when the coordinator spawns
+named agents in an interactive session with the agent-teams variable set. The team-creation tools
+are not offered by Claude Code 2.1.332 and do not appear in the current documentation; the
+coordinator's spawns by name are the mechanism. The task tools need
+`CLAUDE_CODE_ENABLE_TODO_TOOLS=1` on current models.
+
+*Unattended team runs (Phase 107 spike).* Two routes were tried on three small datasets each, on
+Opus, with the strict gate of the mechanics report below (no nudge and no resume allowed, direct
+messages between specialists required). The driven interactive session (`tests/case-benchmark/
+team_driver.py` with `blind_case_team.sh`, started through the quota watchdog with `--route team`)
+passed 3 of 3 runs, with 3 to 6 direct specialist messages per run. The headless variant with the
+specialists defined as named helpers (`--route named-helpers`) passed 3 of 3 after one allowed
+restart of its series, with 2 to 4 direct messages per run; it is shorter and uses about half the
+tokens, but its peer messaging rests on behaviour the documentation does not state. **The decided
+route is the interactive session driven through tmux.** The named-helper result stays recorded as
+the fallback if the interactive route regresses on a later Claude Code version. Nothing in the
+spike was graded.
+
+## Mechanics report
+
+`ailsa run mechanics --run RUN | --results DIR [--out DIR] [--gate] [--max-nudges N]
+[--max-resumes N] [--expect-model M] [--format text|json]` reports how a run executed, read from
+its record, its transcripts and the driver's post-run files. It is a pure read: it never writes
+into a run folder, and `--out` refuses a folder inside one (the reports go next to the run, for
+example in the results folder). The reports contain no structures or names.
+
+What it reports:
+
+- **Team.** Distinct specialists, spawn events and named spawns.
+- **Messages.** The sender-to-receiver matrix, with the number of messages between two
+  specialists (not through the coordinator).
+- **Tool outputs, usable or not.** Judged by a rule table, not by the model; the text of each
+  rule is printed in the report:
+  a tool call that exits non-zero is unusable; a call that exits 0 but prints nothing where the
+  tool always prints is unusable; a solver run that ends in `error`, `timeout`, `blocked` or
+  `not_run` is unusable; a tool result the harness marked as an error in a transcript is
+  unusable; a solver run with `no_solution` or `limit_reached` is a usable negative result and is
+  counted separately.
+- **Runtime** and where the figure comes from.
+- **Tokens**, deduplicated by API message id, per agent, with an incomplete flag when a
+  transcript is missing.
+- **Attempts and resumes** of the launcher.
+- **Inputs.** Human messages, driver nudges (they start with the prefix `[ailsa-driver]`) and
+  waits for a permission versus idle waits.
+- **Claude Code version** and the **model of each agent**.
+
+**The gate** (`--gate`, exit 1 on failure) applies the unattended-run criteria of the phase: the
+agent itself settled the run; no time limit ended it; no permission waits; no human messages;
+nudges within the cap; resumes within the cap; direct messages between specialists; `ailsa run
+verify` clean; a clean exit; no leftover processes; models as requested (`--expect-model`). The
+defaults are `--max-nudges 0 --max-resumes 0`, the strict reading: a run that needed a driver
+nudge or an automatic resume does not pass, although the driver and the runner may still nudge or
+resume to rescue it. For a headless run whose agent sealed the record itself, the launcher cannot
+append its attempt-ended event; the runner then writes the launcher's reason and exit code into
+`postcheck.json` and the gate uses them only when no attempt-ended event exists (a non-zero exit,
+a resume or an unsettled run still fail).
+
+The driver and the headless runner call the report after each run; `mechanics.json` and
+`mechanics.md` land beside the run in the results folder, never inside it.
+
+## Agent ids on tool events
+
+In a run started with permission prompts off, a synchronous PreToolUse hook (matcher Bash) puts
+the line `export AILSA_AGENT_ID=<agent id>` before the agent's command (`main` for the
+coordinator). The `ailsa` tools stamp that id on every event they write, so solver rounds,
+rankings, identity checks and peak lists carry the agent that ran them. The shell record strips
+the line again, so the recorded command is the one the agent typed. The hook never decides a
+permission: a call that would prompt still prompts, and in sessions with permission prompts, or
+outside a run, it does nothing. There a tool event's agent is only inferred from the
+neighbouring shell event, and the mechanics report counts recorded, inferred and unattributed
+steps separately. The hook settings now hold 14 events.
+
+What the runs showed: in the team smoke run all 27 tool events carried a recorded agent id (none
+inferred, none unattributed), so the rewrite is honoured for in-process teammates too.
 
 ## Commands
 
@@ -242,14 +321,15 @@ require them yet: their burden on a small model is measured first.
 ## Limits
 
 - Windows is not supported; the record relies on POSIX file locks. Use WSL2.
-- **Tool steps name the tool, not the agent.** The events the `ailsa` tools write themselves
-  (solver rounds, rankings, identity checks, peak lists, tool calls) carry no agent id. In a team
-  run, which specialist ran a step can be read only from the hook's shell event recorded next to
-  it, so the attribution needs the recording hooks. The steps themselves are recorded either way.
-- **Team tools depend on the Claude Code version.** Claude Code 2.1.332 did not offer the
-  team-creation tools even with the agent-teams variable set; the coordinator spawned named
-  teammates directly, no team folder was created, and the shutdown went by message. The record is
-  complete either way. How the team runs unattended is decided in a later phase.
+- **Tool steps without an agent id.** In sessions with permission prompts and in harnesses
+  without hooks, the events the `ailsa` tools write carry no agent id (see
+  [Agent ids on tool events](#agent-ids-on-tool-events)); which specialist ran a step can then be
+  read only from the hook's shell event recorded next to it. The steps themselves are recorded
+  either way.
+- **Team tools depend on the Claude Code version.** Claude Code 2.1.332 does not offer the
+  team-creation tools even with the agent-teams variable set; the coordinator spawns named
+  teammates directly, no team folder is created, and the shutdown goes by message. The record is
+  complete either way. The unattended route is decided (see the Phase 107 spike above).
 - **Teammates in a run typed as a slash command are not yet measured.** Under the launcher the
   run is named in the environment (`AILSA_RUN_DIR`), and the teammates' tool steps reached the
   record. In an open session the tools rely on the session pointer or on the run marker above
