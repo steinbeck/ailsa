@@ -35,6 +35,10 @@ NMR + molecular formula alone. Any leak of the answer invalidates the result, so
 |--------|------|
 | `blind_case_run.sh <CASE_DIR> <RESULTS_DIR> [full\|smoke]` | One blind run through the launcher: `ailsa run start <CASE_DIR> --skill ailsa --headless --blind --harness-bin <CLAUDE_BIN> …` with the run record in `<RESULTS_DIR>/ailsa-runs/` (outside the dataset). The launcher resumes the same session until the run declares a result or closes it, within `CASE_RUN_MAX_ATTEMPTS` and `CASE_RUN_DEADLINE_S`, and always closes the record. The runner records the launcher's pid in `launcher.pid` (the watchdog's abort stops only that process), copies the rendered `final_results.md` and `CASE-PROGRESS.md` to `<RESULTS_DIR>/analysis/` when a candidate was proposed, and writes `meta.json`. `smoke` = the coordinator's smoke test, one attempt. |
 | `blind_case_batch.py [--all \| CASE… ] -k N --mode full` | Drives many datasets with concurrency `N`, resumable (skips done), optional answer-key lockout, writes `summary.tsv`. |
+| `blind_case_team.sh <CASE_DIR> <RESULTS_DIR> [full\|smoke]` | The interactive twin of the runner: one blind run through `ailsa run start --interactive`, to be started inside a terminal (the driver below does that). The agent team forms as in a session a person started. |
+| `team_driver.py CASE… [-k N] [--mode full\|smoke] [--results DIR]` | Unattended driver for interactive team runs (see "Interactive team runs"). |
+| `make_spike_agents.py --out-agents FILE --out-fence FILE` | Builds the `--agents` JSON and the fence text for the named-helper variant from the packaged skill files (read only; outputs outside any repository). |
+| `draw_eval_sample.py` | Seeded, stratified draw of the private evaluation sample (see "Drawing the evaluation sample"). |
 | `grade_blind.py [--results DIR]` | Extracts each run's top structure, computes InChIKey (RDKit), compares to ground truth → `SOLVED_TOP1` / `CORRECT_RANK_n` / `WRONG` / `NO_RESULT`. Writes `scorecard.tsv`. |
 
 ## Requirements
@@ -57,9 +61,57 @@ NMR + molecular formula alone. Any leak of the answer invalidates the result, so
 | `CASE_GROUNDTRUTH` | grade | **required for grading** — TSV path (see below); never committed |
 | `CASE_ANSWERKEY_PATHS` | batch | optional `:`-separated files/dirs to hard-lock during the batch |
 | `CASE_STASH_DIR` | batch | where locked-out paths are stashed (default `~/.case-uat-stash`) |
+| `CASE_RUN_TIME_LIMIT_S` | team | time limit of the one interactive attempt in seconds (default 9000) |
+| `CASE_AGENTS_FILE` | run | optional `--agents` JSON; turns the headless run into the named-helper variant, where the specialists can message each other by name |
+| `CASE_HEADLESS_FENCE_FILE` | run | optional text file that replaces the headless-execution paragraph of the system-prompt fence (named-helper variant) |
 | `CASE_RUN_MAX_ATTEMPTS` / `CASE_RUN_CALL_TIMEOUT` / `CASE_RUN_DEADLINE_S` | run | resume-loop bounds (defaults 8 / 3600 / 9000) |
 
 The answer key is not on the compute host, so `CASE_ANSWERKEY_PATHS` stashes nothing there today; blindness rests on the key being absent.
+
+## Interactive team runs
+
+The decided route for unattended team runs (Phase 107 spike) is an interactive Claude Code
+session driven by `team_driver.py`, because teammates exist only in interactive sessions. For
+each case the driver:
+
+- starts `blind_case_team.sh` in its own detached tmux session (one per case);
+- answers the workspace-trust dialog if one appears (none appeared with the bypass-permissions
+  launch plus `--add-dir`);
+- decides that the run is complete from the run record, not from the screen, then types `/exit`;
+- types a nudge when a run stalls, starting with the prefix `[ailsa-driver]`. Nudges have an
+  operational cap (`--max-nudges`), but a nudged run still fails the evaluation gate;
+- detects a stall by the executable of the running process, not by command-line text, so a tool
+  that merely mentions the harness does not count as activity;
+- falls back to a forced exit when `/exit` is not honoured, and afterwards sweeps leftover
+  processes by the run's own path, never by process name alone;
+- writes `driver.json`, `mechanics.json` and `mechanics.md` next to the run.
+
+Every `driver.json` carries the terminal marker (`terminal`, `end_reason`), also for cases that
+ended without a run. A case with `meta.json` or a terminal `driver.json` is skipped on a re-run.
+
+```bash
+export CASE_DATA_DIR=<datasets> CLAUDE_MODEL=claude-opus-5-5 CLAUDE_BIN=<absolute path of the pinned binary>
+python tests/case-benchmark/team_driver.py caseA caseB -k 1 --mode full --results <results folder outside any repository>
+```
+
+Headless runs (the runner above, including the named-helper variant) write `postcheck.json` after
+the run, also with the terminal marker, also when the runner refused to start, and
+`mechanics.json`. Under the quota watchdog the route is chosen with `--route headless|team|named-helpers`
+([scripts/README.md](../../scripts/README.md)). The mechanics report and its gate are described in
+[docs/RUN-RECORD.md](../../docs/RUN-RECORD.md#mechanics-report).
+
+## Drawing the evaluation sample
+
+```bash
+python tests/case-benchmark/draw_eval_sample.py --index <index.tsv> \
+    --scorecard <label>=<scorecard.tsv> --exclude-logcheck <logcheck.md> \
+    --sample-seed <seed> --spike-seed <seed> --out <private folder>
+python tests/case-benchmark/draw_eval_sample.py --check <private folder>   # aggregates only
+```
+
+The outputs (sample, spike list, seed, draw log) go to a private folder outside any repository
+and outside the compute host's shared areas; `--out` must be empty and outside any git work tree.
+The procedure is described in [docs/BENCHMARK.md](../../docs/BENCHMARK.md#evaluation-sample-from-phase-107).
 
 ### Ground-truth TSV (`CASE_GROUNDTRUTH`)
 

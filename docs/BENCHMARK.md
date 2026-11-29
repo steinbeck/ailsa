@@ -80,6 +80,77 @@ Environment of the compute host:
 Later runs (the Phase 106 acceptance run onward) use Claude Code 2.1.332 with Opus 5.5 and the
 restructured skill, so they are not part of the paper benchmark.
 
+### Environment from Phase 107 on
+
+Phases 108 to 110 run on one pinned Claude Code release, **2.1.332**, the value of
+`PINNED_CLI_VERSION` in `scripts/uat_watchdog.py`. Its path on the compute host is
+`/home/chris/opt/claude-2.1.332/claude`, outside the folder the auto-updater prunes. The
+runner's `CLAUDE_BIN` and the quota watchdog use that binary, and every `meta.json` records it
+with its `--version`. The Phase 107 check for a newer release (decision D-06) found none: npm
+stable was 2.1.326 and latest was 2.1.332 on the check date, so the pin stays and no comparison
+run was needed. All Phase 107 runs used Opus (`claude-opus-5-5`).
+
+---
+
+## Parity check
+
+The evaluation bench runs on the compute host, the code is edited elsewhere. A result is only
+comparable if both sides are the same, so `ailsa parity check` compares them and states every
+difference:
+
+```bash
+ailsa parity check --remote sheldon --remote-ailsa <absolute path of ailsa on the host> \
+    --remote-database <path> --remote-claude-bin <path> [--waive FIELD ...]
+```
+
+It compares the code tree, the installed skill, the LSD version, whether `outlsd` is present,
+the Claude Code version, the Python and library versions to patch level, the reference database
+fingerprint (schema and samples of its contents) and whether a fragment database is present and
+how large it is.
+
+- **Exit codes:** 0 all fields equal (or waived), 1 at least one difference, 2 a probe failed
+  (never read as equal).
+- **No tolerance in code.** A difference is accepted only through an explicit `--waive FIELD`,
+  and is then printed as WAIVED.
+- **WARN lines** note things that are not differences but matter: empty tables in the database,
+  a missing fragment database, a dirty local tree.
+- The quota watchdog runs the check before every series (`--parity-waive FIELD`, repeatable;
+  `--local-database` and `--local-claude-bin` name the local side).
+
+The reference database it fingerprints is the pre-built one (DOI
+[10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554)): COCONUT 13C shifts
+come from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449),
+CC BY 4.0, and are predicted, not measured; the NMRShiftDB shifts are experimental.
+
+**Phase 107 result.** With the database fix, 11 fields differed and were waived for the spike,
+all legitimate differences between the editing host and the compute host: five library versions
+(click, numpy, pydantic, rdkit, scipy), the Python version, the LSD version (3.4.9 against 3.5.3)
+and the presence and row counts of the fragment database. The spike ran only on the compute
+host. Whether to align the two hosts is handed to Phase 108.
+
+---
+
+## Evaluation sample (from Phase 107)
+
+Purpose: measuring the effect of every later skill change on blind data.
+
+- **Size and strata.** About 25 blind datasets, stratified by heavy atoms counted from the
+  molecular formula (up to 20, 21 to 25, 26 to 30, 31 and more), each stratum filled from solved
+  and unsolved datasets in a fixed allocation. "Unsolved" means not at rank 1 in the closed
+  Opus 5 benchmark; at most a third of the unsolved ones are datasets that ended without any
+  result.
+- **Exclusions.** Datasets are excluded that the paper repository's log check found not blind,
+  that were retired, that leaked their identity without ever being run, and the early example
+  datasets.
+- **Spike datasets.** Three small datasets for the team-mode spike are drawn first and kept out
+  of the sample.
+- **Draw.** Seeded and reproducible, by `tests/case-benchmark/draw_eval_sample.py`, which reads
+  only formula, experiments and verdict columns, never an answer column.
+- **Old results are orientation only.** The old skill is not re-run; the closed benchmark results
+  only show which datasets were hard.
+- **Storage.** The list, the seeds and the old results are kept privately, outside this
+  repository and never on the compute host together with answers.
+
 ---
 
 ## How blindness is enforced

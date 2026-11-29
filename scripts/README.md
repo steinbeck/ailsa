@@ -40,6 +40,28 @@ the exact command if it is missing):
 mkdir -p ~/opt/claude-2.1.332 && cp ~/.local/share/claude/versions/2.1.332 ~/opt/claude-2.1.332/claude
 ```
 
+**Options added in Phase 107:**
+
+- `--route headless|team|named-helpers` (default `headless`): the plain benchmark batch, the
+  interactive team driver (`tests/case-benchmark/team_driver.py`), or headless runs whose
+  specialists are named helpers that can message each other. For named helpers, `--agents-file`
+  and `--fence-file` name the files `make_spike_agents.py` wrote on Sheldon.
+- Per-start overrides for smoke and version-comparison runs: `--model`, `--claude-bin`,
+  `--data-dir`, `--max-attempts`.
+- `--case-glob GLOB` (default `CASE*`): how the case folders are named. Needed for datasets that
+  are not named like benchmark folders, such as the public example. The pending probe, the model
+  check and the abort use it.
+- Parity preflight: before every series the watchdog runs `ailsa parity check` against Sheldon
+  and exports `LUCY_DATABASE` as the current reference database there. `--parity-waive FIELD`
+  (repeatable) accepts one named difference; `--local-database` and `--local-claude-bin` name the
+  local side. See [docs/BENCHMARK.md](../docs/BENCHMARK.md#parity-check).
+- With `--cases` the watchdog keeps watching until every listed case is done: it has a result, a
+  declared outcome, a terminal marker in `driver.json` or `postcheck.json`, or the runtime floor.
+  A case with only a marker is named with its end reason and is not relaunched. `--limit N` ends
+  the watchdog right after the Nth launch; the last run then has no quota abort.
+- `--seven-day-max` overrides the 7-day ceiling for one start; the default stays at the standing
+  30 %.
+
 The answer-file lockout the watchdog carries is a no-op today because the key is no longer on
 Sheldon.
 
