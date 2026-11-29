@@ -618,6 +618,46 @@ def test_team_gate_missing_evidence(tmp_path: Path) -> None:
     assert gate["pass"] is False
 
 
+def test_team_gate_reads_a_failed_section_as_missing_not_zero(tmp_path: Path) -> None:
+    rep = mechanics(_gate_run(tmp_path, "g9"))
+    gate = team_gate(rep, GOOD_POST)
+    assert gate["pass"] is True
+    assert gate["criteria"]["report_complete"] is True
+    assert gate["criteria"]["hooks_recorded"] is True
+    broken = {**rep, "input": {}, "errors": {"input": "ValueError: x"}}
+    gate = team_gate(broken, GOOD_POST)
+    for name in ("no_permission_waits", "no_human_messages", "nudges_within_cap"):
+        assert gate["criteria"][name] is None, name
+    assert gate["criteria"]["report_complete"] is False
+    assert gate["pass"] is False
+    no_exec = {**rep, "errors": {"execution": "KeyError: x"}}
+    assert team_gate(no_exec, GOOD_POST)["criteria"]["resumes_within_cap"] is None
+    no_msgs = {**rep, "messages": {}, "errors": {"messages": "KeyError: x"}}
+    assert team_gate(no_msgs, GOOD_POST)["criteria"]["direct_specialist_messages"] is None
+
+
+def test_team_gate_fails_on_lost_hook_events_and_unrecorded_hooks(tmp_path: Path) -> None:
+    from ailsa.record.events import HOOK_ERRORS
+
+    run = _gate_run(tmp_path, "g10")
+    (run / HOOK_ERRORS).write_text(
+        "2026-01-01T10:00:00Z PermissionRequest human.waiting: boom\n", encoding="utf-8"
+    )
+    gate = team_gate(mechanics(run), GOOD_POST)
+    assert gate["criteria"]["report_complete"] is False
+    assert gate["criteria"]["no_permission_waits"] is True  # what was recorded shows none
+    assert gate["pass"] is False
+    bare = build_fixture_record(tmp_path / "g10b", hooks=False)
+    assert team_gate(mechanics(bare), GOOD_POST)["criteria"]["hooks_recorded"] is False
+
+
+def test_team_gate_exit_command_needs_a_clean_launcher_rc(tmp_path: Path) -> None:
+    rep = mechanics(_gate_run(tmp_path, "g11"))
+    assert team_gate(rep, {**GOOD_POST, "launcher_rc": 0})["criteria"]["clean_exit"] is True
+    assert team_gate(rep, {**GOOD_POST, "launcher_rc": None})["criteria"]["clean_exit"] is True
+    assert team_gate(rep, {**GOOD_POST, "launcher_rc": 1})["criteria"]["clean_exit"] is False
+
+
 def test_team_gate_models_and_sigkill(tmp_path: Path) -> None:
     run = _gate_run(tmp_path, "g8", close=None)
     add(

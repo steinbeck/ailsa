@@ -219,7 +219,11 @@ What it reports:
 **The gate** (`--gate`, exit 1 on failure) applies the unattended-run criteria of the phase: the
 agent itself settled the run; no time limit ended it; no permission waits; no human messages;
 nudges within the cap; resumes within the cap; direct messages between specialists; `ailsa run
-verify` clean; a clean exit; no leftover processes; models as requested (`--expect-model`). The
+verify` clean; a clean exit (after `/exit` too, the launcher must have ended with code 0); no
+leftover processes; the report is complete (no report section failed and the hook lost no
+event, since a lost permission request would otherwise read as no wait); the hooks recorded the
+session; models as requested (`--expect-model`). A report section that failed counts as missing
+evidence, never as zero. The
 defaults are `--max-nudges 0 --max-resumes 0`, the strict reading: a run that needed a driver
 nudge or an automatic resume does not pass, although the driver and the runner may still nudge or
 resume to rescue it. For a headless run whose agent sealed the record itself, the launcher cannot

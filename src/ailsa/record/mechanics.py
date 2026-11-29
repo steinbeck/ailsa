@@ -657,12 +657,21 @@ def team_gate(
     """The unattended-run criteria of D-07 for one report plus the driver's post-run evidence.
 
     A criterion whose evidence is absent is None, listed under ``missing`` and fails the gate.
+    A report section that failed is absent evidence, never a zero. ``report_complete`` fails on
+    any report error and on any hook event the hook could not write (``hook_errors``), since a
+    lost PermissionRequest would otherwise read as "no permission waits".
     """
     post = post if isinstance(post, dict) else {}
+    errors = report.get("errors") or {}
+    hooks = report.get("hooks") or {}
     ex = report.get("execution") or {}
+    ex_ok = "execution" not in errors and "events" not in errors
     attempts = ex.get("attempts") or []
     resumes = int(ex.get("resumes") or 0)
     inp = report.get("input") or {}
+    inp_ok = bool(inp) and "input" not in errors
+    msgs = report.get("messages") or {}
+    msgs_ok = bool(msgs) and "messages" not in errors
     declared = bool(report.get("final_valid")) and not report.get("final_stale")
     reasons = [str(a.get("reason") or "") for a in attempts]
     close_reason = str(report.get("close_reason") or "").lower()
@@ -670,10 +679,15 @@ def team_gate(
     if isinstance(post.get("nudge_count"), int):
         nudges = max(nudges, post["nudge_count"])
 
+    def counted(ok: bool, value: bool) -> bool | None:
+        return value if ok else None
+
     exit_path = post.get("exit_path")
     clean_exit: bool | None
     if exit_path in ("exit_command", "self"):
-        clean_exit = True
+        # The driver also reports exit_command on its hard-limit path: the launcher must
+        # have ended cleanly too (None: the driver could not read meta.json).
+        clean_exit = post.get("launcher_rc") in (0, None)
     elif exit_path in ("sigterm", "sigkill", "no_start"):
         clean_exit = False
     elif exit_path == "launcher_ended":
@@ -696,19 +710,23 @@ def team_gate(
     verify = post.get("verify_clean")
     criteria: dict[str, bool | None] = {
         "settled_by_agent": declared or report.get("closed_by") == "agent",
-        "no_time_limit": "time_limit" not in reasons
-        and not any(w in close_reason for w in ("time limit", "time_limit", "deadline")),
-        "no_permission_waits": int(inp.get("permission_waits") or 0) == 0,
-        "no_human_messages": int(inp.get("human_messages") or 0) == 0,
-        "nudges_within_cap": nudges <= max_nudges,
-        "resumes_within_cap": resumes <= max_resumes,
-        "direct_specialist_messages": int(
-            (report.get("messages") or {}).get("specialist_to_specialist") or 0
-        )
-        >= 1,
+        "no_time_limit": counted(
+            ex_ok,
+            "time_limit" not in reasons
+            and not any(w in close_reason for w in ("time limit", "time_limit", "deadline")),
+        ),
+        "no_permission_waits": counted(inp_ok, int(inp.get("permission_waits") or 0) == 0),
+        "no_human_messages": counted(inp_ok, int(inp.get("human_messages") or 0) == 0),
+        "nudges_within_cap": counted(inp_ok, nudges <= max_nudges),
+        "resumes_within_cap": counted(ex_ok, resumes <= max_resumes),
+        "direct_specialist_messages": counted(
+            msgs_ok, int(msgs.get("specialist_to_specialist") or 0) >= 1
+        ),
         "verify_clean": verify if isinstance(verify, bool) else None,
         "clean_exit": clean_exit,
         "no_leftovers": (len(leftover) == 0) if isinstance(leftover, list) else None,
+        "report_complete": not errors and hooks.get("hook_errors") == 0,
+        "hooks_recorded": (hooks.get("recorded") is True) if hooks else None,
     }
     if expect_model:
         actual = [
