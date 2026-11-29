@@ -1,5 +1,6 @@
 """Contract tests for the benchmark runner, watchdog and host scripts."""
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -1274,9 +1275,11 @@ def test_runner_postcheck_closed_without_a_declaration(tmp_path):
 def test_runner_passes_the_agents_file_and_records_the_route(tmp_path):
     argv_file = tmp_path / "argv.txt"
     fake = _fake_harness(tmp_path, f'printf "%s\\n" "$@" > "{argv_file}"')
-    r, meta, _ = _run_runner(tmp_path, fake, CASE_AGENTS_FILE="/x/agents.json")
+    agents = tmp_path / "agents.json"
+    agents.write_text("{}\n")
+    r, meta, _ = _run_runner(tmp_path, fake, CASE_AGENTS_FILE=str(agents))
     text = argv_file.read_text()
-    assert text.endswith("--agents\n/x/agents.json\n"), r.stdout + r.stderr
+    assert text.endswith(f"--agents\n{agents}\n"), r.stdout + r.stderr
     assert text.index("--append-system-prompt") < text.index("--agents")
     assert meta["route"] == "named-helpers"
     argv_file2 = tmp_path / "argv2.txt"
@@ -1296,6 +1299,39 @@ def test_runner_headless_fence_file_replaces_the_headless_paragraph(tmp_path):
     assert "BLIND CASE EVALUATION." in text and "NAMED-HELPERS TEXT T." in text, r.stderr
     assert "HEADLESS EXECUTION" not in text
     assert "never look the compound up by name.\n\nNAMED-HELPERS TEXT T." in text
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.parametrize(("var", "reason"), [
+    ("CASE_AGENTS_FILE", "agents_file_unreadable"),
+    ("CASE_HEADLESS_FENCE_FILE", "fence_file_unreadable"),
+])
+def test_runner_refuses_an_unreadable_named_helpers_file(tmp_path, var, reason):
+    """A mistyped path must not give a 'named-helpers' run with the default fence."""
+    argv_file = tmp_path / "argv.txt"
+    fake = _fake_harness(tmp_path, f'printf "%s\\n" "$@" > "{argv_file}"')
+    r, meta, results = _run_runner(tmp_path, fake, **{var: str(tmp_path / "missing.txt")})
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert meta["reason"] == reason and meta["status"] == "error"
+    post = json.loads((results / "postcheck.json").read_text())
+    assert post["terminal"] is True and post["end_reason"] == "error"
+    assert not argv_file.exists()
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_runner_records_the_named_helpers_file_hashes(tmp_path):
+    agents = tmp_path / "agents.json"
+    agents.write_text('{"x": {}}\n')
+    fence = tmp_path / "fence.txt"
+    fence.write_text("NAMED-HELPERS TEXT T.\n")
+    fake = _fake_harness(tmp_path, "true")
+    r, meta, _ = _run_runner(tmp_path, fake, CASE_AGENTS_FILE=str(agents),
+                             CASE_HEADLESS_FENCE_FILE=str(fence))
+    assert meta["agents_sha256"] == hashlib.sha256(agents.read_bytes()).hexdigest(), r.stderr
+    assert meta["fence_sha256"] == hashlib.sha256(fence.read_bytes()).hexdigest()
+    plain = _fake_harness(tmp_path, "true", name="claude2")
+    _, meta, _ = _run_runner(tmp_path, plain, tmp_path / "results2" / "CASE1")
+    assert meta["agents_sha256"] is None and meta["fence_sha256"] is None
 
 
 def test_generator_keeps_the_specialists_and_adds_sendmessage(tmp_path):

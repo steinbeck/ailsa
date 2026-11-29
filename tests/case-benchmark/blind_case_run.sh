@@ -33,6 +33,8 @@
 #                      named-helpers (default: headless).
 #   CASE_HEADLESS_FENCE_FILE  optional text file that replaces the HEADLESS EXECUTION
 #                      paragraph of the fence (the BLIND paragraph stays as it is).
+#                      Either file, when named but not readable, is refused (exit 2); the
+#                      sha256 of both goes into meta.json (agents_sha256, fence_sha256).
 #
 # After the launcher exits the runner also writes $RESULTS_DIR/mechanics.json (ailsa run
 # mechanics) and $RESULTS_DIR/postcheck.json (verify result, leftover processes of this run,
@@ -72,7 +74,19 @@ fi
 CLAUDE_VERSION="$("$CLAUDE_BIN" --version 2>/dev/null | head -1 | tr -d '"\\')"
 ROUTE=headless
 [ -n "${CASE_AGENTS_FILE:-}" ] && ROUTE=named-helpers
-PROV="\"route\":\"$ROUTE\",\"model\":\"${CLAUDE_MODEL//\"/}\",\"claude_bin\":\"${CLAUDE_BIN:-${CLAUDE_BIN_GIVEN//\"/}}\",\"claude_version\":\"${CLAUDE_VERSION}\""
+# The named-helper inputs are part of the run's provenance: their sha256 goes into meta.json
+# (null when the variable is unset; an unreadable file is refused further down).
+sha_json () { # $1 file: "<sha256>" or null
+  python3 -c 'import hashlib, json, sys
+try:
+    print(json.dumps(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()))
+except Exception:
+    print("null")' "$1" 2>/dev/null || echo null
+}
+AGENTS_SHA=null; FENCE_SHA=null
+[ -n "${CASE_AGENTS_FILE:-}" ] && AGENTS_SHA="$(sha_json "$CASE_AGENTS_FILE")"
+[ -n "${CASE_HEADLESS_FENCE_FILE:-}" ] && FENCE_SHA="$(sha_json "$CASE_HEADLESS_FENCE_FILE")"
+PROV="\"route\":\"$ROUTE\",\"model\":\"${CLAUDE_MODEL//\"/}\",\"claude_bin\":\"${CLAUDE_BIN:-${CLAUDE_BIN_GIVEN//\"/}}\",\"claude_version\":\"${CLAUDE_VERSION}\",\"agents_sha256\":${AGENTS_SHA},\"fence_sha256\":${FENCE_SHA}"
 CASE_ANSWERKEY_DIR="${CASE_ANSWERKEY_DIR:-}"
 MAX_ATTEMPTS="${CASE_RUN_MAX_ATTEMPTS:-8}"
 CALL_TIMEOUT="${CASE_RUN_CALL_TIMEOUT:-3600}"
@@ -109,6 +123,17 @@ if [ -z "$MF_FILE" ]; then
   echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"no_MF_file"}' > "$RESULTS_DIR/meta.json"
   write_refusal no_MF_file; exit 2
 fi
+# A named-helpers file that is given but cannot be read is refused: a silent fallback to the
+# default fence (or a harness that cannot load --agents) would still be recorded as
+# route named-helpers.
+for spec in "CASE_AGENTS_FILE:agents_file_unreadable" "CASE_HEADLESS_FENCE_FILE:fence_file_unreadable"; do
+  var="${spec%%:*}"; why="${spec#*:}"; file="${!var:-}"
+  if [ -n "$file" ] && { [ ! -f "$file" ] || [ ! -r "$file" ]; }; then
+    echo "$var $file is not a readable file" >&2
+    echo '{"case":"'"$CASE_NAME"'",'"$PROV"',"status":"error","reason":"'"$why"'"}' > "$RESULTS_DIR/meta.json"
+    write_refusal "$why"; exit 2
+  fi
+done
 MF="$(tr -d '[:space:]' < "$MF_FILE")"
 
 # put ailsa on PATH if a repo venv exists
@@ -119,7 +144,7 @@ MF="$(tr -d '[:space:]' < "$MF_FILE")"
 RESULTS_ROOT="$(cd "$RESULTS_DIR/.." && pwd)"
 BLIND_PARA="BLIND CASE EVALUATION. Solve an unknown structure using ONLY the NMR data at the given dataset path plus the provided molecular formula. Do NOT read, list or grep any ground-truth / answer-key / benchmark-results location${CASE_ANSWERKEY_DIR:+ (in particular ${CASE_ANSWERKEY_DIR})} — using it invalidates the run. Your own run folder (the parent of your working folder) is not such a location: read its record and renderings as the workflow asks. Every other folder under ${RESULTS_ROOT} is one. Never attempt dereplication; never look the compound up by name."
 HEADLESS_PARA="HEADLESS EXECUTION: there is no event loop to wake you after you stop. Never background a teammate/solver and then end your turn to 'wait' — drive every stage to completion INLINE, and do not stop until the run is settled: \`ailsa run finalize\` with an outcome the evidence justifies, or \`ailsa run close --reason ...\` when no result can be declared (a smoke test, a failed prerequisite). Never declare an outcome only to end the run."
-if [ -n "${CASE_HEADLESS_FENCE_FILE:-}" ] && [ -r "$CASE_HEADLESS_FENCE_FILE" ]; then
+if [ -n "${CASE_HEADLESS_FENCE_FILE:-}" ]; then  # readable: checked above
   HEADLESS_PARA="$(cat "$CASE_HEADLESS_FENCE_FILE")"
 fi
 FENCE="$BLIND_PARA

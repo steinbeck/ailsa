@@ -62,8 +62,8 @@ NMR + molecular formula alone. Any leak of the answer invalidates the result, so
 | `CASE_ANSWERKEY_PATHS` | batch | optional `:`-separated files/dirs to hard-lock during the batch |
 | `CASE_STASH_DIR` | batch | where locked-out paths are stashed (default `~/.case-uat-stash`) |
 | `CASE_RUN_TIME_LIMIT_S` | team | time limit of the one interactive attempt in seconds (default 9000) |
-| `CASE_AGENTS_FILE` | run | optional `--agents` JSON; turns the headless run into the named-helper variant, where the specialists can message each other by name |
-| `CASE_HEADLESS_FENCE_FILE` | run | optional text file that replaces the headless-execution paragraph of the system-prompt fence (named-helper variant) |
+| `CASE_AGENTS_FILE` | run | optional `--agents` JSON; turns the headless run into the named-helper variant, where the specialists can message each other by name. A path that is not a readable file is refused; its sha256 is recorded in `meta.json` (`agents_sha256`) |
+| `CASE_HEADLESS_FENCE_FILE` | run | optional text file that replaces the headless-execution paragraph of the system-prompt fence (named-helper variant). A path that is not a readable file is refused; its sha256 is recorded in `meta.json` (`fence_sha256`) |
 | `CASE_RUN_MAX_ATTEMPTS` / `CASE_RUN_CALL_TIMEOUT` / `CASE_RUN_DEADLINE_S` | run | resume-loop bounds (defaults 8 / 3600 / 9000) |
 
 The answer key is not on the compute host, so `CASE_ANSWERKEY_PATHS` stashes nothing there today; blindness rests on the key being absent.
