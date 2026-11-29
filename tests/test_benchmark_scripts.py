@@ -261,14 +261,117 @@ def test_watchdog_abort_kills_a_pane_harness_with_its_children(tmp_path):
                 proc.wait()
 
 
-def test_watchdog_abort_and_chunk_check_see_the_team_driver(monkeypatch):
+def test_watchdog_abort_and_chunk_check_select_by_the_series_pid_file(monkeypatch):
+    """No process is picked by name: the busy check and the abort read this series' pid file."""
     mod = _load_watchdog()
-    assert "[t]eam_driver.py" in mod._ABORT_SCRIPT
-    assert mod._ABORT_SCRIPT.count("[b]lind_case_batch.py|[t]eam_driver.py") >= 4
+    for text in (mod._ABORT_SCRIPT, mod._SERIES_BATCH):
+        assert "pkill" not in text and "pgrep" not in text
+    assert "team_driver.py" in mod._SERIES_BATCH and "blind_case_batch.py" in mod._SERIES_BATCH
     sent = []
-    monkeypatch.setattr(mod, "ssh_run", lambda cmd, timeout=60: sent.append(cmd) or "RUNNING\n")
-    assert mod.chunk_running()
-    assert "[t]eam_driver" in sent[0]
+    monkeypatch.setattr(mod, "ssh_run",
+                        lambda cmd, timeout=60: sent.append((cmd, timeout)) or "RUNNING\n")
+    assert mod.chunk_running("/r/series")
+    assert sent[0][0].endswith("python3 - /r/series check")
+    mod.abort_chunk("/r/series")
+    # The ssh call outlives the driver's grace plus the launcher stop.
+    assert sent[-1][1] > mod.BATCH_STOP_GRACE_S + 30
+
+
+def test_batch_stop_grace_covers_the_team_drivers_shutdown():
+    """SIGKILL must not come before the driver can end its run and write driver.json."""
+    mod = _load_watchdog()
+    td = _load("team_driver_grace", "tests/case-benchmark/team_driver.py")
+    cfg = td.Config(results=Path("/r"), data_dir=Path("/d"), runner=Path("/x"))
+    worst = cfg.poll_s + cfg.term_grace_s + 10 + td.META_WAIT_S + 2
+    assert mod.BATCH_STOP_GRACE_S >= worst + 30
+
+
+def _series_batch_run(root: Path, mode: str, grace: str = "150"):
+    return subprocess.run([sys.executable, "-", str(root), mode, grace],
+                          input=_load_watchdog()._SERIES_BATCH, capture_output=True, text=True,
+                          timeout=60)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_series_batch_touches_only_this_series(tmp_path):
+    root = Path(os.path.realpath(tmp_path)) / "series"
+    root.mkdir()
+    other_root = root.parent / "series-old"
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    procs: dict[str, subprocess.Popen] = {}
+    try:
+        procs["batch"] = subprocess.Popen(sleeper + [
+            "tests/case-benchmark/team_driver.py", "terpineol", "-k", "1", "--results",
+            str(root)])
+        procs["other_series"] = subprocess.Popen(sleeper + [
+            "tests/case-benchmark/blind_case_batch.py", "terpineol", "--results",
+            str(other_root)])
+        procs["pytest"] = subprocess.Popen(sleeper + ["-m", "pytest", "tests/test_team_driver.py",
+                                                      "--results", str(root)])
+        time.sleep(0.5)
+        assert _series_batch_run(root, "check").stdout.strip() == "IDLE"  # no pid file yet
+        # A pid file naming a process of another series, or not a batch at all: never trusted.
+        for name in ("other_series", "pytest"):
+            (root / "batch.pid").write_text(f"{procs[name].pid}\n")
+            assert _series_batch_run(root, "check").stdout.strip() == "IDLE", name
+            assert "batch_signalled=0" in _series_batch_run(root, "stop").stdout
+            assert procs[name].poll() is None
+        (root / "batch.pid").write_text(f"{procs['batch'].pid}\n")
+        assert _series_batch_run(root, "check").stdout.strip() == "RUNNING"
+        out = _series_batch_run(root, "stop")
+        assert "batch_signalled=1" in out.stdout and "batch_killed=0" in out.stdout, out.stderr
+        assert procs["batch"].wait(timeout=10) == -15
+        assert procs["other_series"].poll() is None and procs["pytest"].poll() is None
+    finally:
+        for proc in procs.values():
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_series_batch_waits_for_a_graceful_end_then_kills(tmp_path):
+    root = Path(os.path.realpath(tmp_path)) / "series"
+    root.mkdir()
+    graceful = ("import signal, sys, time\n"
+                "signal.signal(signal.SIGTERM, lambda *a: (time.sleep(1.5), sys.exit(0)))\n"
+                "time.sleep(60)\n")
+    stubborn = ("import signal, time\n"
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+                "time.sleep(60)\n")
+    tail = ["tests/case-benchmark/team_driver.py", "terpineol", "--results", str(root)]
+    procs = []
+    try:
+        proc = subprocess.Popen([sys.executable, "-c", graceful, *tail])
+        procs.append(proc)
+        time.sleep(0.5)
+        (root / "batch.pid").write_text(f"{proc.pid}\n")
+        out = _series_batch_run(root, "stop", "20")
+        assert "batch_killed=0" in out.stdout, out.stdout + out.stderr
+        assert proc.wait(timeout=10) == 0  # ended by itself within the grace
+        proc = subprocess.Popen([sys.executable, "-c", stubborn, *tail])
+        procs.append(proc)
+        time.sleep(0.5)
+        (root / "batch.pid").write_text(f"{proc.pid}\n")
+        out = _series_batch_run(root, "stop", "2")
+        assert "batch_killed=1" in out.stdout and "batch_left=0" in out.stdout
+        assert proc.wait(timeout=10) == -9
+    finally:
+        for proc in procs:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def test_batch_pid_file_is_written_and_removed(tmp_path):
+    batch = _load("blind_case_batch_pid", "tests/case-benchmark/blind_case_batch.py")
+    batch.write_batch_pid(tmp_path)
+    assert (tmp_path / "batch.pid").read_text().strip() == str(os.getpid())
+    batch.remove_batch_pid(tmp_path)
+    assert not (tmp_path / "batch.pid").exists()
+    (tmp_path / "batch.pid").write_text("1\n")  # another process's file stays
+    batch.remove_batch_pid(tmp_path)
+    assert (tmp_path / "batch.pid").exists()
 
 
 def test_host_scripts_have_no_old_name():
@@ -792,7 +895,7 @@ def _drive_main(mod, monkeypatch, tmp_path, *args, calls=None):
     monkeypatch.setattr(mod, "log", logged.append)
     monkeypatch.setattr(mod, "read_snapshot", lambda path: {"_age_seconds": 0})
     monkeypatch.setattr(mod, "gate", lambda snapshot, a: (True, "ok"))
-    monkeypatch.setattr(mod, "chunk_running", lambda: False)
+    monkeypatch.setattr(mod, "chunk_running", lambda results_dir: False)
 
     def pending(results_dir, data_dir=mod.REMOTE_DATA, case_glob="CASE*"):
         calls["pending"] = (data_dir, case_glob)

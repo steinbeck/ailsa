@@ -935,6 +935,8 @@ def main(argv: list[str] | None = None) -> int:
             f"leftover={len(res.get('leftover') or [])}"
         )
 
+    # The watchdog stops and checks this series' driver only through this pid file.
+    bcb.write_batch_pid(results)
     bcb.lockout()
     try:
         with ThreadPoolExecutor(max_workers=max(1, args.concurrency)) as ex:
@@ -947,6 +949,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"[{done_n}/{total}] {name}: {line}", flush=True)
     finally:
         bcb.restore()
+        bcb.remove_batch_pid(results)
         for sig, handler in old.items():
             signal.signal(sig, handler)
     write_summary(results)

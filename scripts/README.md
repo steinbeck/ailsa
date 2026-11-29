@@ -61,6 +61,13 @@ mkdir -p ~/opt/claude-2.1.332 && cp ~/.local/share/claude/versions/2.1.332 ~/opt
   the watchdog right after the Nth launch; the last run then has no quota abort.
 - `--seven-day-max` overrides the 7-day ceiling for one start; the default stays at the standing
   30 %.
+- One series only: the batch script and the team driver write their pid to
+  `<results-dir>/batch.pid`. The "chunk still running" check and the quota abort use that file
+  and act only while the pid still runs a batch script with `--results <results-dir>`; nothing
+  is matched by process name, so a chunk of another series or a test run of the driver is never
+  touched. The abort sends SIGTERM and waits up to 150 s before SIGKILL, long enough for the
+  team driver to end its runs and write each terminal `driver.json`. A chunk started before
+  this change has no pid file and is not seen by the check.
 
 The answer-file lockout the watchdog carries is a no-op today because the key is no longer on
 Sheldon.

@@ -695,6 +695,21 @@ def test_main_env_refusals(batch, monkeypatch) -> None:
     assert batch["calls"] == []
 
 
+def test_main_records_its_pid_for_the_watchdog(batch, monkeypatch) -> None:
+    """The watchdog finds this series' driver only through <results>/batch.pid."""
+    seen: list[str] = []
+    fake = td.drive_case
+
+    def spy(case, cfg, **kw):
+        seen.append((batch["results"] / "batch.pid").read_text().strip())
+        return fake(case, cfg, **kw)
+
+    monkeypatch.setattr(td, "drive_case", spy)
+    assert _main(batch, "CASEx1") == 0
+    assert seen == [str(os.getpid())]
+    assert not (batch["results"] / "batch.pid").exists()
+
+
 def test_main_refuses_git_worktree(batch) -> None:
     repo = batch["tmp"] / "repo"
     repo.mkdir()

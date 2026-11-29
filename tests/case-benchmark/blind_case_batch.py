@@ -45,6 +45,29 @@ STASH = Path(os.environ.get("CASE_STASH_DIR",
 ANSWERKEY_PATHS = [p for p in os.environ.get("CASE_ANSWERKEY_PATHS", "").split(":") if p]
 
 
+BATCH_PID_FILE = "batch.pid"
+
+
+def write_batch_pid(results_root):
+    """Record this batch's pid in its results root.
+
+    The quota watchdog stops and checks only the batch of its own series through this file
+    (it re-checks that the pid still runs a batch script with ``--results <root>``), never a
+    process found by name.
+    """
+    (Path(results_root) / BATCH_PID_FILE).write_text(f"{os.getpid()}\n")
+
+
+def remove_batch_pid(results_root):
+    """Drop the pid file again, but only while it still names this process."""
+    path = Path(results_root) / BATCH_PID_FILE
+    try:
+        if path.read_text().strip() == str(os.getpid()):
+            path.unlink()
+    except OSError:
+        pass
+
+
 def has_dataset(cdir):
     return any((cdir / f).exists()
                for f in ("molecular-formula.txt", "molecularformula.txt"))
@@ -142,6 +165,7 @@ def main():
 
     print(f"Blind CASE batch: {len(cases)} datasets, k={args.concurrency}, "
           f"mode={args.mode}, data={DATA_DIR}", flush=True)
+    write_batch_pid(results_root)
     lockout()
     try:
         with ThreadPoolExecutor(max_workers=args.concurrency) as ex:
@@ -151,6 +175,7 @@ def main():
                 print(f"[{i}/{len(cases)}] {name}: {res}", flush=True)
     finally:
         restore()
+        remove_batch_pid(results_root)
 
     rows = ["case\tattempts\tfinal_results\truntime_s\ttop_smiles"]
     for d in sorted(results_root.glob("CASE*")):

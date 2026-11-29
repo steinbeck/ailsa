@@ -548,19 +548,109 @@ if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "CASE*")
 '''
 
+# How long the abort waits after SIGTERM before it SIGKILLs this series' batch process. The
+# headless batch dies at once; the team driver ends its runs itself and must be given the time
+# to write each terminal driver.json: one poll (15 s) to see the stop flag, the launcher's
+# SIGTERM grace (20 s) and the wait after a SIGKILL (10 s), the wait for meta.json (60 s), the
+# sweep (2 s). A SIGKILL before that leaves cases without a terminal marker and tmux sessions
+# open. tests/test_benchmark_scripts.py checks this against the driver's own defaults.
+BATCH_STOP_GRACE_S = 150
+BATCH_PID_FILE = "batch.pid"
+
+# The batch process of ONE series, found through the pid file it writes into its own results
+# root (blind_case_batch.py and team_driver.py write <root>/batch.pid at start). The pid is
+# trusted only while that process still runs one of the two batch scripts with
+# `--results <root>`; nothing is ever matched by name alone, so another series, a pytest run
+# of the driver's tests or an editor showing the file are never touched.
+# Run as `python3 - <root> check|stop [grace seconds]`.
+_SERIES_BATCH = r'''
+import os, shlex, signal, subprocess, sys, time
+
+BATCH_SCRIPTS = ("blind_case_batch.py", "team_driver.py")
+
+
+def args_of(pid):
+    try:
+        out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)],
+                             capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.strip() or None
+
+
+def is_series_batch(args, root):
+    try:
+        argv = shlex.split(args or "")
+    except ValueError:
+        return False
+    if not any(os.path.basename(a) in BATCH_SCRIPTS for a in argv):
+        return False
+    want = os.path.realpath(root)
+    for i, a in enumerate(argv):
+        if a == "--results" and i + 1 < len(argv):
+            value = argv[i + 1]
+        elif a.startswith("--results="):
+            value = a.split("=", 1)[1]
+        else:
+            continue
+        if os.path.realpath(value) == want:
+            return True
+    return False
+
+
+def series_batch(root):
+    try:
+        pid = int(open(os.path.join(root, "batch.pid")).read().strip())
+    except (OSError, ValueError):
+        return None
+    if pid <= 1 or pid == os.getpid():
+        return None
+    return pid if is_series_batch(args_of(pid), root) else None
+
+
+def main(root, mode, grace=150.0):
+    pid = series_batch(root)
+    if mode == "check":
+        print("RUNNING" if pid else "IDLE")
+        return
+    if pid is None:
+        print("batch_signalled=0")
+        print("batch_left=0")
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        pass
+    end = time.monotonic() + grace
+    while time.monotonic() < end and series_batch(root) == pid:
+        time.sleep(1)
+    killed = 0
+    if series_batch(root) == pid:
+        try:
+            os.kill(pid, signal.SIGKILL)
+            killed = 1
+        except (ProcessLookupError, PermissionError):
+            pass
+        time.sleep(1)
+    print("batch_signalled=1")
+    print(f"batch_killed={killed}")
+    print(f"batch_left={1 if series_batch(root) == pid else 0}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 150.0)
+'''
+
 _ABORT_SCRIPT = """
 set -u
 ROOT="${1:?results root}"
 GLOB="${2:-CASE*}"
-# SIGTERM first: blind_case_batch stashes the ground-truth table and only puts
-# it back in a finally. SIGKILL skips that and leaves the answer key hidden,
-# which silently breaks the next grading run. The team driver is stopped the same way.
-pkill -TERM -f '[b]lind_case_batch.py|[t]eam_driver.py' 2>/dev/null || true
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  pgrep -f '[b]lind_case_batch.py|[t]eam_driver.py' >/dev/null || break
-  sleep 1
-done
-pkill -KILL -f '[b]lind_case_batch.py|[t]eam_driver.py' 2>/dev/null || true
+# SIGTERM first, to this series' batch process only (its pid file, see _SERIES_BATCH):
+# blind_case_batch stashes the ground-truth table and only puts it back in a finally, and the
+# team driver ends its runs and writes their terminal driver.json. SIGKILL only after the grace.
+python3 - "$ROOT" stop """ + str(BATCH_STOP_GRACE_S) + """ <<'PYEOF'
+""" + _SERIES_BATCH + """
+PYEOF
 # The launcher kills its harness tree and closes the record on SIGTERM, so it is stopped
 # first; only harnesses of this results root that outlive it are killed (see _STOP_RUNS).
 python3 - "$ROOT" "$GLOB" <<'PYEOF'
@@ -585,7 +675,6 @@ else:
             print(f"LOST: neither {src} nor {dst} exists")
     os.remove(man)
 PYEOF
-echo "batches_left=$(pgrep -f '[b]lind_case_batch.py|[t]eam_driver.py' | wc -l)"
 """
 
 
@@ -593,23 +682,24 @@ def abort_chunk(results_dir: str, case_glob: str = DEFAULT_CASE_GLOB) -> str:
     """Stop a running chunk and make sure the answer key is back in place.
 
     Used when the quota ceiling is crossed mid-chunk. Only the runs of this
-    series (``results_dir``) are stopped. Returns the remote output so the
-    caller can log what happened.
+    series (``results_dir``) are stopped: its batch process through the pid file in the
+    results root, then its launchers and harnesses (see _STOP_RUNS). Returns the remote
+    output so the caller can log what happened.
     """
     probe = base64.b64encode(_ABORT_SCRIPT.encode()).decode()
     return ssh_run(f"echo {probe} | base64 -d | bash -s -- {shlex.quote(results_dir)} "
-                   f"{shlex.quote(case_glob)}", timeout=90)
+                   f"{shlex.quote(case_glob)}", timeout=BATCH_STOP_GRACE_S + 90)
 
 
-def chunk_running() -> bool:
-    """True when a benchmark chunk (batch script or team driver) is still working on Sheldon.
+def chunk_running(results_dir: str) -> bool:
+    """True while this series' chunk (batch script or team driver) is still working on Sheldon.
 
-    The bracket in `[b]lind_case_batch` keeps pgrep from matching the very
-    shell that carries this pattern in its own command line -- without it the
-    check reports RUNNING forever and the watchdog never launches anything.
+    The batch process is found through ``<results_dir>/batch.pid`` and must still run a batch
+    script with ``--results <results_dir>``; a chunk of another series, a test run of the
+    driver or an editor never counts.
     """
-    out = ssh_run("pgrep -f '[b]lind_case_batch|[t]eam_driver' >/dev/null "
-                  "&& echo RUNNING || echo IDLE")
+    probe = base64.b64encode(_SERIES_BATCH.encode()).decode()
+    out = ssh_run(f"echo {probe} | base64 -d | python3 - {shlex.quote(results_dir)} check")
     return "RUNNING" in out
 
 
@@ -1067,7 +1157,7 @@ def main() -> int:
             snapshot = read_snapshot(args.snapshot)
             ok, reason = gate(snapshot, args)
 
-            if chunk_running():
+            if chunk_running(args.results_dir):
                 # A running chunk is normally left alone -- killing one wastes
                 # the work already done. But past ABORT_MARGIN_PCT above the
                 # ceiling that trade flips: four cases x 3 h keep burning quota
