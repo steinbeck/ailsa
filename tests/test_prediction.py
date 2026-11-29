@@ -14,11 +14,13 @@ from ailsa.prediction import (
     PredictedShift,
     PredictionResult,
 )
+from tests.conftest import requires_hosegen
 
 
 class TestHOSECodeGenerator:
     """Tests for HOSE code generation."""
 
+    @requires_hosegen
     def test_prepare_mol_from_smiles(self):
         """Test molecule preparation from SMILES."""
         gen = HOSECodeGenerator()
@@ -32,6 +34,7 @@ class TestHOSECodeGenerator:
         mol = HOSECodeGenerator.prepare_mol("invalid_smiles_xyz")
         assert mol is None
 
+    @requires_hosegen
     def test_prepare_mol_restores_aromaticity_on_unaromatized_input(self):
         """GUARD: prepare_mol restores aromaticity on a genuinely un-aromatized mol.
 
@@ -73,6 +76,7 @@ class TestHOSECodeGenerator:
         hose = gen.generate_for_atom(mol, ring_carbon_idx, radius=2)
         assert "*C" in hose
 
+    @requires_hosegen
     def test_kekule_predicts_like_canonical_aromatic(self):
         """PIN: Kekulé and canonical aromatic forms prepare identically.
 
@@ -112,6 +116,7 @@ class TestHOSECodeGenerator:
         assert k_hoses == c_hoses
         assert all("*C" in h for h in k_hoses)
 
+    @requires_hosegen
     def test_generate_for_atom(self):
         """Test HOSE code generation for a single atom."""
         gen = HOSECodeGenerator()
@@ -123,6 +128,7 @@ class TestHOSECodeGenerator:
         assert hose is not None
         assert hose.startswith("C-4")  # sp3 carbon
 
+    @requires_hosegen
     def test_generate_for_carbons(self):
         """Test HOSE code generation for all carbons."""
         gen = HOSECodeGenerator()
@@ -135,6 +141,7 @@ class TestHOSECodeGenerator:
         for code in codes.values():
             assert code.startswith("C-4")
 
+    @requires_hosegen
     def test_generate_for_carbons_all_radii(self):
         """Test generation at all radii."""
         gen = HOSECodeGenerator()
@@ -147,6 +154,7 @@ class TestHOSECodeGenerator:
         for atom_idx, codes in all_codes.items():
             assert set(codes.keys()) == {1, 2, 3}
 
+    @requires_hosegen
     def test_benzene_hose_codes(self):
         """Test that benzene carbons generate aromatic HOSE codes."""
         gen = HOSECodeGenerator()
@@ -262,6 +270,7 @@ class TestHOSELookupTable:
         assert "codes=1" in repr_str
 
 
+@requires_hosegen
 class TestC13Predictor:
     """Tests for 13C chemical shift predictor."""
 
@@ -414,6 +423,7 @@ class TestCLIPredict:
         assert "c13" in result.output
         assert "build-table" in result.output
 
+    @requires_hosegen
     def test_predict_c13_no_backend(self, cli_runner, tmp_path, monkeypatch):
         """Test prediction without any backend available.
 
@@ -615,6 +625,7 @@ class TestDatabaseHOSELookup:
         lookup.close()
 
 
+@requires_hosegen
 class TestC13PredictorWithDatabase:
     """Tests for C13Predictor with database backend."""
 
@@ -696,6 +707,7 @@ class TestCLIPredictWithDatabase:
 
         return db_path
 
+    @requires_hosegen
     def test_predict_c13_with_db_option(self, cli_runner, temp_db_for_cli):
         """Test prediction with explicit --db option."""
         from ailsa.cli import cli
@@ -707,6 +719,7 @@ class TestCLIPredictWithDatabase:
         assert result.exit_code == 0
         assert "Carbons" in result.output
 
+    @requires_hosegen
     def test_predict_c13_with_db_json_output(self, cli_runner, temp_db_for_cli):
         """Test JSON output with database."""
         from ailsa.cli import cli

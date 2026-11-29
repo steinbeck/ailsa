@@ -5,6 +5,10 @@ import numpy as np
 import pytest
 
 from ailsa.models import Peak1D, Peak2D, PeakList1D, PeakList2D, Spectrum1D, Spectrum2D
+from ailsa.prediction.hose import HOSEGEN_AVAILABLE
+
+# Skip marker for tests that need the optional hosegen package.
+requires_hosegen = pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not installed")
 
 
 @pytest.fixture

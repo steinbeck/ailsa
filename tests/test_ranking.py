@@ -11,6 +11,7 @@ from ailsa.ranking.ranker import SolutionRanker
 from ailsa.lsd.parser import LSDSolution
 from ailsa.prediction import C13Predictor
 from ailsa.prediction.models import PredictionResult, PredictedShift
+from tests.conftest import requires_hosegen
 
 
 def make_predicted_shift(atom_index: int, shift: float, confidence: float = 0.9) -> PredictedShift:
@@ -449,6 +450,7 @@ class TestSolutionRankerFromFile:
         with pytest.raises(FileNotFoundError):
             SolutionRanker.from_table_file("/nonexistent/table.json.gz")
 
+    @requires_hosegen
     @pytest.mark.skipif(
         not Path("data/reference/hose_nmrshiftdb.json.gz").exists(),
         reason="HOSE lookup table not available",
@@ -932,6 +934,7 @@ def temp_db(tmp_path):
     return db_path
 
 
+@requires_hosegen
 class TestSolutionRankerFromDatabase:
     """Tests for SolutionRanker.from_database factory method (RANK-01)."""
 
@@ -980,6 +983,7 @@ class TestResolveC13Predictor:
         table.save(table_path, compress=True)
         return table_path
 
+    @requires_hosegen
     def test_resolve_explicit_db(self, temp_db):
         """Explicit db= yields a DB-backed predictor (priority 1)."""
         from ailsa.prediction.db_lookup import DatabaseHOSELookup
@@ -989,6 +993,7 @@ class TestResolveC13Predictor:
 
         assert isinstance(predictor.lookup, DatabaseHOSELookup)
 
+    @requires_hosegen
     def test_resolve_explicit_table(self, tmp_path):
         """Explicit table= yields a table-backed predictor (priority 2)."""
         from ailsa.prediction.lookup import HOSELookupTable
@@ -999,6 +1004,7 @@ class TestResolveC13Predictor:
 
         assert isinstance(predictor.lookup, HOSELookupTable)
 
+    @requires_hosegen
     def test_resolve_autodetect_prefers_database(self, temp_db, monkeypatch):
         """With no explicit args, an auto-detected DB wins over any table (priority 3)."""
         from ailsa.database.finder import DatabaseFinder
@@ -1032,6 +1038,7 @@ class TestResolveC13Predictor:
         with pytest.raises(Exception, match="ailsa database download"):
             resolve_c13_predictor()
 
+    @requires_hosegen
     def test_resolve_propagates_max_radius(self, temp_db):
         """max_radius is propagated to the constructed predictor."""
         from ailsa.prediction.resolver import resolve_c13_predictor
@@ -1075,6 +1082,7 @@ class TestRankCLIBackendWiring:
     --max-radius and auto-detects the SQLite DB first, exactly like predict c13.
     """
 
+    @requires_hosegen
     def test_cli_db_uses_database_backend(self, cli_runner, temp_db, smiles_file):
         """`ailsa lsd rank --db <temp_db>` ranks via the DB backend (JSON output parses)."""
         from ailsa.cli import cli
@@ -1093,6 +1101,7 @@ class TestRankCLIBackendWiring:
         assert data["total_solutions"] == 1
         assert "solutions" in data
 
+    @requires_hosegen
     def test_cli_table_uses_table_backend(self, cli_runner, tmp_path, smiles_file):
         """`ailsa lsd rank --table <json>` ranks via the JSON table backend."""
         from ailsa.cli import cli
@@ -1117,6 +1126,7 @@ class TestRankCLIBackendWiring:
         data = json.loads(result.output)
         assert data["total_solutions"] == 1
 
+    @requires_hosegen
     def test_cli_autodetect_prefers_database(
         self, cli_runner, temp_db, smiles_file, monkeypatch
     ):
@@ -1139,6 +1149,7 @@ class TestRankCLIBackendWiring:
         data = json.loads(result.output)
         assert data["total_solutions"] == 1
 
+    @requires_hosegen
     def test_cli_max_radius_option_accepted(self, cli_runner, temp_db, smiles_file):
         """`ailsa lsd rank --max-radius 4` is accepted and propagated without error."""
         from ailsa.cli import cli
@@ -1166,6 +1177,7 @@ class TestRankCLIBackendWiring:
         assert "--db" in result.output
         assert "--max-radius" in result.output
 
+    @requires_hosegen
     def test_cli_predict_c13_db_path_still_works(self, cli_runner, temp_db):
         """RANK-01 parity: predict c13 --db still works after the shared-helper refactor."""
         from ailsa.cli import cli
@@ -1317,6 +1329,7 @@ def _predicted_shifts_sorted(predictor, smiles):
     return sorted(result.predictions, key=lambda p: p.atom_index)
 
 
+@requires_hosegen
 class TestRankPredictParity:
     """RANK-01: the ranker's predictor and predict c13's predictor are identical."""
 
@@ -1351,6 +1364,7 @@ class TestRankPredictParity:
             assert pa.radius_used == pb.radius_used
 
 
+@requires_hosegen
 class TestRankMAEAgreement:
     """RANK-02: ranker MAE/match-count agrees with a directly-recomputed MAE."""
 
@@ -1390,6 +1404,7 @@ class TestRankMAEAgreement:
         assert sol.total_carbons == len(preds)
 
 
+@requires_hosegen
 class TestRankOrderingNonCircular:
     """RANK-03 deterministic guard: correct outranks a genuinely-different wrong
     isomer (parity / no ordering regression — NOT a seeding artifact)."""
@@ -1449,6 +1464,7 @@ class TestRankOrderingNonCircular:
             assert correct_sol.mae < wrong_sol.mae
 
 
+@requires_hosegen
 @pytest.mark.skipif(
     __import__("ailsa.database.finder", fromlist=["DatabaseFinder"])
     .DatabaseFinder.find_hose_database() is None,

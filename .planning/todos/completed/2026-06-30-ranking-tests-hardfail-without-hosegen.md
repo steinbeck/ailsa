@@ -26,3 +26,11 @@ no production code involved.
 ## Acceptance
 - A clean env without hosegen runs `pytest tests/test_ranking.py` with the hosegen-dependent
   tests SKIPPED (not failed); they still run + pass when hosegen is present.
+
+## Resolution
+
+Closed by Plan 108-05 (2026-11-29). `tests/conftest.py` defines `requires_hosegen`
+(skipif on `ailsa.prediction.hose.HOSEGEN_AVAILABLE`; the todo's `lucy_ng.prediction` is now
+`ailsa.prediction.hose`). Applied to exactly the 42 tests that failed with hosegen blocked in
+`tests/test_ranking.py`, `tests/test_prediction.py`, `tests/test_ranking_assigned.py`. Blocked
+run: 73 passed, 42 skipped, 0 failed. With hosegen: 115 passed, 0 skipped.
