@@ -546,3 +546,106 @@ def generate_hose_stats(
                 click.echo(f"Generation complete. See {log_file} for details.")
 
 
+
+
+@database.command("generate-bond-pairs")
+@click.option(
+    "--db",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="Path to the reference database to fill (required, no default).",
+)
+@click.option(
+    "--replace",
+    is_flag=True,
+    help="Rebuild bond_pair_stats even if it already holds data.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    help="Output format (default: text).",
+)
+def generate_bond_pairs(db: Path, replace: bool, output_format: str) -> None:
+    """Populate bond_pair_stats (hetero-hetero bond frequencies per formula)
+    from the compounds table; run on the compute host for the full DB (minutes).
+    """
+    import json
+    import time
+
+    from ailsa.database.schema import (
+        CREATE_BOND_PAIR_FORMULA_INDEX,
+        CREATE_BOND_PAIR_STATS_TABLE,
+    )
+    from ailsa.prediction.bond_pair_generator import BondPairStatsGenerator
+
+    start = time.time()
+    with DatabaseManager(db) as mgr:
+        conn = mgr.connection
+        version_before = mgr.get_schema_version()
+
+        has_compounds = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'compounds'"
+        ).fetchone()
+        if has_compounds is None or (
+            conn.execute(
+                "SELECT 1 FROM compounds WHERE smiles IS NOT NULL AND smiles != '' LIMIT 1"
+            ).fetchone()
+            is None
+        ):
+            raise click.ClickException(
+                "The database has no compounds with a SMILES string; nothing to build from."
+            )
+
+        # Never create_tables(): it would rewrite schema_meta.schema_version.
+        conn.execute(CREATE_BOND_PAIR_STATS_TABLE)
+        conn.execute(CREATE_BOND_PAIR_FORMULA_INDEX)
+        conn.commit()
+
+        if conn.execute("SELECT 1 FROM bond_pair_stats LIMIT 1").fetchone() is not None:
+            if not replace:
+                raise click.ClickException(
+                    "bond_pair_stats already holds data; pass --replace to rebuild it."
+                )
+            conn.execute("DELETE FROM bond_pair_stats")
+            conn.commit()
+
+        generator = BondPairStatsGenerator(mgr)
+        rows = generator.populate_database(progress=False)
+        conn.commit()
+
+        if rows == 0:
+            raise click.ClickException(
+                "no bond pairs produced from the compounds table: "
+                "refusing to report success."
+            )
+
+        version_after = mgr.get_schema_version()
+        if version_after != version_before:
+            raise click.ClickException(
+                f"schema_version changed ({version_before} -> {version_after}); "
+                "this must not happen."
+            )
+
+        formulas = conn.execute(
+            "SELECT COUNT(DISTINCT formula_normalized) FROM bond_pair_stats"
+        ).fetchone()[0]
+        seconds = round(time.time() - start, 1)
+        summary = {
+            "rows": rows,
+            "compounds_processed": generator.compounds_processed,
+            "compounds_failed": generator.compounds_failed,
+            "formulas": formulas,
+            "schema_version": version_after,
+            "seconds": seconds,
+        }
+
+    if output_format == "json":
+        click.echo(json.dumps(summary))
+    else:
+        click.echo(f"Rows inserted: {rows:,}")
+        click.echo(f"Compounds processed: {summary['compounds_processed']:,}")
+        click.echo(f"Compounds failed to parse: {summary['compounds_failed']:,}")
+        click.echo(f"Distinct formulas: {formulas:,}")
+        click.echo(f"Elapsed: {seconds} s")

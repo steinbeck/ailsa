@@ -285,3 +285,22 @@ def test_populate_database_frequency_calculation():
             # C2H6O should have no HHB (compounds 1 and 2)
             records_c2h6o = db.get_bond_pair_stats_by_formula("C2H6O")
             assert len(records_c2h6o) == 0  # No HHB in ethanol or dimethyl ether
+
+
+def test_generator_formula_matches_detect_hhb():
+    """populate_database output is what detect_hhb queries."""
+    from ailsa.detection import StatisticalDetector
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        with DatabaseManager(db_path) as db:
+            db.create_tables()
+            rec = CompoundRecord(name="synth", smiles="NN", formula="H4N2", carbon_count=0)
+            rec.shifts = [ShiftRecord(shift_ppm=0.0)]
+            db.insert_compound(rec)
+            assert BondPairStatsGenerator(db).populate_database(progress=False) == 1
+
+        with StatisticalDetector(db_path) as detector:
+            result = detector.detect_hhb("H4N2")
+        assert result.has_data is True
+        assert [(p.element1, p.element2) for p in result.allowed_pairs] == [("N", "N")]
