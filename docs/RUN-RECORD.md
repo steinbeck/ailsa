@@ -201,9 +201,12 @@ What it reports:
   rule is printed in the report:
   a tool call that exits non-zero is unusable; a call that exits 0 but prints nothing where the
   tool always prints is unusable; a solver run that ends in `error`, `timeout`, `blocked` or
-  `not_run` is unusable; a tool result the harness marked as an error in a transcript is
-  unusable; a solver run with `no_solution` or `limit_reached` is a usable negative result and is
-  counted separately.
+  `not_run` is unusable; a solver run with `no_solution` or `limit_reached` is a usable negative
+  result and is counted separately. Each call counts once: a solver run is judged together with
+  the `ailsa lsd` call of the same agent that ran it, and a solver run without such a call counts
+  as its own unit (`solver_only`). Tool results the harness marked as errors in a transcript (any
+  tool, `ailsa` or not) are reported separately as harness errors and are not counted as unusable
+  tool outputs, since a failing `ailsa` call already counts by its exit code.
 - **Runtime** and where the figure comes from.
 - **Tokens**, deduplicated by API message id, per agent, with an incomplete flag when a
   transcript is missing.

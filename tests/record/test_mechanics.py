@@ -308,7 +308,7 @@ def _tool(run: Path, argv: list[str], code: int, out: int, agent: str | None = N
     )
 
 
-def _solver(run: Path, outcome: str) -> None:
+def _solver(run: Path, outcome: str, agent: str | None = None) -> None:
     add(
         run,
         "solver.finished",
@@ -320,7 +320,7 @@ def _solver(run: Path, outcome: str) -> None:
             "host": "h",
             "provenance": {},
         },
-        TOOL,
+        {**TOOL, "agent_id": agent} if agent else TOOL,
     )
 
 
@@ -368,15 +368,45 @@ def test_tool_usability(tmp_path: Path) -> None:
         "solver_timeout": 1,
         "solver_blocked": 1,
         "solver_not_run": 1,
-        "harness_tool_error": 1,
     }
     assert tools["negative"] == 2
     assert tools["usable"] == 3  # status, lsd run and the fixture's solver run with solutions
+    assert tools["solver_only"] == 7  # solver runs without a recorded call of their agent
+    assert tools["harness_errors"] == 1  # reported, not counted as an unusable tool output
+    assert tools["harness_errors_by_agent"] == {"nmr-chemist": 1}
     assert tools["warnings_by_code"] == {"some_code": 1}
     assert tools["by_agent"]["nmr-chemist"]["tool"] == 4
-    assert tools["by_agent"]["nmr-chemist"]["unusable"] == 3
+    assert tools["by_agent"]["nmr-chemist"]["unusable"] == 2
     assert tools["attribution"] == "recorded"
-    assert all(rule in dict(USABILITY_RULES) for rule in ("exit_code", "harness_tool_error"))
+    assert all(rule in dict(USABILITY_RULES) for rule in ("exit_code", "harness_errors"))
+
+
+def test_each_tool_call_counts_once(tmp_path: Path) -> None:
+    """A solver outcome belongs to the lsd call that ran it; harness errors stay apart."""
+    run = build_fixture_record(tmp_path / "once")  # holds one solver run without a call
+    aid = IDS["ailsa-lsd-engineer"]
+    add(run, "agent.spawned", {"agent_id": aid, "agent_type": "ailsa-lsd-engineer"})
+    for outcome, code in (("error", 1), ("timeout", 0), ("no_solution", 0), ("solutions", 0)):
+        _solver(run, outcome, aid)
+        _tool(run, ["lsd", "run", "x.lsd"], code, 10, aid)
+    _transcript(
+        run,
+        "subagents/agent-" + aid + ".jsonl",
+        [
+            {"type": "user", "message": {"content": [{"type": "tool_result", "is_error": True}]}}
+            for _ in range(2)
+        ],
+    )
+    tools = mechanics(run)["tools"]
+    assert tools["invoked"] == 4
+    assert tools["unusable_by_reason"] == {"exit_code": 1, "solver_timeout": 1}
+    assert tools["negative"] == 1
+    assert tools["usable"] == 2  # the call with solutions and the fixture's lone solver run
+    assert tools["solver_only"] == 1
+    units = tools["usable"] + tools["negative"] + tools["unusable"]
+    assert units == tools["invoked"] + tools["solver_only"]
+    assert tools["harness_errors"] == 2
+    assert tools["by_agent"]["lsd-engineer"] == {"shell": 0, "tool": 4, "unusable": 2}
 
 
 def test_attribution_is_labelled(tmp_path: Path) -> None:

@@ -388,13 +388,22 @@ USABILITY_RULES: tuple[tuple[str, str], ...] = (
     ("solver_blocked", "A solver run that ends with outcome blocked is unusable."),
     ("solver_not_run", "A solver run that ends with outcome not_run is unusable."),
     (
-        "harness_tool_error",
-        "A tool result the harness marked as an error in a transcript is unusable.",
-    ),
-    (
         "negative",
         "A solver run with no_solution or limit_reached is a usable negative result, counted "
         "separately.",
+    ),
+    (
+        "one_unit",
+        "Each tool call counts once: a solver run is judged together with the ailsa lsd call "
+        "of the same agent that ran it (a non-zero exit wins, then solutions, then the "
+        "unusable outcomes, then the negative ones); a solver run without such a call counts "
+        "as its own unit (solver_only).",
+    ),
+    (
+        "harness_errors",
+        "A tool result the harness marked as an error in a transcript (any tool, ailsa or "
+        "not) is reported separately as harness_errors and is not counted as an unusable "
+        "tool output: a failing ailsa call already counts under exit_code.",
     ),
 )
 USAGE_FIELDS = (
@@ -438,13 +447,28 @@ def _tools(
 
     unusable: dict[str, int] = {}
     warnings: dict[str, int] = {}
-    invoked = usable = negative = 0
+    invoked = usable = negative = solver_only = 0
     recorded = inferred = unattributed = 0
     overrides = 0
+    # Solver outcomes not yet tied to a call, per agent id ("" when none was stamped). The
+    # solver writes solver.finished during the call; tool.invoked follows when the call ends.
+    pending: dict[str, list[tuple[str, str]]] = {}
 
     def bad(label: str, reason: str) -> None:
         unusable[reason] = unusable.get(reason, 0) + 1
         row(label)["unusable"] += 1
+
+    def judge_solver(label: str, outcomes: list[str]) -> None:
+        """One unit for a call (or a lone solver run) from its solver outcomes."""
+        nonlocal usable, negative
+        if "solutions" in outcomes:
+            usable += 1
+        elif any(o in SOLVER_UNUSABLE for o in outcomes):
+            bad(label, "solver_" + next(o for o in outcomes if o in SOLVER_UNUSABLE))
+        elif any(o in SOLVER_NEGATIVE for o in outcomes):
+            negative += 1
+        else:
+            usable += 1
 
     for i, ev in enumerate(events):
         typ = ev.get("type")
@@ -472,26 +496,29 @@ def _tools(
                     label = "unattributed"
                     unattributed += 1
             row(label)["tool"] += 1
+            outcomes = (
+                [o for o, _ in pending.pop(str(aid or ""), [])]
+                if words and words[0] == "lsd"
+                else []
+            )
             code_ = p.get("exit_code")
             if code_ != 0:
                 bad(label, "exit_code")
+            elif outcomes:
+                judge_solver(label, outcomes)
             elif p.get("stdout_bytes") == 0 and words and words[0] in MUST_PRINT:
                 bad(label, "empty_output")
             else:
                 usable += 1
         elif typ == "solver.finished":
-            outcome = str(p.get("outcome"))
             aid = _actor(ev).get("agent_id")
             label = _agent_label(aid, t) if aid else "unattributed"
-            if outcome in SOLVER_UNUSABLE:
-                bad(label, f"solver_{outcome}")
-            elif outcome in SOLVER_NEGATIVE:
-                negative += 1
-            elif outcome == "solutions":
-                usable += 1
-    for label, n in harness_errors.items():
-        for _ in range(n):
-            bad(label, "harness_tool_error")
+            pending.setdefault(str(aid or ""), []).append((str(p.get("outcome")), label))
+    for runs in pending.values():
+        for outcome, label in runs:
+            solver_only += 1
+            judge_solver(label, [outcome])
+    harness_total = sum(harness_errors.values())
     kinds = [n for n in (recorded, inferred, unattributed) if n]
     if not invoked or (unattributed and not recorded and not inferred):
         attribution = "none"
@@ -510,6 +537,9 @@ def _tools(
         "negative": negative,
         "unusable": sum(unusable.values()),
         "unusable_by_reason": dict(sorted(unusable.items())),
+        "solver_only": solver_only,
+        "harness_errors": harness_total,
+        "harness_errors_by_agent": dict(sorted(harness_errors.items())),
         "by_agent": dict(sorted(by_agent.items())),
         "attribution": attribution,
         "recorded_count": recorded,
@@ -758,6 +788,8 @@ def render_markdown(report: dict[str, Any]) -> str:
             ("negative (usable)", tools.get("negative")),
             ("unusable", tools.get("unusable")),
             ("unusable by reason", json.dumps(tools.get("unusable_by_reason") or {})),
+            ("solver runs without a recorded call", tools.get("solver_only")),
+            ("harness errors (any tool, not counted above)", tools.get("harness_errors")),
             ("attribution", tools.get("attribution")),
             (
                 "recorded / inferred / unattributed",
