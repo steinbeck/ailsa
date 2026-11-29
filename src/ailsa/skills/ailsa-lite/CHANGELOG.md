@@ -3,6 +3,13 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.1
+
+Applies to: ailsa-lite.
+
+- Fragment search requires `--formula` and returns only fragments smaller than the molecule.
+- Measurement: tooling only, no chemistry rule changed.
+
 ## 0.3.0
 
 Applies to: ailsa-lite; the frontier skill follows when it is wired to the run record.

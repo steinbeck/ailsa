@@ -2,7 +2,7 @@
 name: ailsa
 description: The AILSA frontier skill for Claude Code, made of the /ailsa:* commands and the ailsa-* specialist agents. It determines the structure of an unknown organic compound from NMR data, using the ailsa command line and the LSD solver. Use when asked to elucidate, solve or identify a structure from Bruker NMR data, to dereplicate a 13C peak list, to predict 13C shifts, to sanitise a dataset, or to check the setup.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   requires: "ailsa CLI of the same version; LSD and outlsd on PATH; the reference database; Claude Code"
 ---
 

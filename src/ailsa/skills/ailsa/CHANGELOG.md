@@ -3,6 +3,18 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.2.1
+
+Applies to: ailsa (frontier skill); the lean skill only for the fragment-search call.
+
+- `/ailsa:status` and the coordinator's prerequisite step run `ailsa check --format json`; the
+  coordinator stops on exit 1 or 2 and does not search the filesystem for what is missing.
+- Fragment search passes `--formula` and returns only fragments smaller than the molecule.
+- The devil's advocate runs `ailsa lsd validate` for the mechanical checks and keeps the
+  judgement checks.
+- `/ailsa:sanitise` writes a names file and runs `ailsa sanitise run` and `ailsa sanitise check`.
+- Measurement: tooling only, no chemistry rule changed.
+
 ## 0.2.0
 
 Applies to: ailsa (frontier skill) only; the lean skill writes the record since its 0.3.0. Recording only: no chemistry rule changed.
