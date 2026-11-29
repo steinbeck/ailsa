@@ -858,8 +858,46 @@ print("\\n".join("ENDED " + c + " " + r for c, r in sorted(ended.items()) if c i
 """
 
 
+# A terminal marker retires its case, also one that says the run never started (no_start, or
+# error from a runner refusal). One such case can be a one-off; several in a row point to a
+# cause outside the cases (the bypass dialog on a fresh config, a missing --agents or fence
+# file, tmux missing on the host) that preflight did not catch, and would retire every
+# remaining case in minutes -- exactly what EXHAUSTED_MIN_RUNTIME_S guards against for runs
+# without a marker. After this many consecutive early ends among the cases this watchdog
+# launched, it halts loudly instead of launching the next case.
+EARLY_END_REASONS = frozenset({"no_start", "error"})
+EARLY_FAILURE_HALT = 2
+
+
+def early_failure_streak(launched: list[str], ended: dict[str, str]) -> int:
+    """How many of the most recently launched cases in a row ended early (no_start/error)."""
+    streak = 0
+    for case in reversed(launched):
+        if ended.get(case) in EARLY_END_REASONS:
+            streak += 1
+        else:
+            break
+    return streak
+
+
+def halt_on_early_failures(launched: list[str], ended: dict[str, str]) -> None:
+    """Halt (loudly, before the next launch) on EARLY_FAILURE_HALT early ends in a row."""
+    streak = early_failure_streak(launched, ended)
+    if streak < EARLY_FAILURE_HALT:
+        return
+    names = ", ".join(f"{c} ({ended[c]})" for c in launched[-streak:])
+    raise Halt(
+        f"the last {streak} case(s) this watchdog launched ended before their run started: "
+        f"{names}. A cause outside the cases (the bypass dialog on a fresh config, a missing "
+        "--agents or fence file, tmux missing on the host) would retire every remaining case "
+        "in minutes, so nothing more is launched. Fix the cause, then restart the watchdog; "
+        "the cases named here are retired in this folder, re-run them in a fresh results "
+        "folder.")
+
+
 def pending_cases(results_dir: str, data_dir: str = REMOTE_DATA,
-                  case_glob: str = DEFAULT_CASE_GLOB) -> tuple[list[str], dict[str, str]]:
+                  case_glob: str = DEFAULT_CASE_GLOB,
+                  ended_out: dict[str, str] | None = None) -> tuple[list[str], dict[str, str]]:
     """Return (runnable cases in natural order, {skipped case: reason key}).
 
     Done means the run produced a `final_results.md`, OR a `meta.json`
@@ -879,6 +917,9 @@ def pending_cases(results_dir: str, data_dir: str = REMOTE_DATA,
     "aborted" and named in the log. Its record in <case>/ailsa-runs makes the launcher's
     blind check refuse a second run in the same folder, so such a case is re-run in a fresh
     results folder, never retired as exhausted.
+
+    ``ended_out``, when given, receives {case: end reason} of every case closed by a marker
+    (main() halts on a streak of early ends, see EARLY_FAILURE_HALT).
     """
     probe = base64.b64encode(_PENDING_PROBE.encode()).decode()
     out = ssh_run(
@@ -895,6 +936,8 @@ def pending_cases(results_dir: str, data_dir: str = REMOTE_DATA,
         if len(entry) == 2:
             log(f"ended without a settled result: {entry[0]} ({entry[1]}); not relaunched, "
                 f"the gate judges it")
+            if ended_out is not None:
+                ended_out[entry[0]] = entry[1]
 
     tainted = contaminated_cases(data_dir)
     blocked: dict[str, str] = {}
@@ -1211,6 +1254,7 @@ def main() -> int:
 
     parity_done = False
     launched = 0
+    launched_cases: list[str] = []  # in launch order, for the early-failure halt
     while True:
         try:
             snapshot = read_snapshot(args.snapshot)
@@ -1238,12 +1282,15 @@ def main() -> int:
             elif not ok:
                 log(f"holding: {reason}")
             else:
+                ended: dict[str, str] = {}
                 if args.cases:
                     # Intersect the request with what is genuinely still
                     # outstanding *in this results dir*, so re-invoking the
                     # same command resumes rather than re-running finished
                     # cases. Order follows the request, not the scan.
-                    outstanding, skipped = pending_cases(args.results_dir, data_dir, case_glob)
+                    outstanding, skipped = pending_cases(args.results_dir, data_dir, case_glob,
+                                                         ended_out=ended)
+                    halt_on_early_failures(launched_cases, ended)
                     pending = [c for c in args.cases if c in set(outstanding)]
                     blocked = {c: why for c, why in skipped.items() if c in args.cases}
                     if not pending:
@@ -1253,7 +1300,9 @@ def main() -> int:
                             f"{args.results_dir} or is skipped — nothing to do")
                         return 0
                 else:
-                    pending, blocked = pending_cases(args.results_dir, data_dir, case_glob)
+                    pending, blocked = pending_cases(args.results_dir, data_dir, case_glob,
+                                                     ended_out=ended)
+                    halt_on_early_failures(launched_cases, ended)
                 if blocked:
                     log(f"SKIPPING {len(blocked)}: {describe_blocked(blocked)}")
                 if not pending:
@@ -1275,6 +1324,7 @@ def main() -> int:
                 launch(batch, args.concurrency, args.dry_run, args.results_dir,
                        args.deadline, args.route, args.agents_file, args.fence_file, env_map)
                 launched += 1
+                launched_cases.extend(batch)
                 if args.dry_run:
                     return 0
                 if args.limit and launched >= args.limit:

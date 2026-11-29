@@ -57,8 +57,12 @@ mkdir -p ~/opt/claude-2.1.332 && cp ~/.local/share/claude/versions/2.1.332 ~/opt
   local side. See [docs/BENCHMARK.md](../docs/BENCHMARK.md#parity-check).
 - With `--cases` the watchdog keeps watching until every listed case is done: it has a result, a
   declared outcome, a terminal marker in `driver.json` or `postcheck.json`, or the runtime floor.
-  A case with only a marker is named with its end reason and is not relaunched. `--limit N` ends
-  the watchdog right after the Nth launch; the last run then has no quota abort.
+  A case with only a marker is named with its end reason and is not relaunched. When two cases
+  in a row that this watchdog launched end before their run started (end reason `no_start` or
+  `error`), it halts and launches nothing more, because a cause outside the cases (the bypass
+  dialog, a missing agents or fence file, tmux missing) would otherwise retire the whole series
+  in minutes; fix the cause and restart, and re-run those cases in a fresh results folder.
+  `--limit N` ends the watchdog right after the Nth launch; the last run then has no quota abort.
 - `--seven-day-max` overrides the 7-day ceiling for one start; the default stays at the standing
   30 %.
 - One series only: the batch script and the team driver write their pid to

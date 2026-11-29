@@ -949,7 +949,7 @@ def _drive_main(mod, monkeypatch, tmp_path, *args, calls=None):
     monkeypatch.setattr(mod, "gate", lambda snapshot, a: (True, "ok"))
     monkeypatch.setattr(mod, "chunk_running", lambda results_dir: False)
 
-    def pending(results_dir, data_dir=mod.REMOTE_DATA, case_glob="CASE*"):
+    def pending(results_dir, data_dir=mod.REMOTE_DATA, case_glob="CASE*", **kw):
         calls["pending"] = (data_dir, case_glob)
         return ["terpineol"], {}
 
@@ -1127,6 +1127,57 @@ def test_ended_cases_are_named_and_not_relaunched(monkeypatch):
     runnable, blocked = mod.pending_cases("/r/series")
     assert runnable == ["beta"] and blocked == {}
     assert any("alpha (no_start)" in m and "not relaunched" in m for m in logged)
+
+
+def test_early_failure_streak():
+    mod = _load_watchdog()
+    streak = mod.early_failure_streak
+    assert streak(["a", "b", "c"], {"b": "no_start", "c": "error"}) == 2
+    assert streak(["a", "b"], {"a": "no_start", "b": "declared"}) == 0
+    assert streak(["a", "b"], {"a": "error"}) == 0  # b ended otherwise (a result, an abort)
+    assert streak(["a", "b"], {"a": "closed", "b": "deadline"}) == 0
+    assert streak([], {"a": "no_start"}) == 0
+    assert mod.EARLY_FAILURE_HALT >= 2
+
+
+def test_watchdog_halts_a_series_after_consecutive_early_failures(monkeypatch, tmp_path):
+    """no_start/error markers retire a case; two in a row stop the launches, loudly."""
+    mod = _load_watchdog()
+    logged: list[str] = []
+    launched: list[list[str]] = []
+    monkeypatch.setattr(mod, "log", logged.append)
+    monkeypatch.setattr(mod, "read_snapshot", lambda path: {"_age_seconds": 0})
+    monkeypatch.setattr(mod, "gate", lambda snapshot, a: (True, "ok"))
+    monkeypatch.setattr(mod, "chunk_running", lambda results_dir: False)
+    monkeypatch.setattr(mod, "results_models", lambda *a, **k: set())
+    monkeypatch.setattr(mod, "preflight", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "parity_preflight", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "launch", lambda cases, *a, **k: launched.append(list(cases)))
+    reasons = {"c1": "no_start", "c2": "error"}
+
+    def pending(results_dir, data_dir=mod.REMOTE_DATA, case_glob="CASE*", ended_out=None):
+        done = [c for batch in launched for c in batch]
+        if ended_out is not None:
+            ended_out.update({c: reasons[c] for c in done if c in reasons})
+        return [c for c in ("c1", "c2", "c3") if c not in done], {}
+
+    monkeypatch.setattr(mod, "pending_cases", pending)
+    polls = []
+
+    def sleep(seconds):
+        polls.append(seconds)
+        if len(polls) >= 4:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(mod.time, "sleep", sleep)
+    monkeypatch.setattr(sys, "argv", ["uat_watchdog.py", "--results-dir", "/r/series",
+                                      "--chunk", "1", "--case-glob", "c*",
+                                      "--snapshot", str(tmp_path / "s.json")])
+    with pytest.raises(KeyboardInterrupt):
+        mod.main()
+    assert launched == [["c1"], ["c2"]]  # c3 is never launched
+    halts = [m for m in logged if m.startswith("HALT")]
+    assert halts and "c1 (no_start)" in halts[0] and "c2 (error)" in halts[0]
 
 
 def _parity_args(**kw):
