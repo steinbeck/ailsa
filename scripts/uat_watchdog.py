@@ -423,19 +423,21 @@ def ssh_run(remote_cmd: str, timeout: int = 60) -> str:
 # The host is shared and the owner works there interactively (lean-skill runs, interactive
 # frontier runs, resumed Claude Code sessions), so no command-line pattern alone decides:
 #   - a launcher is signalled only through the pid that blind_case_run.sh wrote to
-#     <root>/CASE*/launcher.pid, and only while that pid still carries the runner's exact
-#     launcher arguments and the case has no meta.json yet (the runner writes it after the
-#     launcher exited, so an older pid may belong to another process by now);
+#     <root>/CASE*/launcher.pid, and only while that pid still carries the runner's launcher
+#     arguments with THIS case's dataset (<data dir>/<case>; where /proc is readable, also
+#     this case's AILSA_WORKSPACE) and the case has no meta.json yet (the runner writes it
+#     after the launcher exited, so an older pid may belong to another process by now);
 #   - a harness is killed only when its --settings file lies in a run record under this
 #     results root. A headless harness leads its own process group and is killed with it; an
 #     interactive harness shares the pane's process group (it is not a group leader), so it is
 #     killed together with its descendants, collected before the first signal, and the pane's
 #     other processes are left alone.
 # Launchers of both flavours (--headless and --interactive, each with --blind) are accepted.
-# Run as `python3 - <root> [case glob]`; the glob (default CASE*) names the cases whose
-# launcher.pid files are read. The tests load the predicates without running main().
+# Run as `python3 - <root> [case glob] [data dir]`; the glob (default CASE*) names the cases
+# whose launcher.pid files are read, the data dir (optional) pins the dataset path. The tests
+# load the predicates without running main().
 _STOP_RUNS = r'''
-import glob, os, re, signal, subprocess, sys, time
+import glob, os, re, shlex, signal, subprocess, sys, time
 
 # The launcher's kill grace (10 s) plus the transcript copy and the rendering.
 WAIT_S = 30
@@ -486,16 +488,63 @@ def descendants(rows, pid):
     return found
 
 
-def recorded_launchers(root, table, case_glob="CASE*"):
+def _argv(args):
+    try:
+        return shlex.split(args or "")
+    except ValueError:
+        return (args or "").split()
+
+
+def names_case(args, case, data_dir=None):
+    """The launcher's dataset argument is this case's dataset folder.
+
+    The runner starts `ailsa run start <data dir>/<case> ...`, so a pid file whose pid was
+    reused by another blind launcher (another case, another series, the owner's own run) never
+    names this case. With the data folder known, the path must match it exactly.
+    """
+    argv = _argv(args)
+    for i in range(len(argv) - 2):
+        if argv[i] == "run" and argv[i + 1] == "start":
+            dataset = os.path.normpath(argv[i + 2])
+            if os.path.basename(dataset) != case:
+                return False
+            return not data_dir or dataset == os.path.normpath(os.path.join(data_dir, case))
+    return False
+
+
+def workspace_matches(pid, root, case):
+    """False only when the process's environment names another run workspace.
+
+    The runner exports AILSA_WORKSPACE=<root>/<case>/ailsa-runs for its launcher. Where the
+    environment cannot be read (no /proc, another user) the argument check above decides.
+    """
+    try:
+        with open(f"/proc/{pid}/environ", "rb") as fh:
+            env = fh.read().split(b"\0")
+    except OSError:
+        return True
+    for item in env:
+        if item.startswith(b"AILSA_WORKSPACE="):
+            value = item.split(b"=", 1)[1].decode("utf-8", "replace")
+            want = os.path.join(root, case, "ailsa-runs")
+            return os.path.realpath(value) == os.path.realpath(want)
+    return True
+
+
+def recorded_launchers(root, table, case_glob="CASE*", data_dir=None):
     pids = []
     for path in sorted(glob.glob(os.path.join(root, case_glob, "launcher.pid"))):
-        if os.path.exists(os.path.join(os.path.dirname(path), "meta.json")):
+        case_dir = os.path.dirname(path)
+        if os.path.exists(os.path.join(case_dir, "meta.json")):
             continue
         try:
             pid = int(open(path).read().strip())
         except (OSError, ValueError):
             continue
-        if is_runner_launcher(table.get(pid)):
+        case = os.path.basename(case_dir)
+        args = table.get(pid)
+        if (is_runner_launcher(args) and names_case(args, case, data_dir)
+                and workspace_matches(pid, root, case)):
             pids.append(pid)
     return pids
 
@@ -510,9 +559,9 @@ def _signal(pid, sig, group=False):
         pass
 
 
-def main(root, case_glob="CASE*"):
+def main(root, case_glob="CASE*", data_dir=None):
     root = os.path.realpath(root)
-    launchers = recorded_launchers(root, ps_table(), case_glob)
+    launchers = recorded_launchers(root, ps_table(), case_glob, data_dir or None)
     for pid in launchers:
         _signal(pid, signal.SIGTERM)
     end = time.monotonic() + WAIT_S
@@ -530,7 +579,11 @@ def main(root, case_glob="CASE*"):
     victims = []
     for pid, (_, args) in rows.items():
         if pid != me and is_runner_harness(args, root):
-            victims.append((pid, [] if os.getpgid(pid) == pid else descendants(rows, pid)))
+            try:
+                leader = os.getpgid(pid) == pid
+            except (ProcessLookupError, PermissionError):
+                continue  # ended between ps and here: nothing to stop, go on with the rest
+            victims.append((pid, [] if leader else descendants(rows, pid)))
     for pid, kids in victims:
         _signal(pid, signal.SIGKILL, group=True)
         for kid in kids:
@@ -545,7 +598,8 @@ def main(root, case_glob="CASE*"):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "CASE*")
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "CASE*",
+         sys.argv[3] if len(sys.argv) > 3 else None)
 '''
 
 # How long the abort waits after SIGTERM before it SIGKILLs this series' batch process. The
@@ -645,6 +699,7 @@ _ABORT_SCRIPT = """
 set -u
 ROOT="${1:?results root}"
 GLOB="${2:-CASE*}"
+DATA="${3:-}"
 # SIGTERM first, to this series' batch process only (its pid file, see _SERIES_BATCH):
 # blind_case_batch stashes the ground-truth table and only puts it back in a finally, and the
 # team driver ends its runs and writes their terminal driver.json. SIGKILL only after the grace.
@@ -653,7 +708,7 @@ python3 - "$ROOT" stop """ + str(BATCH_STOP_GRACE_S) + """ <<'PYEOF'
 PYEOF
 # The launcher kills its harness tree and closes the record on SIGTERM, so it is stopped
 # first; only harnesses of this results root that outlive it are killed (see _STOP_RUNS).
-python3 - "$ROOT" "$GLOB" <<'PYEOF'
+python3 - "$ROOT" "$GLOB" "$DATA" <<'PYEOF'
 """ + _STOP_RUNS + """
 PYEOF
 
@@ -678,17 +733,20 @@ PYEOF
 """
 
 
-def abort_chunk(results_dir: str, case_glob: str = DEFAULT_CASE_GLOB) -> str:
+def abort_chunk(results_dir: str, case_glob: str = DEFAULT_CASE_GLOB,
+                data_dir: str = REMOTE_DATA) -> str:
     """Stop a running chunk and make sure the answer key is back in place.
 
     Used when the quota ceiling is crossed mid-chunk. Only the runs of this
     series (``results_dir``) are stopped: its batch process through the pid file in the
-    results root, then its launchers and harnesses (see _STOP_RUNS). Returns the remote
-    output so the caller can log what happened.
+    results root, then its launchers (only while a recorded pid still names this case's
+    dataset under ``data_dir``) and harnesses (see _STOP_RUNS). Returns the remote output so
+    the caller can log what happened.
     """
     probe = base64.b64encode(_ABORT_SCRIPT.encode()).decode()
     return ssh_run(f"echo {probe} | base64 -d | bash -s -- {shlex.quote(results_dir)} "
-                   f"{shlex.quote(case_glob)}", timeout=BATCH_STOP_GRACE_S + 90)
+                   f"{shlex.quote(case_glob)} {shlex.quote(data_dir)}",
+                   timeout=BATCH_STOP_GRACE_S + 90)
 
 
 def chunk_running(results_dir: str) -> bool:
@@ -1170,7 +1228,8 @@ def main() -> int:
                     log(f"ABORTING running chunk — 7d at {seven:.0f} % is "
                         f"{ABORT_MARGIN_PCT:.0f} pt past the {args.seven_day_max:.0f} % "
                         f"ceiling")
-                    for line in abort_chunk(args.results_dir, case_glob).splitlines():
+                    for line in abort_chunk(args.results_dir, case_glob,
+                                            data_dir).splitlines():
                         if line.strip():
                             log(f"  abort: {line.strip()}")
                 else:

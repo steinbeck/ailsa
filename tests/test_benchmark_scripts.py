@@ -152,6 +152,50 @@ def test_watchdog_abort_selects_only_the_runners_runs():
         assert not stop["is_runner_harness"](innocent, ROOT_SERIES), innocent
 
 
+def test_abort_launcher_must_name_this_case():
+    """A recorded pid is trusted only while the launcher's dataset is this case's folder."""
+    names_case = _stop_runs()["names_case"]
+    args = ("/v/bin/python /v/bin/ailsa run start /data/CASE1 --skill ailsa --headless --blind "
+            "--model m --formula C6H6")
+    assert names_case(args, "CASE1")
+    assert names_case(args, "CASE1", "/data")
+    assert names_case(args.replace("/data/CASE1", "/data/CASE1/"), "CASE1", "/data/")
+    assert not names_case(args, "CASE10")
+    assert not names_case(args.replace("/data/CASE1 ", "/data/CASE10 "), "CASE1")
+    assert not names_case(args, "CASE1", "/other")
+    assert not names_case("claude -p hi", "CASE1")
+
+
+@pytest.mark.skipif(not os.path.exists("/proc/self/environ"), reason="needs /proc")
+def test_abort_launcher_of_another_workspace_survives(tmp_path):
+    root = Path(os.path.realpath(tmp_path)) / "series"
+    (root / "CASE1").mkdir(parents=True)
+    args = ["ailsa", "run", "start", "/data/CASE1", "--skill", "ailsa", "--headless", "--blind"]
+    env = dict(os.environ, AILSA_WORKSPACE=f"{root}-old/CASE1/ailsa-runs")
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *args], env=env)
+    try:
+        (root / "CASE1" / "launcher.pid").write_text(f"{proc.pid}\n")
+        time.sleep(0.5)
+        out = _probe(_load_watchdog()._STOP_RUNS, str(root), "CASE*", "/data")
+        assert "launchers_signalled=0" in out.stdout, out.stderr
+        assert proc.poll() is None
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def test_abort_survives_a_harness_that_ends_during_the_sweep(tmp_path, capsys):
+    """A harness that exits between ps and getpgid must not end the sweep with a traceback."""
+    stop = _stop_runs()
+    root = os.path.realpath(tmp_path)
+    gone = 4_194_400  # above every pid_max: never a live process
+    rows = {gone: (1, f"claude -p x --settings {root}/CASE1/ailsa-runs/r1/hooks.json")}
+    stop["ps_rows"] = lambda: rows
+    stop["main"](str(tmp_path))
+    out = capsys.readouterr().out
+    assert "launchers_signalled=0" in out and "agents_left=" in out
+
+
 def test_runner_records_the_launcher_pid():
     text = _read("tests/case-benchmark/blind_case_run.sh")
     assert 'echo "$LPID" > "$RESULTS_DIR/launcher.pid"' in text
@@ -167,26 +211,34 @@ def test_watchdog_abort_signals_recorded_launchers_only(tmp_path):
 
     root = Path(os.path.realpath(tmp_path)) / "series"
     sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
-    shape = ["ailsa", "run", "start", "/data/X", "--skill", "ailsa", "--headless", "--blind",
-             "--model", "m"]
+
+    def shape(dataset, flavour="--headless", skill="ailsa"):
+        return ["ailsa", "run", "start", dataset, "--skill", skill, flavour, "--blind",
+                "--model", "m"]
+
     procs: dict[str, sp.Popen] = {}
 
     def spawn(name, args, case=None, new_session=False):
-        procs[name] = sp.Popen(sleeper + args, start_new_session=new_session)
+        env = dict(os.environ)
+        if case:  # the runner exports this case's workspace for its launcher
+            env["AILSA_WORKSPACE"] = f"{root}/{case}/ailsa-runs"
+        procs[name] = sp.Popen(sleeper + args, start_new_session=new_session, env=env)
         if case:
             (root / case).mkdir(parents=True, exist_ok=True)
             (root / case / "launcher.pid").write_text(f"{procs[name].pid}\n")
 
     try:
-        spawn("launcher", shape, case="CASE1")
+        spawn("launcher", shape("/data/CASE1"), case="CASE1")
         # A pid file pointing at a process that is not the runner's launcher (pid reused).
-        spawn("lean", [*shape[:5], "ailsa-lite", *shape[6:]], case="CASE2")
+        spawn("lean", shape("/data/CASE2", skill="ailsa-lite"), case="CASE2")
         # A finished case: meta.json exists, so its old pid is never trusted.
-        spawn("finished", shape, case="CASE3")
+        spawn("finished", shape("/data/CASE3"), case="CASE3")
         (root / "CASE3" / "meta.json").write_text("{}")
-        spawn("interactive", [*shape[:6], "--interactive"])
+        spawn("interactive", shape("/data/X", "--interactive")[:7])
         # An interactive team run: launcher shape with --interactive and a recorded pid.
-        spawn("team_launcher", [*shape[:6], "--interactive", *shape[7:]], case="CASE4")
+        spawn("team_launcher", shape("/data/CASE4", "--interactive"), case="CASE4")
+        # A reused pid that now belongs to another case's blind launcher: never signalled.
+        spawn("other_case", shape("/data/CASE6"), case="CASE5")
         spawn("harness", ["-p", "/ailsa:case", "--settings",
                           f"{root}/CASE1/ailsa-runs/r1/hooks.json"], new_session=True)
         spawn("other_harness", ["-p", "/ailsa:case", "--settings",
@@ -200,7 +252,7 @@ def test_watchdog_abort_signals_recorded_launchers_only(tmp_path):
         assert procs["launcher"].wait(timeout=10) == -15
         assert procs["team_launcher"].wait(timeout=10) == -15
         assert procs["harness"].wait(timeout=10) == -9
-        for name in ("lean", "finished", "interactive", "other_harness"):
+        for name in ("lean", "finished", "interactive", "other_harness", "other_case"):
             assert procs[name].poll() is None, name
     finally:
         for proc in procs.values():
@@ -1011,9 +1063,11 @@ def test_model_probe_follows_the_glob(tmp_path):
 def test_abort_discovers_launchers_by_the_glob(tmp_path):
     root = Path(os.path.realpath(tmp_path)) / "series"
     (root / "terpineol").mkdir(parents=True)
-    shape = ["ailsa", "run", "start", "/data/X", "--skill", "ailsa", "--interactive",
+    shape = ["ailsa", "run", "start", "/data/terpineol", "--skill", "ailsa", "--interactive",
              "--blind", "--model", "m"]
-    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *shape])
+    env = dict(os.environ, AILSA_WORKSPACE=f"{root}/terpineol/ailsa-runs")
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *shape],
+                            env=env)
     try:
         (root / "terpineol" / "launcher.pid").write_text(f"{proc.pid}\n")
         time.sleep(0.5)
@@ -1043,8 +1097,8 @@ def test_discovery_commands_carry_the_data_folder_and_the_glob(monkeypatch):
     assert "/x/data/*/analysis/final_results.md" in sent[1]
     mod.results_models("/r/series", "terpineol")
     assert sent[-1].endswith("/r/series terpineol")
-    mod.abort_chunk("/r/series", "terpineol")
-    assert sent[-1].endswith("-- /r/series terpineol")
+    mod.abort_chunk("/r/series", "terpineol", "/x/data")
+    assert sent[-1].endswith("-- /r/series terpineol /x/data")
 
 
 def test_ended_cases_are_named_and_not_relaunched(monkeypatch):

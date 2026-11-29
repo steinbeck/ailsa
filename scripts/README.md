@@ -67,7 +67,10 @@ mkdir -p ~/opt/claude-2.1.332 && cp ~/.local/share/claude/versions/2.1.332 ~/opt
   is matched by process name, so a chunk of another series or a test run of the driver is never
   touched. The abort sends SIGTERM and waits up to 150 s before SIGKILL, long enough for the
   team driver to end its runs and write each terminal `driver.json`. A chunk started before
-  this change has no pid file and is not seen by the check.
+  this change has no pid file and is not seen by the check. A launcher is stopped through its
+  case's `launcher.pid` only while that process still runs `ailsa run start` on that case's
+  dataset (and, where `/proc` shows it, with that case's workspace), so a reused pid is never
+  signalled.
 
 The answer-file lockout the watchdog carries is a no-op today because the key is no longer on
 Sheldon.
