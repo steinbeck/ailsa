@@ -536,7 +536,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 108-07-PLAN.md — skill text uses `ailsa check`, `--formula`, `ailsa lsd validate`, `ailsa sanitise`; manifest regenerated; status todo closed
+- [x] 108-07-PLAN.md — skill text uses `ailsa check`, `--formula`, `ailsa lsd validate`, `ailsa sanitise`; manifest regenerated; status todo closed
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -599,7 +599,7 @@ Plans:
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
-| 108. Foundation | 6/11 | In Progress|  |
+| 108. Foundation | 7/11 | In Progress|  |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
