@@ -7,6 +7,10 @@ import subprocess
 from pathlib import Path
 
 
+FRAGMENTS_ENV_VAR = "LUCY_FRAGMENTS_DATABASE"
+FRAGMENT_DB_NAMES = ("ailsa-fragments.db", "lucy-ng-fragments.db")
+
+
 class DatabaseFinder:
     """Utilities for auto-detecting database and lookup table files.
 
@@ -132,6 +136,27 @@ class DatabaseFinder:
 
         # 2-5. Shared dual-filename tier search (WR-02).
         return DatabaseFinder.find_database(DatabaseFinder.DB_NAMES)
+
+    @staticmethod
+    def find_fragments_database() -> Path | None:
+        """Find the fragment (SSC) database.
+
+        If ``LUCY_FRAGMENTS_DATABASE`` is set and non-empty it is the only
+        candidate: an existing ``*.db`` file is returned, anything else gives
+        ``None`` (no fall-through, so a wrong setting surfaces). When the
+        variable is unset the generic tier search (:meth:`find_database`)
+        runs with the fragment filenames.
+
+        Returns:
+            Path to the fragment database if found, None otherwise
+        """
+        env_db = os.environ.get(FRAGMENTS_ENV_VAR)
+        if env_db:
+            env_path = Path(env_db)
+            if env_path.is_file() and env_path.suffix == ".db":
+                return env_path
+            return None
+        return DatabaseFinder.find_database(FRAGMENT_DB_NAMES)
 
     @staticmethod
     def resolve_default_path(new_name: str, legacy_name: str) -> Path:

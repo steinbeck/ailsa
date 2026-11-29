@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import click
 from click.core import ParameterSource
 
+from ailsa.case.model import parse_formula
 from ailsa.database import DatabaseManager
-from ailsa.database.finder import DatabaseFinder
+from ailsa.database.finder import FRAGMENTS_ENV_VAR, DatabaseFinder
 from ailsa.fragments import DEFFFormatter, FragmentDatabaseManager
 from ailsa.fragments.extractor import SSCExtractor
+from ailsa.fragments.models import SSCMatch
 from ailsa.fragments.searcher import FragmentSearcher
 
 # PKG-05: the fragments DB gets the same dual-filename treatment as the
@@ -48,8 +51,24 @@ def find_default_fragments_db() -> Path:
     Falls back to the new default path when nothing is found, so callers
     always get a ``Path`` to report in "not found" error messages.
     """
-    found = DatabaseFinder.find_database((NEW_FRAGMENTS_DB_NAME, LEGACY_FRAGMENTS_DB_NAME))
+    env_db = os.environ.get(FRAGMENTS_ENV_VAR)
+    if env_db:
+        # Returned as given (existing or not) so that the not-found message
+        # names it; the env var never falls through to other tiers.
+        return Path(env_db)
+    found = DatabaseFinder.find_fragments_database()
     return found if found is not None else DEFAULT_FRAGMENTS_DB
+
+
+def _env_db_error(db_path: Path) -> click.ClickException | None:
+    """Return a loud error when LUCY_FRAGMENTS_DATABASE points at a bad file."""
+    if os.environ.get(FRAGMENTS_ENV_VAR) and not (
+        db_path.is_file() and db_path.suffix == ".db"
+    ):
+        return click.ClickException(
+            f"{FRAGMENTS_ENV_VAR} points to {db_path}, which is not an existing .db file"
+        )
+    return None
 
 
 @click.group()
@@ -74,6 +93,9 @@ def info(db_path: Path) -> None:
     """
     if click.get_current_context().get_parameter_source("db_path") == ParameterSource.DEFAULT:
         db_path = find_default_fragments_db()
+        env_err = _env_db_error(db_path)
+        if env_err is not None:
+            raise env_err
 
     if not db_path.exists():
         click.echo(
@@ -110,6 +132,15 @@ def info(db_path: Path) -> None:
     required=True,
     type=str,
     help="Comma-separated 13C chemical shifts in ppm.",
+)
+@click.option(
+    "--formula",
+    required=True,
+    type=str,
+    help=(
+        "Molecular formula of the query compound; every fragment returned has"
+        " fewer heavy atoms (blind-run guard)."
+    ),
 )
 @click.option(
     "--db",
@@ -165,6 +196,7 @@ def info(db_path: Path) -> None:
 )
 def search(
     shifts: str,
+    formula: str,
     db_path: Path,
     dev_threshold: float,
     avgdev_threshold: float,
@@ -177,20 +209,36 @@ def search(
 
     Runs a two-phase pipeline: fingerprint pre-screening followed by greedy
     nearest-neighbour fine matching. Results are ranked by atom count
-    (descending) then average deviation (ascending).
+    (descending) then average deviation (ascending). ``--formula`` is
+    mandatory: no fragment with as many heavy atoms as the molecule (counted
+    from its SMILES) is ever returned.
 
     \b
     Examples:
-        ailsa fragment search --shifts "155.08,151.58,130.2"
+        ailsa fragment search --shifts "155.08,151.58,130.2" --formula C10H14O2
 
-        ailsa fragment search --shifts "128.0,130.5,199.1" --format text
+        ailsa fragment search --shifts "128.0,130.5,199.1" --formula C10H14O2 --format text
 
-        ailsa fragment search --shifts "128.0,130.5" --verbose --top 10
+        ailsa fragment search --shifts "128.0,130.5" --formula C10H14O2 --verbose --top 10
     """
     # PKG-05: an explicit --db is honoured as given; the default picks up an
     # existing legacy-named fragments database in place of the new default.
     if click.get_current_context().get_parameter_source("db_path") == ParameterSource.DEFAULT:
         db_path = find_default_fragments_db()
+        env_err = _env_db_error(db_path)
+        if env_err is not None:
+            raise env_err
+
+    # Molecule size from the formula (every element except H)
+    try:
+        formula_counts = parse_formula(formula)
+    except ValueError as e:
+        raise click.BadParameter(str(e), param_hint="--formula") from e
+    molecule_heavy = sum(n for el, n in formula_counts.items() if el != "H")
+    if molecule_heavy < 1:
+        raise click.BadParameter(
+            "formula has no heavy atoms", param_hint="--formula"
+        )
 
     # Parse shifts
     try:
@@ -225,9 +273,22 @@ def search(
             max_results=max_results,
             min_atom_count=min_atom_count,
             verbose=verbose,
+            max_heavy_atoms=molecule_heavy,
         )
         prescreening_count = searcher.prescreening_count
         fine_match_count = searcher.fine_match_count
+        dropped_too_large = searcher.dropped_too_large
+        dropped_unparseable = searcher.dropped_unparseable
+
+    for m in matches:
+        if m.heavy_atoms is None or m.heavy_atoms >= molecule_heavy:
+            raise click.ClickException(
+                f"fragment size guard violated for fragment {m.ssc_id}"
+            )
+
+    def _fraction(m: SSCMatch) -> float:
+        assert m.heavy_atoms is not None
+        return round(m.heavy_atoms / molecule_heavy, 3)
 
     # Build DEFF commands (double quotes required by LSD 3.4.9)
     # NOTE: Multi-fragment output uses F1..Fn. For CASE workflow, use ailsa fragment to-lsd
@@ -247,12 +308,22 @@ def search(
 
     # Output
     if output_format == "json":
+        fragment_dicts = []
+        for m in matches:
+            d = m.model_dump()
+            d["heavy_atom_fraction"] = _fraction(m)
+            fragment_dicts.append(d)
         output = {
             "query_shifts": shift_list,
+            "formula": formula,
+            "molecule_heavy_atoms": molecule_heavy,
+            "heavy_atom_fraction": _fraction(matches[0]) if matches else None,
+            "dropped_too_large": dropped_too_large,
+            "dropped_unparseable": dropped_unparseable,
             "prescreening_count": prescreening_count,
             "fine_match_count": fine_match_count,
             "result_count": len(matches),
-            "fragments": [m.model_dump() for m in matches],
+            "fragments": fragment_dicts,
             "deff_commands": deff_commands,
             "fexp_command": fexp_command,
         }
@@ -263,12 +334,13 @@ def search(
             f"Fragment search results ({len(matches)} fragments"
             f" from {fine_match_count} candidates):"
         )
+        click.echo(f"Molecule {formula}: {molecule_heavy} heavy atoms; fragments have fewer")
         click.echo()
         if matches:
             click.echo(f" {'Rank':>4}  {'Atoms':>5}  {'AVGDEV':>6}  SMILES")
             for m in matches:
                 click.echo(
-                    f" {m.rank:>4}  {m.atom_count:>5}  {m.avg_deviation:>6.2f}"
+                    f" {m.rank:>4}  {m.heavy_atoms:>5}  {m.avg_deviation:>6.2f}"
                     f"  {m.smiles}"
                 )
             click.echo()

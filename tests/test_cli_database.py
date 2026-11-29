@@ -165,6 +165,7 @@ def isolated_cwd(tmp_path, monkeypatch):
     lucy-ng-derep.db / 605 MB lucy-ng-fragments.db on this machine.
     """
     monkeypatch.delenv("LUCY_DATABASE", raising=False)
+    monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE", raising=False)
     monkeypatch.chdir(tmp_path)
     home = tmp_path / "home"
     home.mkdir()
@@ -353,7 +354,7 @@ class TestFragmentDualFilename:
 
         runner = CliRunner()
         result = runner.invoke(
-            cli, ["fragment", "search", "--shifts", "128.0,130.5"]
+            cli, ["fragment", "search", "--shifts", "128.0,130.5", "--formula", "C10H14O2"]
         )
 
         assert result.exit_code == 0
@@ -371,7 +372,7 @@ class TestFragmentDualFilename:
 
         runner = CliRunner()
         result = runner.invoke(
-            cli, ["fragment", "search", "--shifts", "128.0,130.5"]
+            cli, ["fragment", "search", "--shifts", "128.0,130.5", "--formula", "C10H14O2"]
         )
 
         assert result.exit_code == 0, result.output
@@ -402,3 +403,101 @@ class TestFragmentDualFilename:
         assert result.exit_code == 0, result.output
         assert "Fragment DB total SSCs: 0" in result.output
         assert not (ref / "ailsa-fragments.db").exists()
+
+
+class TestFragmentSearchGuard:
+    """Mandatory --formula, size fields and LUCY_FRAGMENTS_DATABASE."""
+
+    @staticmethod
+    def _populated(path: Path) -> None:
+        from ailsa.fragments import SSCRecord
+        from ailsa.fragments.fingerprint import shifts_to_fingerprint
+
+        shifts = [128.0, 130.5]
+        rec = SSCRecord(
+            smiles="CCC",
+            atom_count=2,
+            shift_list=shifts,
+            avg_shift=129.25,
+            min_shift=128.0,
+            max_shift=130.5,
+            bitset=shifts_to_fingerprint(shifts),
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with FragmentDatabaseManager(path) as db:
+            db.create_tables()
+            db.insert_ssc_batch([rec])
+
+    def test_formula_required(self, isolated_cwd) -> None:
+        result = CliRunner().invoke(
+            cli, ["fragment", "search", "--shifts", "128.0,130.5"]
+        )
+        assert result.exit_code == 2
+        assert "--formula" in result.output
+
+    def test_bad_formula(self, isolated_cwd) -> None:
+        result = CliRunner().invoke(
+            cli,
+            ["fragment", "search", "--shifts", "128.0", "--formula", "not-a-formula"],
+        )
+        assert result.exit_code == 2
+
+    def test_empty_db_fields(self, isolated_cwd) -> None:
+        ref = isolated_cwd / "data" / "reference"
+        ref.mkdir(parents=True)
+        with FragmentDatabaseManager(ref / "ailsa-fragments.db") as db:
+            db.create_tables()
+        result = CliRunner().invoke(
+            cli,
+            ["fragment", "search", "--shifts", "128.0,130.5", "--formula", "C10H14O2"],
+        )
+        assert result.exit_code == 0, result.output
+        out = json.loads(result.output)
+        assert out["formula"] == "C10H14O2"
+        assert out["molecule_heavy_atoms"] == 12
+        assert out["heavy_atom_fraction"] is None
+        assert out["dropped_too_large"] == 0
+        assert out["dropped_unparseable"] == 0
+
+    def test_fraction_fields(self, isolated_cwd) -> None:
+        self._populated(isolated_cwd / "data" / "reference" / "ailsa-fragments.db")
+        result = CliRunner().invoke(
+            cli,
+            [
+                "fragment", "search", "--shifts", "128.0,130.5",
+                "--formula", "C10H14O2", "--min-atoms", "1",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        out = json.loads(result.output)
+        assert out["result_count"] == 1
+        for frag in out["fragments"]:
+            assert frag["heavy_atoms"] < out["molecule_heavy_atoms"]
+            assert frag["heavy_atom_fraction"] == round(frag["heavy_atoms"] / 12, 3)
+        assert out["heavy_atom_fraction"] == out["fragments"][0]["heavy_atom_fraction"]
+
+    def test_env_var_used(self, isolated_cwd, monkeypatch) -> None:
+        db = isolated_cwd / "elsewhere" / "frag.db"
+        self._populated(db)
+        monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(db))
+        info = CliRunner().invoke(cli, ["fragment", "info"])
+        assert info.exit_code == 0 and str(db) in info.output
+        result = CliRunner().invoke(
+            cli,
+            [
+                "fragment", "search", "--shifts", "128.0,130.5",
+                "--formula", "C10H14O2", "--min-atoms", "1",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.output)["result_count"] == 1
+
+    def test_env_var_missing_no_fallthrough(self, isolated_cwd, monkeypatch) -> None:
+        self._populated(isolated_cwd / "data" / "reference" / "ailsa-fragments.db")
+        monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(isolated_cwd / "nope.db"))
+        result = CliRunner().invoke(
+            cli,
+            ["fragment", "search", "--shifts", "128.0,130.5", "--formula", "C10H14O2"],
+        )
+        assert result.exit_code != 0
+        assert "LUCY_FRAGMENTS_DATABASE" in result.output

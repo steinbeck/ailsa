@@ -27,6 +27,7 @@ class _FakeCompletedProcess:
 def isolated(tmp_path, monkeypatch):
     """Isolate LUCY_DATABASE, cwd, Path.home() and subprocess.run (mdfind)."""
     monkeypatch.delenv("LUCY_DATABASE", raising=False)
+    monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE", raising=False)
     monkeypatch.chdir(tmp_path)
     home = tmp_path / "home"
     home.mkdir()
@@ -204,3 +205,33 @@ class TestDatabaseFinderDualName:
         new.touch()
 
         assert DatabaseFinder.find_derep_database() == new
+
+
+class TestFindFragmentsDatabase:
+    """LUCY_FRAGMENTS_DATABASE tier."""
+
+    def test_env_valid(self, isolated, monkeypatch) -> None:
+        tmp, _ = isolated
+        db = tmp / "x" / "frag.db"
+        db.parent.mkdir()
+        db.write_bytes(b"")
+        monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(db))
+        assert DatabaseFinder.find_fragments_database() == db
+
+    def test_env_missing_returns_none(self, isolated, monkeypatch) -> None:
+        tmp, _ = isolated
+        ref = tmp / "data" / "reference"
+        ref.mkdir(parents=True)
+        (ref / "ailsa-fragments.db").write_bytes(b"")
+        monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(tmp / "nope.db"))
+        assert DatabaseFinder.find_fragments_database() is None
+
+    def test_env_unset_uses_tiers(self, isolated, monkeypatch) -> None:
+        tmp, _ = isolated
+        monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE", raising=False)
+        ref = tmp / "data" / "reference"
+        ref.mkdir(parents=True)
+        (ref / "ailsa-fragments.db").write_bytes(b"")
+        assert DatabaseFinder.find_fragments_database() == Path(
+            "data/reference/ailsa-fragments.db"
+        )
