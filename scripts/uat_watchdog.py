@@ -54,6 +54,8 @@ REMOTE_HARNESS = "tests/case-benchmark/blind_case_batch.py"
 REMOTE_HARNESS_TEAM = "tests/case-benchmark/team_driver.py"
 # The current reference DB; the runs get it through LUCY_DATABASE (REMOTE_ENV).
 REMOTE_DB = "/mnt/raid_drive/chris/ailsa-db/ailsa-derep.db"
+# The fragment DB next to it (Plan 108-08 installs it there).
+REMOTE_FRAGMENTS = "/mnt/raid_drive/chris/ailsa-db/ailsa-fragments.db"
 PARITY_ALIAS = BENCH_HOST
 PARITY_STATE = Path.home() / ".local" / "state" / "ailsa-bench" / "parity"
 PARITY_TIMEOUT_S = 240  # above the check's own 180 s bound for the remote leg plus the local leg
@@ -109,6 +111,9 @@ REMOTE_ENV = {
     # The current reference DB; without it the runs fall back to whatever the
     # checkout holds (an old copy on Sheldon).
     "LUCY_DATABASE": REMOTE_DB,
+    # Runs use the fragment DB (owner decision); the team driver forwards every
+    # *_DATABASE key, and the lookup fails loudly if this path is wrong.
+    "LUCY_FRAGMENTS_DATABASE": REMOTE_FRAGMENTS,
     # Lockout (a no-op today, the key is no longer on Sheldon): the harness
     # would physically move these files to
     # CASE_STASH_DIR for the batch and restore them in a finally. That is why
@@ -1108,7 +1113,8 @@ def parity_preflight(args, claude_bin: str | None = None) -> Path:
     local_ailsa = shutil.which("ailsa") or str(Path(sys.executable).parent / "ailsa")
     cmd = [local_ailsa, "parity", "check", "--remote", PARITY_ALIAS,
            "--remote-ailsa", REMOTE_REPO + "/.venv/bin/ailsa",
-           "--remote-database", REMOTE_DB, "--remote-claude-bin", remote_bin,
+           "--remote-database", REMOTE_DB,
+           "--remote-fragments", REMOTE_FRAGMENTS, "--remote-claude-bin", remote_bin,
            "--format", "json"]
     if getattr(args, "local_database", None):
         cmd += ["--database", args.local_database]

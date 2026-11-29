@@ -933,6 +933,11 @@ def test_launch_exports_the_current_reference_database(monkeypatch, route):
     cmd = _launch_cmd(mod, monkeypatch, route=route, agents_file="/x/a.json",
                       fence_file="/x/f.txt")
     assert f"export LUCY_DATABASE={mod.REMOTE_DB};" in cmd
+    assert mod.REMOTE_FRAGMENTS == "/mnt/raid_drive/chris/ailsa-db/ailsa-fragments.db"
+    assert (
+        "export LUCY_FRAGMENTS_DATABASE=/mnt/raid_drive/chris/ailsa-db/ailsa-fragments.db;"
+        in cmd
+    )
 
 
 def test_parity_preflight_uses_the_database_the_runs_use(monkeypatch, tmp_path):
@@ -941,6 +946,7 @@ def test_parity_preflight_uses_the_database_the_runs_use(monkeypatch, tmp_path):
     mod.parity_preflight(_parity_args())
     cmd = seen["cmd"]
     assert cmd[cmd.index("--remote-database") + 1] == mod.REMOTE_DB
+    assert cmd[cmd.index("--remote-fragments") + 1] == mod.REMOTE_FRAGMENTS
 
 
 def test_launch_defaults_equal_the_benchmark_environment(monkeypatch):
