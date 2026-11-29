@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-11-28T22:47:21.879Z"
-last_activity: 2026-11-28
+last_updated: "2026-11-29T10:32:27.172Z"
+last_activity: 2026-11-29
 progress:
   total_phases: 11
   completed_phases: 5
   total_plans: 73
-  completed_plans: 69
+  completed_plans: 70
   percent: 45
 ---
 
@@ -25,13 +25,13 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 107 (evaluation-bench-and-team-mode-spike) — EXECUTING
-Plan: 7 of 10
+Plan: 8 of 10
 Status: Ready to execute
   the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-11-28
+Last activity: 2026-11-29
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -1251,7 +1251,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-11-28T22:47:18.364Z
+Last session: 2026-11-29T10:32:22.992Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106

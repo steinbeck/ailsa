@@ -491,7 +491,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 107-07-PLAN.md — Sheldon gate, first real parity check, Claude Code version check, smoke runs of both routes
+- [x] 107-07-PLAN.md — Sheldon gate, first real parity check, Claude Code version check, smoke runs of both routes
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -568,7 +568,7 @@ Plans:
 | 105. Documentation and outside face | 10/10 | Complete   | 2026-10-14 |
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
-| 107. Evaluation bench and team-mode spike | 6/10 | In Progress|  |
+| 107. Evaluation bench and team-mode spike | 7/10 | In Progress|  |
 | 108. Foundation | 0/? | Not started | - |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
