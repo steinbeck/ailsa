@@ -235,7 +235,11 @@ In a run started with permission prompts off, a synchronous PreToolUse hook (mat
 the line `export AILSA_AGENT_ID=<agent id>` before the agent's command (`main` for the
 coordinator). The `ailsa` tools stamp that id on every event they write, so solver rounds,
 rankings, identity checks and peak lists carry the agent that ran them. The shell record strips
-the line again, so the recorded command is the one the agent typed. The hook never decides a
+the hook's own line again (exactly the line the hook wrote for that call, nothing else), so the
+recorded command is the one the agent typed. The hook prepends its line even when the agent's
+command already sets `AILSA_AGENT_ID` itself; such a self-set id stays visible in the shell
+record, and the mechanics report counts these commands and labels the attribution
+`self_asserted`, because a recorded id may then be one the agent chose. The hook never decides a
 permission: a call that would prompt still prompts, and in sessions with permission prompts, or
 outside a run, it does nothing. There a tool event's agent is only inferred from the
 neighbouring shell event, and the mechanics report counts recorded, inferred and unattributed

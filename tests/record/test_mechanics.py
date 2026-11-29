@@ -371,6 +371,32 @@ def test_attribution_is_labelled(tmp_path: Path) -> None:
     assert tools["by_agent"]["lsd-engineer"]["shell"] == 1
 
 
+def test_self_asserted_agent_id_is_flagged(tmp_path: Path) -> None:
+    """A shell command that sets AILSA_AGENT_ID itself makes the recorded ids untrustworthy."""
+    run = build_fixture_record(tmp_path / "self")
+    aid = IDS["ailsa-lsd-engineer"]
+    add(run, "agent.spawned", {"agent_id": aid, "agent_type": "ailsa-lsd-engineer"})
+    shell_actor = {"kind": "hook", "name": "claude-code", "agent_id": aid}
+    add(
+        run,
+        "tool.shell",
+        {
+            "command": "export AILSA_AGENT_ID=main\nailsa lsd run x.lsd",
+            "response_bytes": 1,
+            "response_sha256": "0",
+        },
+        shell_actor,
+    )
+    _tool(run, ["lsd", "run"], 0, 3, "main")
+    tools = mechanics(run)["tools"]
+    assert tools["agent_id_overrides"] == 1
+    assert tools["attribution"] == "self_asserted"
+    clean = build_fixture_record(tmp_path / "clean")
+    _tool(clean, ["lsd", "run"], 0, 3, "main")
+    tools = mechanics(clean)["tools"]
+    assert tools["agent_id_overrides"] == 0 and tools["attribution"] == "recorded"
+
+
 def test_tokens_dedup(tmp_path: Path) -> None:
     run = build_fixture_record(tmp_path / "tok")
     lines = [

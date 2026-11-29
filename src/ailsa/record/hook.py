@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import shlex
 import sys
 from datetime import datetime, timezone
@@ -61,32 +60,46 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
 Mapped = tuple[str, dict[str, Any], dict[str, Any]]
 
 AGENT_PREFIX = "export AILSA_AGENT_ID="
-_PREFIX_LINE = re.compile(r"\Aexport AILSA_AGENT_ID=[^\n]*\n")
+
+
+def _hook_line(data: dict[str, Any]) -> str | None:
+    """The exact line PreToolUse puts before a Bash command of this payload, or None.
+
+    None when the hook would not rewrite the call (another tool, permission prompts on, an
+    invalid agent id).
+    """
+    from ailsa.record.log import AGENT_ID_RE
+
+    if data.get("tool_name") != "Bash" or data.get("permission_mode") != "bypassPermissions":
+        return None
+    agent_id = data.get("agent_id") or "main"
+    if not isinstance(agent_id, str) or not AGENT_ID_RE.fullmatch(agent_id):
+        return None
+    return AGENT_PREFIX + shlex.quote(agent_id) + "\n"
 
 
 def pre_tool_use_output(data: dict[str, Any]) -> dict[str, Any] | None:
     """The PreToolUse output that prepends the agent id to a Bash command, or None.
 
     Only in a bound, unfinished run with permission prompts off. The output carries no
-    permission decision: a call that would prompt still prompts.
+    permission decision: a call that would prompt still prompts. The line is prepended even
+    when the agent's command already sets ``AILSA_AGENT_ID`` itself: the hook's line comes
+    first, so an id the agent asserts stays visible in the shell record (PostToolUse strips
+    only the hook's own line) and the mechanics report flags it.
     """
-    from ailsa.record.log import AGENT_ID_RE
-
-    if data.get("tool_name") != "Bash" or data.get("permission_mode") != "bypassPermissions":
+    line = _hook_line(data)
+    if line is None:
         return None
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
         return None
     command = tool_input.get("command")
-    if not isinstance(command, str) or not command or command.startswith(AGENT_PREFIX):
-        return None
-    agent_id = data.get("agent_id") or "main"
-    if not isinstance(agent_id, str) or not AGENT_ID_RE.fullmatch(agent_id):
+    if not isinstance(command, str) or not command:
         return None
     run_dir = _bound_run(data.get("session_id"), data.get("cwd"))
     if run_dir is None or (run_dir / FINISHED).exists():
         return None
-    new_command = AGENT_PREFIX + shlex.quote(agent_id) + "\n" + command
+    new_command = line + command
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
@@ -113,9 +126,16 @@ def _text_of(tool_input: dict[str, Any]) -> str:
     return ""
 
 
-def _strip_prefix(command: Any) -> Any:
-    """Drop the injected agent-id line so the record shows the agent's own command."""
-    return _PREFIX_LINE.sub("", command, count=1) if isinstance(command, str) else command
+def _strip_prefix(command: Any, data: dict[str, Any]) -> Any:
+    """Drop the hook's own agent-id line so the record shows the agent's own command.
+
+    Only the exact line PreToolUse produced for this payload is removed, never a line the
+    agent wrote itself (that one is evidence of a self-asserted id and stays in the record).
+    """
+    line = _hook_line(data)
+    if isinstance(command, str) and line is not None and command.startswith(line):
+        return command[len(line) :]
+    return command
 
 
 def _post_tool_use(data: dict[str, Any]) -> list[Mapped]:
@@ -130,7 +150,9 @@ def _post_tool_use(data: dict[str, Any]) -> list[Mapped]:
             (
                 "tool.shell",
                 {
-                    "command": _cap(_strip_prefix(tool_input.get("command", "")), COMMAND_CAP),
+                    "command": _cap(
+                        _strip_prefix(tool_input.get("command", ""), data), COMMAND_CAP
+                    ),
                     "response_bytes": len(blob),
                     "response_sha256": hashlib.sha256(blob).hexdigest(),
                 },

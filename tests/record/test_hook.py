@@ -464,7 +464,6 @@ def test_pre_tool_use_main_agent_id(new_run, monkeypatch):
         {"tool_input": {"command": 5}},
         {"agent_id": "bad id;x"},
         {"agent_id": "main\n"},
-        {"tool_input": {"command": "export AILSA_AGENT_ID=main\nls"}},
     ],
 )
 def test_pre_tool_use_declines(new_run, monkeypatch, over):
@@ -473,6 +472,19 @@ def test_pre_tool_use_declines(new_run, monkeypatch, over):
     _, run = new_run
     monkeypatch.setenv("AILSA_RUN_DIR", str(run))
     assert pre_tool_use_output(_pre(**over)) is None
+
+
+def test_pre_tool_use_prepends_even_before_an_agent_written_id(new_run, monkeypatch):
+    """An agent that writes the export line itself does not skip the rewrite: the hook's line
+    comes first, and the agent's own line stays visible in the shell record."""
+    from ailsa.record.hook import pre_tool_use_output
+
+    _, run = new_run
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run))
+    out = pre_tool_use_output(_pre(command="export AILSA_AGENT_ID=main\nls"))
+    assert out["hookSpecificOutput"]["updatedInput"]["command"] == (
+        "export AILSA_AGENT_ID=alsd-engineer-0f3a\nexport AILSA_AGENT_ID=main\nls"
+    )
 
 
 def test_pre_tool_use_declines_outside_run(tmp_path, monkeypatch):
@@ -521,6 +533,35 @@ def test_post_tool_use_strips_injected_prefix(new_run, tmp_path):
     run_hook(data, run, tmp_path)
     (ev,) = events_of(run, "tool.shell")
     assert ev["payload"]["command"] == "ls -l"
+
+
+@pytest.mark.parametrize(
+    ("over", "command", "recorded"),
+    [
+        # The hook would have written the specialist's id: a line naming "main" is the agent's.
+        (
+            {"agent_id": "alsd-engineer-0f3a"},
+            "export AILSA_AGENT_ID=main\nls",
+            "export AILSA_AGENT_ID=main\nls",
+        ),
+        # The hook's own line goes, the agent's line after it stays.
+        (
+            {"agent_id": "alsd-engineer-0f3a"},
+            "export AILSA_AGENT_ID=alsd-engineer-0f3a\nexport AILSA_AGENT_ID=main\nls",
+            "export AILSA_AGENT_ID=main\nls",
+        ),
+        # With permission prompts on the hook rewrites nothing, so nothing is the hook's.
+        ({"permission_mode": "default"}, "export AILSA_AGENT_ID=main\nls",
+         "export AILSA_AGENT_ID=main\nls"),
+    ],
+)
+def test_post_tool_use_strips_only_the_hooks_own_line(over, command, recorded):
+    data = load("post_tool_use_bash")
+    data.update(over)
+    data["tool_input"]["command"] = command
+    ((etype, payload, _),) = map_hook_event(data)
+    assert etype == "tool.shell"
+    assert payload["command"] == recorded
 
 
 def test_post_tool_use_keeps_other_commands(new_run, tmp_path):

@@ -384,6 +384,8 @@ USAGE_FIELDS = (
     ("cache_read", "cache_read_input_tokens"),
 )
 INFER_WINDOW = 3
+# A shell command that sets the agent id itself (the hook's own line is stripped from the record).
+AGENT_ID_ASSIGNMENT = "AILSA_AGENT_ID="
 
 
 def _words(argv: Any) -> list[str]:
@@ -418,6 +420,7 @@ def _tools(
     warnings: dict[str, int] = {}
     invoked = usable = negative = 0
     recorded = inferred = unattributed = 0
+    overrides = 0
 
     def bad(label: str, reason: str) -> None:
         unusable[reason] = unusable.get(reason, 0) + 1
@@ -431,6 +434,8 @@ def _tools(
             warnings[code] = warnings.get(code, 0) + 1
         elif typ == "tool.shell":
             row(_agent_label(_actor(ev).get("agent_id"), t))["shell"] += 1
+            if AGENT_ID_ASSIGNMENT in str(p.get("command") or ""):
+                overrides += 1
         elif typ == "tool.invoked":
             invoked += 1
             words = _words(p.get("argv"))
@@ -476,6 +481,9 @@ def _tools(
         attribution = "inferred"
     else:
         attribution = "mixed" if kinds else "none"
+    if overrides and recorded:
+        # An agent set its own id at least once: a recorded id may be one it asserted.
+        attribution = "self_asserted"
     return {
         "invoked": invoked,
         "usable": usable,
@@ -487,6 +495,7 @@ def _tools(
         "recorded_count": recorded,
         "inferred_count": inferred,
         "unattributed_count": unattributed,
+        "agent_id_overrides": overrides,
         "warnings_by_code": dict(sorted(warnings.items())),
     }
 
@@ -735,6 +744,7 @@ def render_markdown(report: dict[str, Any]) -> str:
                 f"{tools.get('recorded_count')} / {tools.get('inferred_count')} / "
                 f"{tools.get('unattributed_count')}",
             ),
+            ("agent ids set by the agent itself", tools.get("agent_id_overrides")),
             ("warnings by code", json.dumps(tools.get("warnings_by_code") or {})),
         ]
     )
