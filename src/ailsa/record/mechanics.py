@@ -9,6 +9,7 @@ Standard library only (plus the other record modules).
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -324,19 +325,23 @@ def _input(events: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _models(manifest: dict[str, Any], t: Tables) -> dict[str, Any]:
+    """Model per agent label; ``all_actual`` keeps the model of every agent under that label
+    (several spawns of one specialist type), None for an agent that reported none."""
     out: dict[str, Any] = {}
     for key, entry in sorted((manifest.get("agents") or {}).items()):
         if not isinstance(entry, dict):
             continue
         label = "main" if key == "main" else _agent_label(key, t)
-        out.setdefault(
+        row = out.setdefault(
             label,
             {
                 "requested": entry.get("requested"),
                 "actual": entry.get("actual"),
                 "source": entry.get("source"),
+                "all_actual": [],
             },
         )
+        row["all_actual"].append(entry.get("actual"))
     return out
 
 
@@ -646,6 +651,26 @@ def _scan_transcripts(run_dir: Path, events: list[dict[str, Any]], t: Tables) ->
     return {"tokens": tokens, "harness_errors": harness_errors}
 
 
+def _models_as_requested(report: dict[str, Any], expect_model: str) -> bool | None:
+    """Every agent ran exactly ``expect_model`` (a bracket suffix such as ``[1m]`` allowed).
+
+    No prefix match: ``claude-opus-5`` must not accept ``claude-opus-5-5``. False when any
+    agent ran another model; None when there is no model evidence or any agent reported none.
+    """
+    pattern = re.compile(re.escape(expect_model) + r"(\[[^\]]*\])?")
+    values: list[Any] = []
+    for m in (report.get("models") or {}).values():
+        if not isinstance(m, dict):
+            continue
+        every = m.get("all_actual")
+        values += list(every) if isinstance(every, list) else [m.get("actual")]
+    if any(v and not pattern.fullmatch(str(v)) for v in values):
+        return False
+    if not values or any(not v for v in values):
+        return None
+    return True
+
+
 def team_gate(
     report: dict[str, Any],
     post: dict[str, Any] | None,
@@ -729,14 +754,7 @@ def team_gate(
         "hooks_recorded": (hooks.get("recorded") is True) if hooks else None,
     }
     if expect_model:
-        actual = [
-            str(m.get("actual"))
-            for m in (report.get("models") or {}).values()
-            if isinstance(m, dict) and m.get("actual")
-        ]
-        criteria["models_as_requested"] = (
-            all(a == expect_model or a.startswith(expect_model) for a in actual) if actual else None
-        )
+        criteria["models_as_requested"] = _models_as_requested(report, expect_model)
     missing = [k for k, v in criteria.items() if v is None]
     return {
         "pass": all(v is True for v in criteria.values()),

@@ -276,6 +276,7 @@ def test_models(tmp_path: Path) -> None:
         "requested": "m-req",
         "actual": "m-sub",
         "source": "transcript",
+        "all_actual": ["m-sub"],
     }
 
 
@@ -666,12 +667,51 @@ def test_team_gate_models_and_sigkill(tmp_path: Path) -> None:
         {"agent": "main", "requested": "m", "actual": "model-x-1", "source": "transcript"},
     )
     finish(run, {"kind": "tool", "name": "ailsa run close"})
-    gate = team_gate(mechanics(run), GOOD_POST, expect_model="model-x")
-    assert gate["criteria"]["models_as_requested"] is True
+    gate = team_gate(mechanics(run), GOOD_POST, expect_model="model-x-1")
+    assert gate["criteria"]["models_as_requested"] is None  # four specialists without a model
     gate = team_gate(mechanics(run), GOOD_POST, expect_model="other")
     assert gate["criteria"]["models_as_requested"] is False
     gate = team_gate(mechanics(run), {**GOOD_POST, "exit_path": "sigkill"})
     assert gate["criteria"]["clean_exit"] is False
+
+
+def _models_run(tmp_path: Path, name: str, actual: dict[str, str | None]) -> Path:
+    run = build_fixture_record(tmp_path / name)
+    for agent, model in actual.items():
+        if agent != "main":
+            add(run, "agent.spawned", {"agent_id": agent, "agent_type": "ailsa-nmr-chemist"})
+        if model is not None:
+            add(
+                run,
+                "agent.model_reported",
+                {"agent": agent, "requested": None, "actual": model, "source": "transcript"},
+            )
+    return run
+
+
+def test_expect_model_is_an_exact_match(tmp_path: Path) -> None:
+    """Telling 5 from 5.5 is the point: a prefix must not match a longer model id."""
+    exact = _models_run(tmp_path, "m1", {"main": "claude-opus-5-5", "anmr-1": "claude-opus-5-5"})
+    assert team_gate(mechanics(exact), GOOD_POST, expect_model="claude-opus-5-5")[
+        "criteria"]["models_as_requested"] is True
+    assert team_gate(mechanics(exact), GOOD_POST, expect_model="claude-opus-5")[
+        "criteria"]["models_as_requested"] is False
+    bracket = _models_run(tmp_path, "m2", {"main": "claude-opus-5-5[1m]"})
+    assert team_gate(mechanics(bracket), GOOD_POST, expect_model="claude-opus-5-5")[
+        "criteria"]["models_as_requested"] is True
+
+
+def test_expect_model_flags_an_agent_without_a_model(tmp_path: Path) -> None:
+    # Two spawns of one specialist type: the second never reported a model.
+    run = _models_run(
+        tmp_path, "m3", {"main": "claude-opus-5-5", "anmr-1": "claude-opus-5-5", "anmr-2": None}
+    )
+    gate = team_gate(mechanics(run), GOOD_POST, expect_model="claude-opus-5-5")
+    assert gate["criteria"]["models_as_requested"] is None
+    assert "models_as_requested" in gate["missing"]
+    wrong = _models_run(tmp_path, "m4", {"main": "claude-opus-5-5", "anmr-1": "other", "x": None})
+    gate = team_gate(mechanics(wrong), GOOD_POST, expect_model="claude-opus-5-5")
+    assert gate["criteria"]["models_as_requested"] is False  # a wrong model outweighs a gap
 
 
 # ------------------------------------------------------------------------ rendering

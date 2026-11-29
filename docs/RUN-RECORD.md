@@ -222,8 +222,10 @@ nudges within the cap; resumes within the cap; direct messages between specialis
 verify` clean; a clean exit (after `/exit` too, the launcher must have ended with code 0); no
 leftover processes; the report is complete (no report section failed and the hook lost no
 event, since a lost permission request would otherwise read as no wait); the hooks recorded the
-session; models as requested (`--expect-model`). A report section that failed counts as missing
-evidence, never as zero. The
+session; models as requested (`--expect-model`, an exact model id, only a bracket suffix such
+as `[1m]` is accepted, so `claude-opus-5` does not accept `claude-opus-5-5`; every agent,
+including each spawn of a specialist, must have reported a model). A report section that failed
+counts as missing evidence, never as zero. The
 defaults are `--max-nudges 0 --max-resumes 0`, the strict reading: a run that needed a driver
 nudge or an automatic resume does not pass, although the driver and the runner may still nudge or
 resume to rescue it. For a headless run whose agent sealed the record itself, the launcher cannot
