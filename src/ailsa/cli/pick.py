@@ -13,6 +13,9 @@ from ailsa.processing import (
 from ailsa.readers import BrukerReader
 
 
+NO_PEAKS_MESSAGE = "no peaks above threshold"
+
+
 @click.group()
 def pick() -> None:
     """Peak picking from spectra."""
@@ -266,9 +269,16 @@ def pick_2d(path: str, threshold: float, output_format: str) -> None:
                 for p in peaks.peaks
             ],
         }
+        if not peaks.peaks:
+            data["message"] = NO_PEAKS_MESSAGE
         if pick_ref:
             data["pick_id"] = pick_ref
         click.echo(json.dumps(data, indent=2))
+    elif not peaks.peaks:
+        click.echo(
+            f"No peaks above threshold in {spectrum.experiment_type} "
+            f"(threshold {threshold})."
+        )
     else:
         click.echo(f"Found {len(peaks.peaks)} peaks in {spectrum.experiment_type}:")
         for p in sorted(peaks.peaks, key=lambda x: (-x.f1_position, x.f2_position)):
@@ -338,9 +348,16 @@ def pick_hsqc(path: str, threshold: float, output_format: str) -> None:
                 for p in peaks.peaks
             ],
         }
+        if not peaks.peaks:
+            data["message"] = NO_PEAKS_MESSAGE
         if pick_ref:
             data["pick_id"] = pick_ref
         click.echo(json.dumps(data, indent=2))
+    elif not peaks.peaks:
+        click.echo(
+            f"No peaks above threshold in {spectrum.experiment_type} "
+            f"(threshold {threshold})."
+        )
     else:
         edit_note = (
             "multiplicity-edited" if multiplicity_edited else "not multiplicity-edited"
@@ -441,9 +458,13 @@ def pick_hmbc(
                 for p in peaks.peaks
             ],
         }
+        if not peaks.peaks:
+            data["message"] = NO_PEAKS_MESSAGE
         if pick_ref:
             data["pick_id"] = pick_ref
         click.echo(json.dumps(data, indent=2))
+    elif not peaks.peaks:
+        click.echo(f"No peaks above threshold in {spectrum.experiment_type}.")
     else:
         mode = f"SNR floor k={snr_floor_used}" if use_snr else "fraction-of-max"
         click.echo(

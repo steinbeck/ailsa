@@ -193,3 +193,39 @@ class TestSpectrum2DHelpers:
         # Test with last ppm value
         last_ppm = float(spectrum.f1_ppm_scale[-1])
         assert spectrum.f1_ppm_to_index(last_ppm) == len(spectrum.f1_ppm_scale) - 1
+
+
+class TestEmptyResult:
+    """No point above the threshold yields zero peaks instead of an IndexError."""
+
+    @staticmethod
+    def _noise_spectrum():  # type: ignore[no-untyped-def]
+        import numpy as np
+
+        from ailsa.models import Spectrum2D
+
+        rng = np.random.default_rng(0)
+        return Spectrum2D(
+            data=rng.normal(0.0, 1.0, (64, 64)),
+            f1_ppm_scale=np.linspace(160.0, 0.0, 64),
+            f2_ppm_scale=np.linspace(10.0, 0.0, 64),
+            f1_nucleus="13C",
+            f2_nucleus="1H",
+            experiment_type="HSQC",
+            frequency=500.0,
+        )
+
+    def test_positive_only(self) -> None:
+        spectrum = self._noise_spectrum()
+        peaks = PeakPicker2D.pick_peaks(spectrum, snr_floor=1e9)
+        assert peaks.peaks == []
+
+    def test_with_negative(self) -> None:
+        spectrum = self._noise_spectrum()
+        peaks = PeakPicker2D.pick_peaks(spectrum, snr_floor=1e9, detect_negative=True)
+        assert peaks.peaks == []
+
+    def test_normal_spectrum_unchanged(self) -> None:
+        spectrum = BrukerReader.read_2d(IBUPROFEN_HSQC)
+        peaks = PeakPicker2D.pick_peaks(spectrum, threshold=0.05)
+        assert len(peaks.peaks) >= 5

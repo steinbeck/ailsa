@@ -23,3 +23,11 @@ and JSON output, and — inside a run — a peak-pick artefact with an empty pea
 
 Fail loud but not with a traceback: the agents must be able to tell "no peaks above threshold"
 from a reader or file error.
+
+## Resolution
+
+Closed by Plan 108-05 (2026-11-29). `_pick_table` in `peak_picker_2d.py` now guards both
+`ng.peakpick.pick` calls and returns an empty list when no point lies beyond the threshold (same
+operators as nmrglue; IndexError is not caught broadly). `ailsa pick 2d|hsqc|hmbc` report
+"no peaks above threshold" (JSON: count 0, `message`; text line), exit 0; reader errors still fail.
+Tests: `TestEmptyResult` in `tests/test_peak_picker_2d.py`, `TestPick2DEmpty` in `tests/test_cli_pick.py`.

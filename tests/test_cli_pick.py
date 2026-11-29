@@ -341,3 +341,53 @@ class TestPickHMBC:
         )
         assert result.exit_code == 0
         assert "Found" in result.output
+
+
+class TestPick2DEmpty:
+    """pick 2d on a spectrum with no cross-peak reports zero peaks, not a traceback."""
+
+    @staticmethod
+    def _flat_spectrum():  # type: ignore[no-untyped-def]
+        from ailsa.models import Spectrum2D
+
+        return Spectrum2D(
+            data=np.zeros((64, 64)),
+            f1_ppm_scale=np.linspace(160.0, 0.0, 64),
+            f2_ppm_scale=np.linspace(10.0, 0.0, 64),
+            f1_nucleus="13C",
+            f2_nucleus="1H",
+            experiment_type="HSQC",
+            frequency=500.0,
+        )
+
+    def test_json_reports_zero_peaks(self, tmp_path, monkeypatch) -> None:
+        from ailsa.cli import pick as pick_module
+
+        spectrum = self._flat_spectrum()
+        monkeypatch.setattr(pick_module.BrukerReader, "read_2d", staticmethod(lambda _p: spectrum))
+        result = CliRunner().invoke(pick, ["2d", str(tmp_path), "--format", "json"])
+        assert result.exit_code == 0, result.output
+        out = json.loads(result.output)
+        assert out["count"] == 0
+        assert out["peaks"] == []
+        assert out["message"] == "no peaks above threshold"
+
+    def test_text_reports_zero_peaks(self, tmp_path, monkeypatch) -> None:
+        from ailsa.cli import pick as pick_module
+
+        spectrum = self._flat_spectrum()
+        monkeypatch.setattr(pick_module.BrukerReader, "read_2d", staticmethod(lambda _p: spectrum))
+        result = CliRunner().invoke(pick, ["2d", str(tmp_path)])
+        assert result.exit_code == 0, result.output
+        assert "no peaks above threshold" in result.output.lower()
+
+    def test_reader_error_stays_a_failure(self, tmp_path, monkeypatch) -> None:
+        from ailsa.cli import pick as pick_module
+
+        def _boom(_p):  # type: ignore[no-untyped-def]
+            raise FileNotFoundError("no such experiment")
+
+        monkeypatch.setattr(pick_module.BrukerReader, "read_2d", staticmethod(_boom))
+        result = CliRunner().invoke(pick, ["2d", str(tmp_path)])
+        assert result.exit_code != 0
+        assert "no peaks above threshold" not in result.output.lower()

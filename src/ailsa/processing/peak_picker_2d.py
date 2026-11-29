@@ -48,6 +48,37 @@ def _compute_2d_noise_sigma(data: "np.ndarray[Any, Any]") -> float:
     return sigma_mad
 
 
+def _pick_table(
+    data: "np.ndarray[Any, Any]",
+    *,
+    pthres: float | None,
+    nthres: float | None,
+    msep: tuple[int, int],
+) -> Any:
+    """Run the nmrglue connected-region picker, returning ``[]`` when nothing qualifies.
+
+    nmrglue 0.12 raises ``IndexError`` inside its table packing when no point
+    lies beyond the threshold. nmrglue compares ``data > pthres`` for positive
+    and ``data < nthres`` for negative picking; the same operators are used here
+    so the guard agrees with the picker. Only this exact "nothing to pick" case
+    is short-circuited; any other error still propagates.
+    """
+    if pthres is not None and not bool(np.any(data > pthres)):
+        return []
+    if nthres is not None and not bool(np.any(data < nthres)):
+        return []
+    return ng.peakpick.pick(
+        data,
+        pthres=pthres,
+        nthres=nthres,
+        msep=msep,
+        algorithm="connected",
+        est_params=True,
+        cluster=True,
+        table=True,
+    )
+
+
 class PeakPicker2D:
     """2D NMR peak picker using nmrglue.
 
@@ -124,15 +155,8 @@ class PeakPicker2D:
             return float(abs(intensity) / sigma) if sigma is not None else None
 
         # Pick positive peaks
-        pos_result = ng.peakpick.pick(
-            data,
-            pthres=abs_threshold,
-            nthres=None,
-            msep=min_separation,
-            algorithm="connected",
-            est_params=True,
-            cluster=True,
-            table=True,
+        pos_result = _pick_table(
+            data, pthres=abs_threshold, nthres=None, msep=min_separation
         )
 
         # Convert to Peak2D objects
@@ -158,15 +182,8 @@ class PeakPicker2D:
 
         # Pick negative peaks if requested
         if detect_negative:
-            neg_result = ng.peakpick.pick(
-                data,
-                pthres=None,
-                nthres=-abs_threshold,
-                msep=min_separation,
-                algorithm="connected",
-                est_params=True,
-                cluster=True,
-                table=True,
+            neg_result = _pick_table(
+                data, pthres=None, nthres=-abs_threshold, msep=min_separation
             )
 
             for row in neg_result:
