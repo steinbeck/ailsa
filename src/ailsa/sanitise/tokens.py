@@ -1,0 +1,174 @@
+"""Names file loading and name matching (bytes in several encodings, and text).
+
+A matcher never hands a matched string back: results carry token numbers (1-based, in
+names-file order) and offsets only, and ``mask`` replaces matches with ``[token K]``.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from pathlib import Path
+
+SEPARATORS = (" ", "_", "-")
+_SPLIT = re.compile(r"[\s_\-]+")
+
+
+class SanitiseUsageError(ValueError):
+    """Bad input to a sanitise command (maps to exit code 2)."""
+
+
+def load_tokens(names_file: Path) -> list[str]:
+    """Read names, one per line; blank lines and ``#`` comments ignored, duplicates removed."""
+    try:
+        raw = Path(names_file).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SanitiseUsageError(f"names file cannot be read ({type(exc).__name__})") from exc
+    tokens: list[str] = []
+    seen: set[str] = set()
+    for line in raw.splitlines():
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        key = text.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        tokens.append(text)
+    if not tokens:
+        raise SanitiseUsageError("names file contains no names")
+    return tokens
+
+
+def _parts(text: str) -> list[str]:
+    parts = [p for p in _SPLIT.split(text.strip()) if p]
+    return parts or [text]
+
+
+def _char_variants(ch: str) -> list[str]:
+    out = [ch]
+    for cand in (ch.lower(), ch.upper(), ch.casefold()):
+        if len(cand) == 1 and cand not in out:
+            out.append(cand)
+    return out
+
+
+def _bytes_char(ch: str, encoding: str) -> bytes:
+    alts: list[bytes] = []
+    for v in _char_variants(ch):
+        try:
+            b = v.encode(encoding)
+        except UnicodeEncodeError:
+            continue
+        if b not in alts:
+            alts.append(b)
+    if not alts:
+        raise UnicodeEncodeError(encoding, ch, 0, 1, "no variant encodable")
+    if len(alts) == 1:
+        return re.escape(alts[0])
+    if all(len(a) == 1 for a in alts):
+        return b"[" + b"".join(re.escape(a) for a in alts) + b"]"
+    return b"(?:" + b"|".join(re.escape(a) for a in alts) + b")"
+
+
+def _bytes_pattern(text: str, encoding: str) -> bytes:
+    sep = b"(?:" + b"|".join(re.escape(s.encode(encoding)) for s in SEPARATORS) + b")?"
+    return sep.join(
+        b"".join(_bytes_char(c, encoding) for c in part) for part in _parts(text)
+    )
+
+
+def _text_pattern(text: str) -> str:
+    sep = "[ _\\-]?"
+    return sep.join("".join(re.escape(c) for c in part) for part in _parts(text))
+
+
+class TokenMatcher:
+    """Case-insensitive, separator-tolerant matcher for a list of names."""
+
+    def __init__(self, tokens: list[str], min_prefix: int | None = None) -> None:
+        if not tokens:
+            raise SanitiseUsageError("no names to match")
+        if min_prefix is not None and min_prefix < 1:
+            raise SanitiseUsageError("--min-prefix must be at least 1")
+        self.tokens = list(tokens)
+        self.min_prefix = min_prefix
+        self._byte_patterns: list[tuple[int, str, re.Pattern[bytes]]] = []
+        self._text_patterns: list[tuple[int, re.Pattern[str]]] = []
+        longest = 1
+        for number, token in enumerate(self.tokens, start=1):
+            forms = [token]
+            if min_prefix is not None and len(token) > min_prefix:
+                prefix = token[:min_prefix].strip(" _-")
+                if prefix:
+                    forms.append(prefix)
+            longest = max(longest, (len(token) + len(_parts(token)) + 1) * 4)
+            self._text_patterns.append(
+                (
+                    number,
+                    re.compile("|".join(_text_pattern(f) for f in forms), re.IGNORECASE),
+                )
+            )
+            encodings = ["utf-8", "utf-16-le", "utf-16-be"]
+            if _latin1_differs(token):
+                encodings.insert(1, "latin-1")
+            for enc in encodings:
+                try:
+                    pat = b"|".join(_bytes_pattern(f, enc) for f in forms)
+                except UnicodeEncodeError:
+                    continue
+                self._byte_patterns.append((number, enc, re.compile(pat)))
+        self.max_pattern_bytes = longest
+
+    def find_bytes(self, data: bytes) -> Iterator[tuple[int, int, str]]:
+        """Yield (offset, token number, encoding) for every match in ``data``."""
+        for number, enc, pat in self._byte_patterns:
+            for m in pat.finditer(data):
+                yield m.start(), number, enc
+
+    def _spans(self, text: str) -> list[tuple[int, int, int]]:
+        found: list[tuple[int, int, int]] = []
+        for number, pat in self._text_patterns:
+            for m in pat.finditer(text):
+                if m.end() > m.start():
+                    found.append((m.start(), m.end(), number))
+        found.sort(key=lambda s: (s[0], -(s[1] - s[0])))
+        merged: list[tuple[int, int, int]] = []
+        for span in found:
+            if merged and span[0] < merged[-1][1]:
+                continue
+            merged.append(span)
+        return merged
+
+    def find_text(self, text: str) -> list[int]:
+        """Token numbers that occur in ``text`` (for path components and member names)."""
+        return sorted({n for _, _, n in self._spans(text)})
+
+    def mask(self, text: str) -> str:
+        """Replace every match with ``[token K]``."""
+        out: list[str] = []
+        pos = 0
+        for start, end, number in self._spans(text):
+            out.append(text[pos:start])
+            out.append(f"[token {number}]")
+            pos = end
+        out.append(text[pos:])
+        return "".join(out)
+
+    def redact(self, text: str, replacement: str = "[REDACTED]") -> str:
+        """Replace every match with a fixed replacement."""
+        out: list[str] = []
+        pos = 0
+        for start, end, _ in self._spans(text):
+            out.append(text[pos:start])
+            out.append(replacement)
+            pos = end
+        out.append(text[pos:])
+        return "".join(out)
+
+
+def _latin1_differs(token: str) -> bool:
+    try:
+        return token.encode("latin-1") != token.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
