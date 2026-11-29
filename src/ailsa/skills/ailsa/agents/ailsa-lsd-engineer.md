@@ -290,11 +290,11 @@ Post to the team via SendMessage:
    `; === END CONSTRAINT INVENTORY ===` delimiters.
 5. Fragment search, at the start of every iteration:
    a. Get the 13C shift list from the NMR chemist's peak assignments.
-   b. Run `ailsa fragment search --shifts "<comma_separated_shifts>" --format json --top 1`.
+   b. Run `ailsa fragment search --shifts "<comma_separated_shifts>" --formula <formula> --format json --top 1`.
    c. Parse the JSON and check `result_count`.
    d. If `result_count` is 0: set deff_fexp to `{"status": "none"}` and go to the next step.
    e. If `result_count` is above 0:
-      - Take the best fragment: `fragments[0].smiles`, `atom_count`, `avg_deviation`.
+      - Take the best fragment: `fragments[0].smiles`, `heavy_atoms`, `avg_deviation`.
       - Run `ailsa fragment to-lsd "<smiles>" --output-dir {work_dir}/iteration_NN/ --format json`.
       - Parse the JSON: `filename`, `deff_command`, `fexp_command`.
       - Set deff_fexp to `{"status": "applied", ...}` with all fields populated.

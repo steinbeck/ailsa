@@ -113,10 +113,11 @@ Check that the environment is ready. Run each check via Bash; on any failure, st
 spawn the team.
 
 0. `echo $CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` must print "1". Fix: `export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`
-1. `ailsa --version` must succeed. Fix: `pip install ailsa`
-2. `ailsa lsd check`: LSD and outlsd must be available. Fix: download from http://eos.univ-reims.fr/LSD/ and add bin/ to PATH
-3. `ailsa predict c13 "CCO" --format json 2>/dev/null | head -1` must succeed. Fix: `ailsa database download`
-4. `ls <compound_path>`: the directory must exist.
+1. Run `ailsa check --format json`. Exit 0: continue. Exit 1: show the user every check whose
+   status is fail with its detail and fix, spawn nothing, create no run record, and stop. Exit 2:
+   show the error and stop. Do not search the filesystem for a missing database, fragment database
+   or binary; the fix line says what to do.
+2. `ls <compound_path>`: the directory must exist.
 </step>
 
 <step name="start_record">

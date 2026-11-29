@@ -23,3 +23,9 @@ recommendation): leave it for the foundation phase (108), where the prerequisite
 Let the status command call `ailsa database info` without a path, so it uses the same search as the
 analysis commands, and report the path it found. Regenerate `tests/skill_files.sha256` in the same
 commit.
+
+## Resolution
+
+Closed by Plan 108-07. `/ailsa:status` now runs `ailsa check --format json`, which finds the
+reference database through the same search as the analysis commands and reports the path and tier.
+No fixed relative path remains in the command.

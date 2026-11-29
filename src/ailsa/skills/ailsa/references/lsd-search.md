@@ -31,15 +31,17 @@ structures containing that fragment.
 
 ```bash
 # Search for matching fragments (always --top 1, never several)
-ailsa fragment search --shifts "<comma_separated_shifts>" --format json --top 1
+ailsa fragment search --shifts "<comma_separated_shifts>" --formula <formula> --format json --top 1
 
 # Generate the fragment .lsd file for DEFF/FEXP injection
 ailsa fragment to-lsd "<smiles>" --output-dir {work_dir}/iteration_NN/ --filter-index 3 --format json
 ```
 
+`--formula` is required. Every returned fragment has fewer heavy atoms than the formula.
 JSON fields of `fragment search`: `result_count` (number of matching fragments),
-`fragments[0].smiles` (SMILES of the best match), `fragments[0].atom_count` (heavy atoms in the
-fragment), `fragments[0].avg_deviation` (average shift deviation in ppm).
+`fragments[0].smiles` (SMILES of the best match), `fragments[0].heavy_atoms` (heavy atoms in the
+fragment), `fragments[0].heavy_atom_fraction` (its share of the molecule's heavy atoms),
+`fragments[0].avg_deviation` (average shift deviation in ppm).
 
 JSON fields of `fragment to-lsd`:
 - `filename`: name of the generated .lsd file (for example `fragment_abc123def456.lsd`).

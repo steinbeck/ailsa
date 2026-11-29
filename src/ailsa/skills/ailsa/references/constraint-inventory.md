@@ -111,7 +111,7 @@ the file:
    appear in the LSD file. This is the primary defence against dropped ring exclusion.
 4. Populate `detection_results` from the NMR chemist's detection message.
 5. Classify each detection result as `applied_from_detection` or `pending_from_detection`.
-   - 5a. Run the fragment search: `ailsa fragment search --shifts "<13c_shifts>" --format json --top 1`
+   - 5a. Run the fragment search: `ailsa fragment search --shifts "<13c_shifts>" --formula <formula> --format json --top 1`
      - If result_count > 0: run
        `ailsa fragment to-lsd "<smiles>" --output-dir {work_dir}/iteration_01/ --format json` and
        populate deff_fexp with status "applied" and all fields.

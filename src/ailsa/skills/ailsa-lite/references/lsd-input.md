@@ -348,9 +348,9 @@ Rank all models together (`ranking.md`).
 
 ## 12. Optional: a fragment filter
 
-`ailsa fragment search --shifts "..." --top 1 --format json` proposes one known substructure.
-Use it only if every element of the fragment is in the formula and its `atom_count` is smaller
-than the molecule's heavy atom count. Never copy the `DEFF` line the search prints (it uses F1,
+`ailsa fragment search --shifts "..." --formula <formula> --top 1 --format json` proposes one known substructure.
+The search returns only fragments with fewer heavy atoms than the formula (`heavy_atoms`); use
+one only if every element of the fragment is in the formula. Never copy the `DEFF` line the search prints (it uses F1,
 the ring filter's number). Run
 `ailsa fragment to-lsd "SMILES" --output-dir iteration_NN/ --format json`, add its
 `deff_command` (`DEFF F3 "fragment_....lsd"`), and merge into the one FEXP line:
