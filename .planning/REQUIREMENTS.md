@@ -43,8 +43,8 @@
 
 ### Foundation (FOUND)
 
-- [ ] **FOUND-01**: The compute host has the full reference DB (current schema; the detection commands return data), and it is known whether the public figshare file is the outdated schema; a re-upload follows the user's decision.
-- [ ] **FOUND-02**: `detect hhb` reports no data when its table is missing instead of `has_data: true` with empty lists.
+- [x] **FOUND-01**: The compute host has the full reference DB (current schema; the detection commands return data), and it is known whether the public figshare file is the outdated schema; a re-upload follows the user's decision.
+- [x] **FOUND-02**: `detect hhb` reports no data when its table is missing instead of `has_data: true` with empty lists.
 - [ ] **FOUND-03**: The fragment DB is installed on the compute host and used, or fragment search is removed from the workflow (user's decision).
 - [ ] **FOUND-04**: The prerequisite check (`/ailsa:status` and the coordinator's first step) verifies every capability the skill relies on and stops with a clear message if one is missing.
 - [ ] **FOUND-05**: The devil's-advocate structural checks run as a CLI command instead of shell snippets in the prompt.

@@ -524,7 +524,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 108-01-PLAN.md — `detect hhb` reports no data on a missing/empty table; `ailsa database generate-bond-pairs`
+- [x] 108-01-PLAN.md — `detect hhb` reports no data on a missing/empty table; `ailsa database generate-bond-pairs`
 - [ ] 108-02-PLAN.md — fragment guard (fragments always smaller than the molecule, mandatory `--formula`), `LUCY_FRAGMENTS_DATABASE`, watchdog wiring
 - [ ] 108-03-PLAN.md — `ailsa lsd validate` for the devil's-advocate's mechanical checks; `lsd check` fails without outlsd
 - [ ] 108-04-PLAN.md — `ailsa sanitise run|check` with a loud final check (contents, archives, encodings, paths)
@@ -599,7 +599,7 @@ Plans:
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
-| 108. Foundation | 0/? | Not started | - |
+| 108. Foundation | 1/11 | In Progress|  |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
