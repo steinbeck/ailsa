@@ -532,7 +532,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 108-06-PLAN.md — `ailsa check`: every capability the skill relies on, exit 1 with fix lines
+- [x] 108-06-PLAN.md — `ailsa check`: every capability the skill relies on, exit 1 with fix lines
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -599,7 +599,7 @@ Plans:
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
-| 108. Foundation | 5/11 | In Progress|  |
+| 108. Foundation | 6/11 | In Progress|  |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
