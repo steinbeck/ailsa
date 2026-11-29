@@ -34,6 +34,7 @@ _COMMANDS: dict[str, str] = {
     "model": "ailsa.cli.model:model",
     "parity": "ailsa.cli.parity:parity",
     "sanitise": "ailsa.cli.sanitise:sanitise",
+    "check": "ailsa.cli.check:check",
 }
 
 
@@ -118,6 +119,7 @@ def cli() -> None:
       model       Atom model recorded in a run
       parity      Compare toolchain and data between Mac and compute host
       sanitise    Copy a dataset with compound names removed; prove none remain
+      check       Verify every capability a CASE run needs (exit 1 if one is missing)
     """
     pass
 

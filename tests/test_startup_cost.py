@@ -81,6 +81,14 @@ def test_sanitise_help_is_light() -> None:
     assert _heavy_after(body) == []
 
 
+def test_check_help_is_light() -> None:
+    body = (
+        "from ailsa.cli import cli\n"
+        "cli.main(['check', '--help'], standalone_mode=False)"
+    )
+    assert _heavy_after(body) == []
+
+
 def test_version_is_fast() -> None:
     times = []
     out = ""
@@ -106,7 +114,7 @@ def test_registry_entries_resolve() -> None:
         "analyze", "case", "database", "dereplicate", "detect", "fetch",
         "fragment", "identify", "jcamp", "lsd", "nus", "pick", "predict",
         "pylsd", "read", "skill", "visualize", "run", "spectra",
-        "peaks", "model", "sanitise",
+        "peaks", "model", "sanitise", "check",
     }  # fmt: skip
     assert expected <= set(cli.commands)
     assert expected <= set(_COMMANDS)

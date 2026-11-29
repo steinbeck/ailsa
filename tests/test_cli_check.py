@@ -247,3 +247,59 @@ def test_nmrpipe_missing_is_only_a_warning(env: _Env, monkeypatch: pytest.Monkey
     assert items["nmrpipe"].status == "warn"
     assert items["python3"].status == "ok"
     assert code == 0
+
+
+# ------------------------------------------------------------------ CLI level
+
+
+def _invoke(*args: str):
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+
+    return CliRunner().invoke(cli, ["check", *args])
+
+
+def test_cli_json_all_green(env: _Env) -> None:
+    import json
+
+    result = _invoke("--format", "json")
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["ok"] is True
+    assert data["exit_code"] == 0
+    assert [c["id"] for c in data["checks"]] == ALL_IDS
+    assert set(data["checks"][0]) == {"id", "required", "status", "detail", "fix"}
+
+
+def test_cli_json_missing_capability(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE")
+    result = _invoke("--format", "json")
+    assert result.exit_code == 1
+    data = json.loads(result.output)
+    assert data["ok"] is False
+    frag = next(c for c in data["checks"] if c["id"] == "fragment-db")
+    assert frag["status"] == "fail" and frag["fix"]
+
+
+def test_cli_probe_error_exit_2(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom() -> dict:
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(readiness, "probe_outlsd", boom)
+    assert _invoke("--format", "json").exit_code == 2
+
+
+def test_cli_text_output(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    ok = _invoke()
+    assert ok.exit_code == 0
+    assert "OK    lsd  " in ok.output
+    assert ok.output.rstrip().endswith("Ready.")
+    monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE")
+    bad = _invoke()
+    assert bad.exit_code == 1
+    assert "FAIL  fragment-db  " in bad.output
+    assert "Fix: fragment-db: " in bad.output
+    assert "NOT READY: 1 required check(s) failed." in bad.output
