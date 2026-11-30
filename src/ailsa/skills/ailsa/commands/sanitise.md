@@ -93,7 +93,7 @@ Write every identifying string, one per line, into a names file: names, synonyms
 ## Sanitisation Plan: [dataset_path]
 
 - Names file: <path> (<N> entries)
-- Output folder: <new folder, must not exist>
+- Output folder: <new folder, must not exist; no listed name anywhere in its full path, because the check examines every directory above it>
 - The original dataset is never modified.
 
 Type "proceed" to run, or "cancel" to abort.
