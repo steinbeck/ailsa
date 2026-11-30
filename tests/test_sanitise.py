@@ -117,7 +117,9 @@ def test_token_in_name_line_and_path_comment(tmp_path: Path, tok: str) -> None:
 
 def test_token_in_binary(tmp_path: Path, tok: str) -> None:
     root = _make_tree(tmp_path)
-    (root / "1" / "fid").write_bytes(os.urandom(500) + tok.encode() + os.urandom(500))
+    # A NUL after the token: the random token may end in a digit, and a name ending in a
+    # digit only matches as a whole number (not followed by a digit byte).
+    (root / "1" / "fid").write_bytes(os.urandom(500) + tok.encode() + b"\x00" + os.urandom(499))
     result = scan_tree(root, _matcher(tok))
     assert [f.offset for f in result.findings] == [500]
     assert result.findings[0].path == str(Path("1") / "fid")
