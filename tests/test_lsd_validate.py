@@ -60,10 +60,25 @@ def test_not_an_lsd_file() -> None:
         parse_lsd("hello\nworld\n")
 
 
-def test_ring_exclusion_missing_f2() -> None:
+def test_ring_exclusion_missing_f2_is_a_warning() -> None:
     r = run(BASE.replace('DEFF F2 "ring4"\n', ""))
     c = by_id(r, "ring-exclusion")
-    assert c.status == "fail" and c.severity == "CRITICAL"
+    assert c.status == "fail" and c.severity == "WARNING"
+    assert "ring exclusion not active" in c.message
+
+
+def test_file_without_any_filter_passes_critical_checks() -> None:
+    bare = BASE.replace('DEFF F1 "ring3"\nDEFF F2 "ring4"\nFEXP "NOT F1 AND NOT F2"\n', "")
+    r = run(bare)
+    assert by_id(r, "ring-exclusion").severity == "WARNING"
+    assert by_id(r, "filter-expression").status == "pass"
+    assert r.exit_code() == 0
+
+
+def test_deff_without_fexp_is_critical() -> None:
+    r = run(BASE.replace('FEXP "NOT F1 AND NOT F2"\n', ""))
+    c = by_id(r, "filter-expression")
+    assert c.status == "fail" and c.severity == "CRITICAL" and "F1, F2" in c.message
 
 
 def test_ring_exclusion_deff_not() -> None:

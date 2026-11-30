@@ -24,6 +24,9 @@ Applies to: ailsa (frontier skill); the lean skill only for the fragment-search 
 - `ailsa lsd validate` no longer exempts C=O candidates (Cq at 160-220 ppm) from the
   G-PROP-EVIDENCE listing: it lists every BOND to a heteroatom with the raw atom facts, and the
   devil's advocate applies the carbonyl exception (the rule itself is unchanged).
+- `ailsa lsd validate`: a missing ring exclusion block (`DEFF F1`/`F2`) is a `WARNING` ("ring
+  exclusion not active") the devil's advocate decides on; `DEFF NOT`, a second FEXP and DEFF lines
+  without FEXP stay `CRITICAL`; a file without DEFF needs no FEXP.
 - Measurement: tooling only, no chemistry rule changed.
 
 ## 0.2.0

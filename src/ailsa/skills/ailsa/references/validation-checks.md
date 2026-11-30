@@ -39,14 +39,18 @@ the DA evaluates it itself.
 Each of these checks catches a failure that earlier live runs produced. Run all of them on every
 validation, in every iteration.
 
-### Ring exclusion block present (`CRITICAL`)
+### Ring exclusion block present (`WARNING`)
 
 Why: a ring exclusion block written in iteration 1 and not carried forward lets solutions with
-strained three- and four-membered rings survive.
+strained three- and four-membered rings survive. Most natural products have no such ring, but
+some skeletons contain a cyclopropane or cyclobutane ring, so whether the block belongs in the
+file is a judgement: the command reports it, the DA decides.
 
-Check that `DEFF F1`, `DEFF F2` and exactly one `FEXP` line are present. If any of them is
-missing: `CRITICAL`. Two or more FEXP lines: `CRITICAL` (LSD aborts with `error 402`; all filters
-belong in one expression).
+Check that `DEFF F1` and `DEFF F2` are present. If either is missing: `WARNING` ("ring exclusion
+not active"); flag it unless the expected skeleton has a three- or four-membered ring, and give
+the reason. When filters are defined, exactly one `FEXP` line names them: DEFF lines without an
+FEXP line (the filters are inactive), or two or more FEXP lines (LSD aborts with `error 402`;
+all filters belong in one expression), are `CRITICAL`.
 
 Reported as `ring-exclusion` (the two DEFF lines) and `filter-expression` (one FEXP line).
 
@@ -181,7 +185,8 @@ gracefully, so run this check before release, not after a failed solve.
 ### Badlist completeness (`WARNING`)
 
 For natural products, expect `DEFF F1 "ring3"`, `DEFF F2 "ring4"` and one FEXP line: at least two DEFF filter lines. If not: flag `WARNING`. A
-`DEFF NOT` line is `CRITICAL` (see the ring exclusion check above). Reported as `ring-exclusion`.
+`DEFF NOT` line is `CRITICAL` (see the ring exclusion check above). Reported as `ring-exclusion`,
+the same check as the ring exclusion block above.
 
 ### Ranking prerequisites (`WARNING`)
 
@@ -226,7 +231,9 @@ If there is no `DEFF F3` (or higher) line, check the inventory's `deff_fexp.stat
 
 ### Single filter expression (`CRITICAL`)
 
-Reported as `filter-expression`. If a fragment `DEFF F3` (or higher) is present:
+Reported as `filter-expression`. A file without any DEFF line needs no FEXP line; DEFF lines
+without an FEXP line are `CRITICAL` (the filters are inactive). If a fragment `DEFF F3` (or
+higher) is present:
 1. There is exactly one FEXP line. Two FEXP lines (for example `FEXP "F3"` next to
    `FEXP "NOT F1 AND NOT F2"`): flag `CRITICAL` -- "LSD accepts one FEXP line (error 402); merge
    into `FEXP "F3 AND NOT F1 AND NOT F2"`".

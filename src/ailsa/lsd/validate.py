@@ -288,10 +288,13 @@ def _check_ring_exclusion(f: LSDFile) -> CheckResult:
         )
     missing = [n for n in ("F1", "F2") if n not in names]
     if missing:
+        # Not a syntax error: excluding small rings is a chemistry decision (some skeletons
+        # contain a 3- or 4-membered ring), so it is reported and left to the devil's advocate.
         return CheckResult(
-            "ring-exclusion", CRITICAL, "fail",
-            "ring exclusion block incomplete: no DEFF " + " and no DEFF ".join(missing)
-            + " (strained 3- and 4-membered rings survive)",
+            "ring-exclusion", WARNING, "fail",
+            "ring exclusion not active: no DEFF " + " and no DEFF ".join(missing)
+            + " (3- and 4-membered rings are not excluded); the devil's advocate decides "
+            "whether that is intended",
         )
     return CheckResult("ring-exclusion", CRITICAL, "pass", "DEFF F1 and DEFF F2 present")
 
@@ -299,8 +302,13 @@ def _check_ring_exclusion(f: LSDFile) -> CheckResult:
 def _check_filter_expression(f: LSDFile) -> CheckResult:
     n = len(f.fexp)
     if n == 0:
+        defined_names = sorted({d.name for d in f.deff if not d.is_not})
+        if not defined_names:
+            return CheckResult("filter-expression", CRITICAL, "pass",
+                               "no DEFF filter and no FEXP line")
         return CheckResult("filter-expression", CRITICAL, "fail",
-                           "no FEXP line: the defined filters are inactive")
+                           f"DEFF {', '.join(defined_names)} defined but no FEXP line: "
+                           "the defined filters are inactive")
     if n > 1:
         return CheckResult(
             "filter-expression", CRITICAL, "fail",
