@@ -298,3 +298,73 @@ def test_prop_evidence() -> None:
 def test_prop_evidence_carbonyl_exception() -> None:
     text = BASE.replace("MULT 4 C 3 3", "MULT 4 O 2 0") + "BOND 1 4\n"
     assert by_id(run(text), "prop-evidence").status == "pass"
+
+
+# BASE plus an oxygen (atom 5) for the list forms LSD uses in PROP.
+OXY = BASE + "MULT 5 O 3 0 ; ether O\n"
+
+
+@pytest.mark.parametrize(
+    "lists",
+    [
+        "ELEM L2 O\n",
+        "LIST L2 5\n",
+        "HETE L2\n",
+        "ELEM L1 O\nLIST L3 2\nUNIO L1 L3 L2\n",
+        "GREQ L2 5\n",
+    ],
+    ids=["elem", "list", "hete", "unio", "greq"],
+)
+def test_prop_with_heteroatom_neighbour_list_is_listed(lists: str) -> None:
+    c = by_id(run(OXY + lists + "PROP 4 1 L2\n"), "prop-evidence")
+    assert c.status == "skip", c.message  # listed; no inventory, the devil's advocate decides
+    assert "PROP 4 1 L2" in c.message
+    fact = next(d for d in c.details if d["text"] == "PROP 4 1 L2")
+    assert "O" in fact["neighbour_elements"]
+    assert 5 in fact["neighbour_atoms"]
+    assert fact["atoms"] == [4] and fact["count"] == 1 and fact["sign"] == ""
+
+
+def test_prop_with_carbon_neighbour_list_is_not_listed() -> None:
+    c = by_id(run(OXY + "CARB L1\nPROP 4 0 L1\n"), "prop-evidence")
+    assert c.status == "pass", c.message
+
+
+def test_prop_lists_are_resolved_in_file_order() -> None:
+    hetero_then_carbon = OXY + "ELEM L1 O\nPROP 4 1 L1 +\nCARB L1\n"
+    carbon_then_hetero = OXY + "CARB L1\nPROP 4 1 L1\nELEM L1 O\n"
+    assert by_id(run(hetero_then_carbon), "prop-evidence").status == "skip"
+    assert by_id(run(carbon_then_hetero), "prop-evidence").status == "pass"
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "PROP 4 1 L7\n",  # list never defined
+        "PROP 4 1 L1\nELEM L1 O\n",  # defined only after the PROP
+        "PROP 4 1 O\n",  # a literal element symbol is not LSD syntax
+        "PROP 4 C\n",  # too few fields
+        "ELEM L1 O\nPROP 9 1 L1\n",  # atom 9 is not a MULT atom
+        "LIST L1 5 99\nPROP 4 1 L1\n",  # a list that names an undefined atom
+    ],
+)
+def test_unresolvable_prop_fails(tail: str) -> None:
+    c = by_id(run(OXY + tail), "prop-evidence")
+    assert c.status == "fail" and c.severity == "CRITICAL", c.message
+    assert any("unresolved" in d for d in c.details)
+
+
+def test_prop_inventory_subchecks_use_the_resolved_line() -> None:
+    text = OXY + "ELEM L2 O\nPROP 4 1 L2\n"
+    typical = _inv(applied_from_detection=["PROP 4 1 L2: O neighbour, constraint_type typical"])
+    assert by_id(run(text, inventory=typical), "prop-evidence").status == "fail"
+    fine = _inv(applied_from_detection=["PROP 4 1 L2: HMBC evidence"])
+    c = by_id(run(text, inventory=fine), "prop-evidence")
+    assert c.status == "pass" and "PROP 4 1 L2" in c.message
+
+
+def test_prop_details_reach_the_json() -> None:
+    d = run(OXY + "ELEM L2 O\nPROP 4 1 L2\n").to_dict()
+    check = next(c for c in d["checks"] if c["id"] == "prop-evidence")
+    assert check["details"][0]["neighbour_list"] == "L2"
+    assert "details" not in next(c for c in d["checks"] if c["id"] == "sp2-parity")

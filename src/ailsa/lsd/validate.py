@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ class CheckResult:
     status: str  # "pass" | "fail" | "skip"
     message: str
     lines: list[int] = field(default_factory=list)
+    details: list[dict[str, Any]] = field(default_factory=list)  # mechanical facts, optional
 
 
 @dataclass
@@ -68,17 +70,21 @@ class ValidationReport:
             "iteration": self.iteration,
             "formula": self.formula,
             "summary": self.summary(),
-            "checks": [
-                {
-                    "id": c.id,
-                    "severity": c.severity,
-                    "status": c.status,
-                    "message": c.message,
-                    "lines": c.lines,
-                }
-                for c in self.checks
-            ],
+            "checks": [_check_dict(c) for c in self.checks],
         }
+
+
+def _check_dict(c: CheckResult) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "id": c.id,
+        "severity": c.severity,
+        "status": c.status,
+        "message": c.message,
+        "lines": c.lines,
+    }
+    if c.details:
+        out["details"] = c.details
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +100,7 @@ class Mult:
     hyb: int
     h: int
     comment: str
+    charge: int = 0
 
 
 @dataclass
@@ -138,10 +145,22 @@ class LSDFile:
     dupl: list[tuple[int, str]] = field(default_factory=list)
     maxs: list[tuple[int, str]] = field(default_factory=list)
     soft: list[tuple[int, str]] = field(default_factory=list)  # LIST/ELEM/PROP
+    # List definitions and PROP lines in file order: (line, command, fields after it).
+    list_cmds: list[tuple[int, str, list[str]]] = field(default_factory=list)
 
 
 _ITEM = re.compile(r"\([^)]*\)|\S+")
 _QUOTED = re.compile(r'"([^"]*)"')
+
+# LSD list commands (manual, "List definition"); they are read in file order.
+_CLASS_LISTS = frozenset(
+    {"CARB", "HETE", "SP3", "SP2", "SP", "FULL", "QUAT", "CH", "CH2", "CH3",
+     "CHAR", "CPOS", "CNEG"}
+)
+_COMPARE_LISTS = frozenset({"GREQ", "LEEQ", "GRTH", "LETH"})
+_SET_LISTS = frozenset({"UNIO", "INTE", "DIFF"})
+LIST_COMMANDS = frozenset({"LIST", "ELEM"}) | _CLASS_LISTS | _COMPARE_LISTS | _SET_LISTS
+_LIST_NAME = re.compile(r"L\d+")
 
 
 def _ints(text: str) -> list[int]:
@@ -176,8 +195,10 @@ def parse_lsd(text: str) -> LSDFile:
         if cmd == "MULT":
             lsd.mult_lines += 1
             if len(toks) >= 5:
+                charge = _int(toks[5], 0) if len(toks) >= 6 else 0
                 lsd.mults.append(
-                    Mult(no, _int(toks[1]), toks[2], _int(toks[3]), _int(toks[4]), comment.strip())
+                    Mult(no, _int(toks[1]), toks[2], _int(toks[3]), _int(toks[4]),
+                         comment.strip(), charge)
                 )
             else:
                 lsd.mults.append(Mult(no, _int(toks[1]) if len(toks) > 1 else -1,
@@ -211,8 +232,11 @@ def parse_lsd(text: str) -> LSDFile:
         elif cmd == "PROP":
             lsd.prop.append((no, _norm(code)))
             lsd.soft.append((no, _norm(code)))
-        elif cmd in ("LIST", "ELEM"):
-            lsd.soft.append((no, _norm(code)))
+            lsd.list_cmds.append((no, cmd, toks[1:]))
+        elif cmd in LIST_COMMANDS:
+            if cmd in ("LIST", "ELEM"):
+                lsd.soft.append((no, _norm(code)))
+            lsd.list_cmds.append((no, cmd, toks[1:]))
         elif cmd == "ELIM":
             nums = _ints(rest)
             lsd.elim.append((no, nums[0] if nums else None))
@@ -716,12 +740,155 @@ def _entry_text(e: Any) -> str:
     return e if isinstance(e, str) else json.dumps(e, sort_keys=True)
 
 
+@dataclass(frozen=True)
+class AtomList:
+    """A resolved LSD atom list: its atoms, their elements and the lines it rests on."""
+
+    atoms: frozenset[int]
+    elements: frozenset[str]
+    lines: tuple[int, ...]
+
+
+def _class_atoms(cmd: str, mults: list[Mult]) -> set[int]:
+    tests: dict[str, Callable[[Mult], bool]] = {
+        "CARB": lambda m: m.element == "C",
+        "HETE": lambda m: m.element != "C",
+        "SP3": lambda m: m.hyb == 3,
+        "SP2": lambda m: m.hyb == 2,
+        "SP": lambda m: m.hyb == 1,
+        "FULL": lambda m: True,
+        "QUAT": lambda m: m.element == "C" and m.h == 0,
+        "CH": lambda m: m.element == "C" and m.h == 1,
+        "CH2": lambda m: m.element == "C" and m.h == 2,
+        "CH3": lambda m: m.element == "C" and m.h == 3,
+        "CHAR": lambda m: m.charge != 0,
+        "CPOS": lambda m: m.charge > 0,
+        "CNEG": lambda m: m.charge < 0,
+    }
+    test = tests[cmd]
+    return {m.number for m in mults if test(m)}
+
+
+def _compare_atoms(cmd: str, ref: int, mults: list[Mult]) -> set[int]:
+    ops: dict[str, Callable[[int], bool]] = {
+        "GREQ": lambda n: n >= ref,
+        "LEEQ": lambda n: n <= ref,
+        "GRTH": lambda n: n > ref,
+        "LETH": lambda n: n < ref,
+    }
+    op = ops[cmd]
+    return {m.number for m in mults if op(m.number)}
+
+
+def resolve_props(f: LSDFile) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Resolve every PROP against the lists defined before it (LSD reads them in order).
+
+    Returns (resolved facts, unresolved entries). A fact records the PROP's atoms, count,
+    sign and its neighbour list (the third field) with that list's atoms and elements and
+    the definition lines it rests on. Purely mechanical: no chemistry is judged.
+    """
+    by_num = {m.number: m for m in f.mults}
+    lists: dict[str, AtomList | None] = {}  # None: defined by a line that cannot be read
+    facts: list[dict[str, Any]] = []
+    unresolved: list[dict[str, Any]] = []
+
+    def make(atoms: set[int], line: int, rests_on: tuple[int, ...] = (),
+             declared: tuple[str, ...] = ()) -> AtomList:
+        elements = {by_num[a].element for a in atoms if a in by_num} | set(declared)
+        return AtomList(frozenset(atoms), frozenset(elements), tuple(sorted({*rests_on, line})))
+
+    def operand(tok: str) -> tuple[AtomList | None, str | None]:
+        if _LIST_NAME.fullmatch(tok):
+            if tok not in lists:
+                return None, f"list {tok} is not defined before this line"
+            found = lists[tok]
+            if found is None:
+                return None, f"list {tok} rests on a definition the validator cannot read"
+            return found, None
+        n = _int(tok, -1)
+        if n in by_num:
+            return AtomList(frozenset({n}), frozenset({by_num[n].element}), ()), None
+        return None, f"'{tok}' is neither a MULT atom nor a list name"
+
+    for line, cmd, args in f.list_cmds:
+        if cmd != "PROP":
+            name = args[2] if cmd in _SET_LISTS and len(args) >= 3 else (args[0] if args else "")
+            if not _LIST_NAME.fullmatch(name):
+                continue  # no list name to record: a PROP that needs one stays undefined
+            value: AtomList | None = None
+            if cmd in _CLASS_LISTS and len(args) == 1:
+                value = make(_class_atoms(cmd, f.mults), line)
+            elif cmd == "ELEM" and len(args) == 2:
+                el = args[1]
+                value = make({m.number for m in f.mults if m.element == el}, line, declared=(el,))
+            elif cmd in _COMPARE_LISTS and len(args) == 2 and _int(args[1], -1) >= 0:
+                value = make(_compare_atoms(cmd, _int(args[1]), f.mults), line)
+            elif cmd == "LIST" and len(args) >= 2 and all(_int(a, -1) in by_num for a in args[1:]):
+                value = make({_int(a) for a in args[1:]}, line)
+            elif cmd in _SET_LISTS and len(args) == 3:
+                a, _err_a = operand(args[0])
+                b, _err_b = operand(args[1])
+                if a is not None and b is not None:
+                    if cmd == "UNIO":
+                        atoms, declared = a.atoms | b.atoms, a.elements | b.elements
+                    elif cmd == "INTE":
+                        atoms, declared = a.atoms & b.atoms, frozenset()
+                    else:
+                        atoms, declared = a.atoms - b.atoms, frozenset()
+                    value = make(set(atoms), line, a.lines + b.lines, tuple(sorted(declared)))
+            lists[name] = value
+            continue
+
+        text = _norm("PROP " + " ".join(args))
+        entry: dict[str, Any] = {"line": line, "text": text, "kind": "PROP"}
+        problem: str | None = None
+        if len(args) < 3 or len(args) > 4:
+            problem = "PROP needs three or four fields: atom or list, count, list, optional sign"
+        elif _int(args[1], -1) < 0:
+            problem = f"count '{args[1]}' is not a non-negative integer"
+        elif not _LIST_NAME.fullmatch(args[2]):
+            problem = f"third field '{args[2]}' is not a list name (Ln)"
+        elif len(args) == 4 and args[3] not in ("+", "-"):
+            problem = f"fourth field '{args[3]}' is not + or -"
+        target: AtomList | None = None
+        source: AtomList | None = None
+        if problem is None:
+            target, problem = operand(args[2])
+        if problem is None:
+            source, problem = operand(args[0])
+        if problem is not None or target is None or source is None:
+            entry["unresolved"] = problem or "cannot resolve"
+            unresolved.append(entry)
+            continue
+        entry.update(
+            atoms=sorted(source.atoms),
+            count=_int(args[1]),
+            sign=args[3] if len(args) == 4 else "",
+            neighbour_list=args[2],
+            neighbour_atoms=sorted(target.atoms),
+            neighbour_elements=sorted(target.elements),
+            list_lines=sorted({*target.lines, *source.lines}),
+        )
+        facts.append(entry)
+    return facts, unresolved
+
+
+def _prop_label(fact: dict[str, Any]) -> str:
+    if "unresolved" in fact:
+        return f"line {fact['line']}: {fact['text']} ({fact['unresolved']})"
+    els = ", ".join(fact["neighbour_elements"]) or "no atoms"
+    return (f"line {fact['line']}: {fact['text']} (neighbour list {fact['neighbour_list']}: "
+            f"{els}; defined on line(s) {', '.join(map(str, fact['list_lines']))})")
+
+
 def _check_prop_evidence(f: LSDFile, inv: dict[str, Any] | None) -> CheckResult:
     elements = {m.number: m for m in f.mults}
-    hard: list[tuple[int, str]] = []
-    for ln, t in f.prop:
-        if re.match(r"PROP\s+\d+\s+(O|N)\b", t):
-            hard.append((ln, t))
+    facts, unresolved = resolve_props(f)
+    hetero_props = [p for p in facts
+                    if any(el not in ("C", "H") for el in p["neighbour_elements"])]
+    details: list[dict[str, Any]] = unresolved + hetero_props
+    hard: list[tuple[int, str]] = [(p["line"], p["text"]) for p in hetero_props]
+    labels = {(p["line"], p["text"]): _prop_label(p) for p in hetero_props}
     for ln, t in f.bond:
         nums = _ints(t)
         if len(nums) < 2:
@@ -740,15 +907,23 @@ def _check_prop_evidence(f: LSDFile, inv: dict[str, Any] | None) -> CheckResult:
                 carbonyl = True
         if not carbonyl:
             hard.append((ln, t))
+    if unresolved:
+        listing = "; ".join(_prop_label(p) for p in unresolved)
+        return CheckResult(
+            "prop-evidence", CRITICAL, "fail",
+            "PROP line(s) that cannot be resolved, so the heteroatom gate cannot be evaluated: "
+            f"{listing}", [p["line"] for p in unresolved], details)
     if not hard:
-        return CheckResult("prop-evidence", CRITICAL, "pass", "no hard heteroatom constraint")
-    listing = "; ".join(f"line {ln}: {t}" for ln, t in hard)
+        return CheckResult("prop-evidence", CRITICAL, "pass",
+                           "no PROP with a heteroatom in its neighbour list and no BOND to a "
+                           "heteroatom")
+    listing = "; ".join(labels.get((ln, t), f"line {ln}: {t}") for ln, t in hard)
     lines = [ln for ln, _t in hard]
     if inv is None:
         return CheckResult(
             "prop-evidence", CRITICAL, "skip",
             "hard heteroatom constraints found, no inventory to check them against "
-            f"(the devil's advocate decides): {listing}", lines)
+            f"(the devil's advocate decides): {listing}", lines, details)
     bad: list[str] = []
     entries = _arr(inv, "applied_from_detection")
     for ln, t in hard:
@@ -769,11 +944,11 @@ def _check_prop_evidence(f: LSDFile, inv: dict[str, Any] | None) -> CheckResult:
                            "a hard constraint without converging direct evidence")
     if bad:
         return CheckResult("prop-evidence", CRITICAL, "fail",
-                           "G-PROP-EVIDENCE: " + "; ".join(bad), lines)
+                           "G-PROP-EVIDENCE: " + "; ".join(bad), lines, details)
     return CheckResult(
         "prop-evidence", CRITICAL, "pass",
         "no 'typical' or renormalised basis found; the evidence itself is judged by the "
-        f"devil's advocate: {listing}", lines)
+        f"devil's advocate: {listing}", lines, details)
 
 
 # ---------------------------------------------------------------------------

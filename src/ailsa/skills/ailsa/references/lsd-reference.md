@@ -181,8 +181,9 @@ When this fails.
 ## Heteroatom constraints need evidence
 
 The DA's gate G-PROP-EVIDENCE enforces this rule: no hard heteroatom PROP or BOND from a single
-statistical detection value. A hard heteroatom constraint (`PROP X O n`, `PROP X N n`, or any
-`BOND` to a heteroatom outside the carbonyl exception) requires one of:
+statistical detection value. A hard heteroatom constraint (a `PROP` whose neighbour list holds O
+or N, such as `ELEM L2 O` with `PROP 12 1 L2`, or any `BOND` to a heteroatom outside the carbonyl
+exception) requires one of:
 
 1. Direct connectivity evidence: an HMBC correlation establishing adjacency to a
    heteroatom-bearing carbon, an HSQC absence confirming Cq combined with the formula's O/N count

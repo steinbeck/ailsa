@@ -163,7 +163,8 @@ Why: the LSD file may be modified after DA approval; this check detects that.
 
 Severity `CRITICAL`.
 
-Trigger: the LSD file contains a hard heteroatom constraint (`PROP X O`, `PROP X N`, or
+Trigger: the LSD file contains a hard heteroatom constraint (a `PROP` whose neighbour list, the
+third field, holds O or N atoms, such as `ELEM L2 O` with `PROP 12 1 L2`; or
 `BOND X O`/`BOND X N` outside the carbonyl exception for Cq at 160-220 ppm), and the constraint
 inventory's `applied_from_detection` entry for it does not cite (i) direct connectivity evidence
 (HMBC, HSQC or exchangeable H) or (ii) convergent multi-source corroboration (Cq + 160-220 ppm
@@ -171,7 +172,11 @@ shift + C=O context + O in the formula).
 
 Step 1: detect the hard heteroatom constraints. The `prop-evidence` check of `ailsa lsd validate`
 lists them (line numbers and text) and already fails on a 'typical' constraint type and on a cited
-frequency that differs from the raw tool output. If it lists none, the gate passes. It cannot
+frequency that differs from the raw tool output. It resolves each PROP's lists in file order
+(LIST, ELEM, the class lists such as HETE or CARB, GREQ/LEEQ/GRTH/LETH, UNIO/INTE/DIFF) and
+gives the resolved atoms and elements in its `details`; a PROP it cannot resolve (an undefined
+list, a list defined after the PROP, a literal element symbol in the third field) fails the check
+as `CRITICAL`. If it lists none, the gate passes. It cannot
 judge the evidence itself: steps 2-4 and sub-check (b) stay with the DA, which reads the listed
 constraints against the inventory.
 

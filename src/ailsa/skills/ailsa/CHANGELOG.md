@@ -16,6 +16,9 @@ Applies to: ailsa (frontier skill); the lean skill only for the fragment-search 
 - `/ailsa:sanitise`: the check decodes PDF streams and PNG text chunks; files it cannot see into
   are left out of the copy and listed (`left_out_uncheckable`), and a `not checkable:` error is
   never clean.
+- `ailsa lsd validate` resolves PROP neighbour lists (`ELEM L2 O` with `PROP 12 1 L2`) for the
+  G-PROP-EVIDENCE listing and fails on a PROP it cannot resolve; the references describe the
+  real PROP syntax.
 - Measurement: tooling only, no chemistry rule changed.
 
 ## 0.2.0
