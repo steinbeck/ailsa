@@ -28,6 +28,7 @@ import gzip
 import io
 import lzma
 import os
+import re
 import stat
 import tarfile
 import zipfile
@@ -61,6 +62,23 @@ _OPAQUE_MAGIC: tuple[tuple[bytes, str], ...] = (
     (b"MSCF\x00\x00\x00\x00", "cab archive"),
 )
 _OPAQUE_SUFFIXES = {".mnova": "MestReNova document"}
+
+# A structure in the dataset is the answer itself, whatever names are listed: files with
+# these suffixes are left out of the copy and reported by the check (kind structure-file),
+# and structure content in any file is reported too (kind structure-content). Both kinds
+# carry token number 0.
+STRUCTURE_SUFFIXES = frozenset(
+    {".mol", ".sdf", ".sd", ".cdx", ".cdxml", ".cml", ".mol2", ".mrv", ".smi", ".smiles",
+     ".inchi", ".xyz", ".pdb", ".rxn", ".cif"}
+)
+_STRUCTURE_SIGNATURE = re.compile(
+    rb" V[23]000\r?\n"  # molfile counts line
+    rb"|(?:^|\n)M  END\r?(?:\n|$)"  # molfile end
+    rb"|(?:^|\n)\$\$\$\$\r?(?:\n|$)"  # SD record separator
+    rb"|@<TRIPOS>MOLECULE"  # MOL2
+    rb"|<CDXML\b"  # ChemDraw XML
+    rb"|InChI=1S?/"  # InChI string
+)
 
 
 @dataclass
@@ -142,6 +160,26 @@ class _Scanner:
         for number in self.m.find_text(text):
             self.r.findings.append(Finding(self.m.mask(label), kind, 0, number, "text"))
 
+    def structure_name(self, label: str, name: str) -> None:
+        if Path(name).suffix.lower() in STRUCTURE_SUFFIXES:
+            self.r.findings.append(Finding(self.m.mask(label), "structure-file", 0, 0, "suffix"))
+
+    def structure_content(self, buf: bytes, label: str, base: int, first: int, limit: int,
+                          seen: set[tuple[int, int, str]]) -> int:
+        """Report structure signatures in ``buf`` whose start lies in [first, limit)."""
+        added = 0
+        for sm in _STRUCTURE_SIGNATURE.finditer(buf):
+            off = sm.start()
+            key = (base + off, 0, "signature")
+            if off < first or off >= limit or key in seen:
+                continue
+            seen.add(key)
+            self.r.findings.append(
+                Finding(self.m.mask(label), "structure-content", base + off, 0, "signature")
+            )
+            added += 1
+        return added
+
     # -- streams ------------------------------------------------------------------
     def scan_stream(self, f: BinaryIO, label: str, kind: str, nested: bool) -> bytes:
         # A match that starts within ``keep`` bytes of the end of a chunk is decided in the
@@ -176,6 +214,7 @@ class _Scanner:
                     Finding(self.m.mask(label), kind, base + off, number, enc)
                 )
                 reported += 1
+            reported += self.structure_content(buf, label, base, first, limit, seen)
             if final or reported >= MAX_FINDINGS_PER_STREAM:
                 break
             if limit <= first:
@@ -197,6 +236,10 @@ class _Scanner:
             self.r.findings.append(Finding(self.m.mask(label), kind, offset, number, enc))
             if len(seen) >= MAX_FINDINGS_PER_STREAM:
                 break
+        if _STRUCTURE_SIGNATURE.search(data):
+            self.r.findings.append(
+                Finding(self.m.mask(label), "structure-content", offset, 0, "signature")
+            )
 
     def count_member(self) -> None:
         self.members += 1
@@ -286,6 +329,7 @@ class _Scanner:
                     self.text_findings(mlabel, info.filename, "archive-member-name")
                     if info.is_dir():
                         continue
+                    self.structure_name(mlabel, info.filename)
                     self.scan_source(functools.partial(zf.open, info), mlabel, depth, True)
 
     def _scan_tar(self, opener: Opener, label: str, depth: int) -> None:
@@ -295,6 +339,8 @@ class _Scanner:
                     self.count_member()
                     mlabel = f"{label}!/{member.name}"
                     self.text_findings(mlabel, member.name, "archive-member-name")
+                    if not member.isdir():
+                        self.structure_name(mlabel, member.name)
                     if member.issym() or member.islnk():
                         self.text_findings(mlabel, member.linkname, "symlink-target")
                         continue
@@ -442,6 +488,7 @@ def scan_tree(
 
     if not stat.S_ISDIR(info.st_mode):
         if stat.S_ISREG(info.st_mode):
+            sc.structure_name(top.name, top.name)
             scan_file(top, top.name)
         return result
 
@@ -460,6 +507,8 @@ def scan_tree(
             except OSError as exc:
                 sc.error(label, exc)
                 continue
+            if not stat.S_ISDIR(st.st_mode):
+                sc.structure_name(label, name)
             if stat.S_ISLNK(st.st_mode):
                 try:
                     target = os.readlink(full)

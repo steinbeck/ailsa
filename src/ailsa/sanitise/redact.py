@@ -17,10 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ailsa.sanitise.scan import file_problems
+from ailsa.sanitise.scan import STRUCTURE_SUFFIXES, file_problems
 from ailsa.sanitise.tokens import SanitiseUsageError, TokenMatcher
 
-STRUCTURE_SUFFIXES = frozenset({".mol", ".sdf", ".cdx", ".cml"})
 AUDIT_NAMES = frozenset({"audita.txt", "auditp.txt"})
 TEXT_PROBE_BYTES = 64 * 1024
 # Above this size a file is copied as binary (the final check still scans it).

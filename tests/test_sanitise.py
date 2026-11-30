@@ -217,6 +217,53 @@ def test_token_in_symlink_name(tmp_path: Path, tok: str) -> None:
     assert _kinds(result) == {"path"}
 
 
+@pytest.mark.parametrize("suffix", [".sdf", ".SD", ".mol2", ".cdxml", ".mrv", ".smi", ".cif"])
+def test_structure_file_by_suffix_is_a_finding(tmp_path: Path, tok: str, suffix: str) -> None:
+    root = _make_tree(tmp_path)
+    (root / "2" / f"answer{suffix}").write_text("x", encoding="utf-8")
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 1
+    assert [(f.kind, f.token) for f in result.findings] == [("structure-file", 0)]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "\n  RDKit\n\n  2  1  0  0  0  0  0  0  0  0999 V2000\n",
+        "block\nM  END\n$$$$\n",
+        "@<TRIPOS>MOLECULE\nx\n",
+        "id: InChI=1S/CH4/h1H4\n",
+    ],
+    ids=["v2000", "sd-record", "mol2", "inchi"],
+)
+def test_structure_content_is_a_finding(tmp_path: Path, tok: str, content: str) -> None:
+    root = _make_tree(tmp_path)
+    (root / "1" / "pdata" / "1" / "notes.txt").write_text(content, encoding="utf-8")
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 1
+    assert "structure-content" in _kinds(result)
+
+
+def test_structure_file_inside_zip_is_a_finding(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    with zipfile.ZipFile(root / "extra.zip", "w") as zf:
+        zf.writestr("inner/answer.mol", "plain")
+    result = scan_tree(root, _matcher(tok))
+    assert "structure-file" in _kinds(result)
+
+
+def test_run_leaves_out_extended_structure_suffixes(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    for suffix in (".sd", ".mol2", ".cdxml", ".smi", ".xyz", ".pdb"):
+        (root / f"answer{suffix}").write_text("x", encoding="utf-8")
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, tok)), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    assert not list(out.glob("answer.*"))
+
+
 def test_symlink_is_not_followed(tmp_path: Path, tok: str) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()

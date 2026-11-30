@@ -74,7 +74,7 @@ Text files to read:
 - acqus, acqu, acqu2s, acqu2 and procs, proc, proc2s, proc2 (`$$` path comments embed the original dataset directory)
 - curdat, curdat2, orig: high risk, they carry the explicit `##$NAME=`/`##$NAME2=` dataset-name field
 - scon, meta, parm.txt, clevels, dsp.hdr, eretic, cag_par, *.xml, *.txt, and any other non-binary file; the list is illustrative, not exhaustive
-- structure files (*.mol, *.sdf, *.cdx, *.cml) and audit logs (audita.txt, auditp.txt) need no reading: `ailsa sanitise run` leaves them out of the copy
+- structure files (*.mol, *.sdf, *.sd, *.mol2, *.cdx, *.cdxml, *.cml, *.mrv, *.smi, *.smiles, *.inchi, *.xyz, *.pdb, *.rxn, *.cif) and audit logs (audita.txt, auditp.txt) need no reading: `ailsa sanitise run` leaves them out of the copy. The check reports any structure file it still finds (kind `structure-file`) and structure content in any file, such as a molfile block or an InChI string (kind `structure-content`); both carry token 0
 - PDFs and images need no reading either: the check decodes PDF streams and strings and the compressed text chunks of PNG files. A file it cannot see into completely (a 7z, rar or zstd archive, an encrypted zip member, a MestReNova document, a PDF with an undecodable stream, encryption or glyph-coded fonts) is never counted as clean: `ailsa sanitise run` leaves it out of the copy and lists it under `left_out_uncheckable`
 
 Also look at the directory names, including the dataset folder itself.
