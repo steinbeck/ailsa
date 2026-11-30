@@ -67,3 +67,14 @@ Command as in the plan's interfaces block plus `--remote-fragments /mnt/raid_dri
 - Re-run the gate on the final code (after the Task 1 download-switch commit): bundle, `pregate-N/` folder, same script (copy `/mnt/raid_drive/chris/ailsa-108/pregate-3/run_gate_108.sh` with a new suffix), hosegen sweep, `ailsa check` x3, parity to `parity-108-final.json`.
 - New tests in Task 1 and any `requests` import changes must stay free of new ruff/mypy findings (budget: ruff 267 vs 268 allowed, mypy 121 equals the limit, so any new mypy error is over).
 - No deletions, no push.
+
+## Task 1 code (pre-upload)
+
+Commit `5b701d8` (`feat(108-11): download resolves through the figshare API and verifies md5`): `FIGSHARE_API_URL`, `_resolve_download()` and the md5 check in `download()`, with tests that mock `requests.get` (API URL distinguished from file URL, fake zip bytes), including the case that `ailsa-derep.db.zip` is chosen among several .zip files. The publication check was skipped; `DATABASE_URL` and `DATABASE_SIZE_MB` still point at the old file id 61078393.
+
+Results: `tests/test_cli_database.py tests/test_cli_database_help.py tests/test_cli_bond_pairs.py` 39 passed. mypy on `src/ailsa/cli/database.py`: 0 errors before and after. ruff: the 4 E501 findings in the two touched files all sit on lines this change did not touch; no new ones.
+
+Remaining step after the owner has published the new version:
+1. Set `DATABASE_URL` to the new .zip file's `download_url` from `https://api.figshare.com/v2/articles/31073554` and `DATABASE_SIZE_MB` to its size in MB (CHECKSUMS.txt: zip md5 3761196282634119922ac6790dc6556c, 1069615718 bytes).
+2. Run the Task 1 verify command (pytest, ruff, version > 3 check on `figshare-api-after.json`).
+3. `grep -c "files/61078393" src/ailsa/cli/database.py` must print 0.
