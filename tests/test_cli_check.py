@@ -257,6 +257,18 @@ def test_hosegen_unavailable(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None
     _assert_fail(items, code, "hosegen")
 
 
+def test_missing_rdkit_is_a_missing_capability(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_rdkit() -> bool:
+        raise ModuleNotFoundError("No module named 'rdkit'")
+
+    monkeypatch.setattr(readiness, "_hosegen_available", no_rdkit)
+    items, code = _run()
+    _assert_fail(items, code, "hosegen")  # exit 1, not 2
+    assert "rdkit" in items["hosegen"].detail
+
+
 def test_probe_error_gives_exit_2(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
     def boom() -> dict:
         raise RuntimeError("kaputt")

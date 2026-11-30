@@ -178,10 +178,24 @@ def _probe_rdkit(_ctx: dict[str, Any]) -> CheckItem:
     return _ok("rdkit", True, "importable")
 
 
-def _probe_hosegen(_ctx: dict[str, Any]) -> CheckItem:
+def _hosegen_available() -> bool:
+    # ailsa.prediction.hose imports RDKit at module level: without RDKit this raises.
     from ailsa.prediction.hose import HOSEGEN_AVAILABLE
 
-    if not HOSEGEN_AVAILABLE:
+    return bool(HOSEGEN_AVAILABLE)
+
+
+def _probe_hosegen(_ctx: dict[str, Any]) -> CheckItem:
+    try:
+        available = _hosegen_available()
+    except ImportError as exc:  # a missing capability (exit 1), not a broken probe
+        return _fail(
+            "hosegen",
+            True,
+            f"HOSE module not importable: {exc}",
+            "install rdkit and the HOSE code generator (hosegen), see docs/INSTALLATION.md",
+        )
+    if not available:
         return _fail(
             "hosegen",
             True,
