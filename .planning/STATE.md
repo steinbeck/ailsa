@@ -27,6 +27,33 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 Phase: 108 (Foundation) — EXECUTING
 Plan: 10 of 11
 Status: Ready to execute
+
+**Resume here (2026-11-30, Phase 108 paused at the owner's figshare upload):**
+- Done (local commits, NOT pushed — 31 ahead of origin, public repo, push needs the owner's OK):
+  plans 01–09 with SUMMARYs. `detect hhb` honest no-data; `ailsa database generate-bond-pairs`;
+  fragment guard (heavy atoms from SMILES < molecule, mandatory `--formula`, `heavy_atom_fraction`,
+  `LUCY_FRAGMENTS_DATABASE`); `ailsa lsd validate` (18 mechanical checks); `ailsa sanitise run|check`;
+  `ailsa check` (14 capabilities); skill text uses all of them (frontier 0.2.1, lite 0.3.1);
+  2D picker empty → 0 peaks; `requires_hosegen` marker. Hosts: `bond_pair_stats` 37,506 rows on
+  Sheldon (built 333 s; old file kept as `/mnt/raid_drive/chris/ailsa-db/ailsa-derep-pre-bp-2026-11-29.db`)
+  and vitus; fragment DB on Sheldon (`/mnt/raid_drive/chris/ailsa-db/ailsa-fragments.db`, md5 = vitus);
+  vitus now `~/.venvs/ailsa-pinned` (Sheldon pins) + LSD 3.5.3; parity vitus↔Sheldon exit 0 with no
+  waivers (evidence `~/Dropbox/develop/data/nmrdata/foundation-108/`, outside the repo).
+- Plan 10 stopped at its `checkpoint:human-action` (task 1 done, no SUMMARY yet): public figshare
+  item 31073554 is still version 3 = old schema-3 file (md5 `7ee4108a…`, checked 2026-11-30).
+  Package ready in `~/Dropbox/AILSA-figshare-v4-2026-11-29/` (zip md5 `3761196282634119922ac6790dc6556c`,
+  instructions + English paragraph in `VERSION-TEXT.md`). After the owner says "published": spawn a
+  continuation executor for plan 10 (verify md5 via the public API, write 108-10-SUMMARY.md), then
+  plan 11 (download via API, final Sheldon gate: full suite, ruff, mypy, hosegen-blocked sweep,
+  `ailsa check` both hosts, final parity), then code review, verifier, phase close.
+- Open owner decisions: (1) figshare upload; (2) Sheldon `~/.bashrc`: LSD/outlsd PATH line sits
+  after the non-interactive guard, so plain `ssh sheldon 'ailsa check'` reports them missing —
+  recommended: move that one line above the guard (backup first); (3) push after the final gate.
+- Pitfalls: `sed -i` on macOS leaves `.bak` files (one moved to the scratchpad); no
+  `PRAGMA integrity_check` on the 4 GB vitus DB (breaks the one-minute rule); the quick test set
+  takes ~55 s on vitus.
+
+Previous status notes:
   the old skill (old results only as orientation; "good" defined in Phase 110); team spike tries
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
