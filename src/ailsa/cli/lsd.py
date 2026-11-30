@@ -3,6 +3,7 @@
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import click
 import jsonschema
@@ -1321,7 +1322,7 @@ def lsd_analyze(
                     click.echo(f"Structure image: {img_path}")
 
 
-def _read_inventory(content: str) -> tuple[dict | None, str | None]:
+def _read_inventory(content: str) -> tuple[dict[Any, Any] | None, str | None]:
     """Parse the v2 inventory of LSD text without raising: (inventory, error)."""
     if "=== CONSTRAINT INVENTORY v1 ===" in content:
         return None, "Legacy v1 inventory detected -- upgrade to v2 format"
@@ -1388,7 +1389,7 @@ def lsd_validate(
         return
     inventory, inv_error = _read_inventory(content)
 
-    prev_inventory: dict | None = None
+    prev_inventory: dict[Any, Any] | None = None
     prev_error: str | None = None
     if previous is not None:
         try:

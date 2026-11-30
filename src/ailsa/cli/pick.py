@@ -12,7 +12,6 @@ from ailsa.processing import (
 )
 from ailsa.readers import BrukerReader
 
-
 NO_PEAKS_MESSAGE = "no peaks above threshold"
 
 

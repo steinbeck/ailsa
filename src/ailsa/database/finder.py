@@ -6,7 +6,6 @@ import os
 import subprocess
 from pathlib import Path
 
-
 FRAGMENTS_ENV_VAR = "LUCY_FRAGMENTS_DATABASE"
 FRAGMENT_DB_NAMES = ("ailsa-fragments.db", "lucy-ng-fragments.db")
 
