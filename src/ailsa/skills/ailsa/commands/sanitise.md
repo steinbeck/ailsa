@@ -75,6 +75,7 @@ Text files to read:
 - curdat, curdat2, orig: high risk, they carry the explicit `##$NAME=`/`##$NAME2=` dataset-name field
 - scon, meta, parm.txt, clevels, dsp.hdr, eretic, cag_par, *.xml, *.txt, and any other non-binary file; the list is illustrative, not exhaustive
 - structure files (*.mol, *.sdf, *.cdx, *.cml) and audit logs (audita.txt, auditp.txt) need no reading: `ailsa sanitise run` leaves them out of the copy
+- PDFs and images need no reading either: the check decodes PDF streams and strings and the compressed text chunks of PNG files. A file it cannot see into completely (a 7z, rar or zstd archive, an encrypted zip member, a MestReNova document, a PDF with an undecodable stream, encryption or glyph-coded fonts) is never counted as clean: `ailsa sanitise run` leaves it out of the copy and lists it under `left_out_uncheckable`
 
 Also look at the directory names, including the dataset folder itself.
 
@@ -110,7 +111,7 @@ ailsa sanitise run <dataset_path> --names-file <names_file> --out <new_folder> -
 
 Pass `--min-prefix N` only if the discovery step showed that truncated forms of longer names occur and you did not list them.
 
-- Exit 0: the copy is clean. Report the counts from the JSON.
+- Exit 0: the copy is clean. Report the counts from the JSON, and list every entry of `left_out_uncheckable` to the user: those files are not in the copy because the check cannot see into them.
 - Exit 1: a name remains. The JSON lists the masked locations (token number, path, offset). Go to resolve_findings.
 - Exit 2: usage error or something could not be read. Report the error and stop.
 </step>
@@ -124,7 +125,7 @@ For each masked location, find out why the name survived: usually a variant miss
 ailsa sanitise check <new_folder> --names-file <names_file> --format json
 ```
 
-Exit 0 means no listed name remains: the dataset is sanitised. Exit 1: continue with the next findings. Exit 2: report the error. If you added names, run `ailsa sanitise run` again into a fresh output folder, because the copy was made with the shorter list.
+Exit 0 means no listed name remains: the dataset is sanitised. Exit 1: continue with the next findings. Exit 2: report the error. An error that starts with `not checkable:` names a file whose content the check cannot see into; it is never clean, so decide with the user whether that file stays out of the blind dataset. If you added names, run `ailsa sanitise run` again into a fresh output folder, because the copy was made with the shorter list.
 
 Do not declare the dataset sanitised from your own re-reading of the files; only the exit code of `ailsa sanitise check` counts.
 </step>

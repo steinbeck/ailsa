@@ -13,6 +13,9 @@ Applies to: ailsa (frontier skill); the lean skill only for the fragment-search 
 - The devil's advocate runs `ailsa lsd validate` for the mechanical checks and keeps the
   judgement checks.
 - `/ailsa:sanitise` writes a names file and runs `ailsa sanitise run` and `ailsa sanitise check`.
+- `/ailsa:sanitise`: the check decodes PDF streams and PNG text chunks; files it cannot see into
+  are left out of the copy and listed (`left_out_uncheckable`), and a `not checkable:` error is
+  never clean.
 - Measurement: tooling only, no chemistry rule changed.
 
 ## 0.2.0

@@ -107,7 +107,9 @@ def run(src: Path, names_file: Path, dst: Path, min_prefix: int | None, fmt: str
 
     SRC is never modified. Structure and audit files are left out, symlinks are not
     copied, path components that contain a name are renamed, text files are redacted.
-    Exit 0 clean, 1 a name remains, 2 usage error or something could not be read.
+    Archives and documents the check cannot see into completely are left out and listed
+    (left_out_uncheckable). Exit 0 clean, 1 a name remains, 2 usage error or something
+    could not be read.
     """
     from ailsa.sanitise.redact import sanitise_copy
     from ailsa.sanitise.scan import scan_tree
@@ -131,6 +133,7 @@ def run(src: Path, names_file: Path, dst: Path, min_prefix: int | None, fmt: str
             "skipped_symlinks": report.skipped_symlinks,
             "renamed": report.renamed,
             "redacted_files": report.redacted_files,
+            "left_out_uncheckable": report.left_out_uncheckable,
             "check": check,
         }
         click.echo(json.dumps(payload, indent=2, sort_keys=True))
@@ -138,9 +141,13 @@ def run(src: Path, names_file: Path, dst: Path, min_prefix: int | None, fmt: str
         click.echo(
             f"copied {report.copied} files to {matcher.mask(str(dst))}; "
             f"left out {report.skipped_structure_files} structure and "
-            f"{report.skipped_audit_files} audit files, {report.skipped_symlinks} symlinks; "
+            f"{report.skipped_audit_files} audit files, {report.skipped_symlinks} symlinks, "
+            f"{len(report.left_out_uncheckable)} files the check cannot see into; "
             f"renamed {report.renamed} path names; redacted {report.redacted_files} text files"
         )
+        for item in report.left_out_uncheckable:
+            reasons = "; ".join(str(r) for r in item["reasons"])
+            click.echo(f"LEFT OUT {item['path']}: {reasons}")
         _echo_check(check)
     raise SystemExit(result.exit_code())
 
@@ -156,7 +163,9 @@ def run(src: Path, names_file: Path, dst: Path, min_prefix: int | None, fmt: str
 def check(path: Path, names_file: Path, min_prefix: int | None, fmt: str) -> None:
     """Scan PATH for every listed name (contents, archives, file names, symlinks).
 
-    Exit 0 clean, 1 a name remains, 2 usage error or something could not be read.
+    PDF streams and PNG text chunks are decoded; content the check cannot decode is an
+    error starting with "not checkable:". Exit 0 clean, 1 a name remains, 2 usage error or
+    something could not be read or checked.
     """
     from ailsa.sanitise.scan import scan_tree
 

@@ -12,8 +12,10 @@ import io
 import json
 import os
 import secrets
+import struct
 import tarfile
 import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -204,6 +206,176 @@ def test_symlink_is_not_followed(tmp_path: Path, tok: str) -> None:
     assert result.clean
 
 
+# -- compressed documents and containers (decoded, or not checkable) ------------------
+
+
+def _pdf(*streams: tuple[bytes, bytes], extra: bytes = b"", trailer: bytes = b"") -> bytes:
+    """A minimal PDF; each stream is (dictionary entries, body)."""
+    out = [b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"]
+    for i, (entries, body) in enumerate(streams, start=1):
+        out.append(
+            b"%d 0 obj\n<< %s /Length %d >>\nstream\n" % (i, entries, len(body))
+            + body
+            + b"\nendstream\nendobj\n"
+        )
+    out.append(extra)
+    out.append(b"trailer\n<< /Root 1 0 R " + trailer + b">>\n%%EOF\n")
+    return b"".join(out)
+
+
+def _flate(content: bytes) -> tuple[bytes, bytes]:
+    return b"/Filter /FlateDecode", zlib.compress(content)
+
+
+def _png(*chunks: tuple[bytes, bytes]) -> bytes:
+    def chunk(ctype: bytes, body: bytes) -> bytes:
+        crc = zlib.crc32(ctype + body) & 0xFFFFFFFF
+        return struct.pack(">I", len(body)) + ctype + body + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0)
+    body = b"".join(chunk(t, b) for t, b in chunks)
+    return (
+        b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + body
+        + chunk(b"IDAT", zlib.compress(b"\x00\x00")) + chunk(b"IEND", b"")
+    )
+
+
+def _put(root: Path, name: str, data: bytes) -> None:
+    (root / "1" / "pdata" / "1" / name).write_bytes(data)
+
+
+def _not_checkable(result) -> bool:  # type: ignore[no-untyped-def]
+    return bool(result.errors) and all(
+        e.message.startswith("not checkable:") for e in result.errors
+    )
+
+
+def test_pdf_flate_stream_title_is_found(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    data = _pdf(_flate(f"BT /F1 12 Tf ({tok} in CDCl3) Tj ET".encode()))
+    assert tok.encode() not in data
+    _put(root, "plot.pdf", data)
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 1
+    assert {"pdf-stream", "pdf-text"} <= _kinds(result)
+
+
+def test_pdf_kerned_and_escaped_strings_are_joined(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    kerned = f"BT [({tok[:4]}) -120 ({tok[4:]})] TJ ET".encode()
+    octal = "".join(f"\\{ord(c):03o}" for c in tok)
+    _put(root, "a.pdf", _pdf(_flate(kerned)))
+    (root / "2" / "b.pdf").write_bytes(_pdf((b"", f"BT ({octal}) Tj ET".encode())))
+    hex_show = b"BT <" + tok.encode().hex().encode() + b"> Tj ET"
+    (root / "2" / "c.pdf").write_bytes(_pdf((b"", hex_show)))
+    result = scan_tree(root, _matcher(tok))
+    paths = {f.path for f in result.findings if f.kind == "pdf-text"}
+    assert paths == {
+        str(Path("1") / "pdata" / "1" / "a.pdf"),
+        str(Path("2") / "b.pdf"),
+        str(Path("2") / "c.pdf"),
+    }
+
+
+def test_clean_pdf_and_png_are_clean(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    _put(root, "plot.pdf", _pdf(_flate(b"BT /F1 12 Tf (sample in CDCl3) Tj ET")))
+    _put(root, "plot.png", _png((b"zTXt", b"Title\x00\x00" + zlib.compress(b"sample"))))
+    result = scan_tree(root, _matcher(tok))
+    assert result.clean, (result.findings, result.errors)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _pdf((b"/Filter /LZWDecode", b"\x80\x0b\x60\x50")),
+        _pdf((b"/Filter 7 0 R", b"\x00\x01")),
+        _pdf((b"/Filter /FlateDecode", b"not deflate data")),
+        _pdf(_flate(b"BT (x) Tj ET"), trailer=b"/Encrypt 9 0 R "),
+        _pdf(
+            _flate(b"BT <0001> Tj ET"),
+            extra=b"5 0 obj\n<< /Type /Font /Subtype /Type0 >>\nendobj\n",
+        ),
+        _pdf(_flate(b"<< /Type /Font /Encoding /Identity-H >>")),
+    ],
+    ids=["lzw", "indirect-filter", "bad-flate", "encrypted", "type0-font", "identity-h"],
+)
+def test_pdf_content_that_cannot_be_decoded_is_not_checkable(
+    tmp_path: Path, tok: str, data: bytes
+) -> None:
+    root = _make_tree(tmp_path)
+    _put(root, "plot.pdf", data)
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 2
+    assert _not_checkable(result)
+
+
+def test_png_compressed_text_chunks_are_found(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    ztxt = b"Title\x00\x00" + zlib.compress(f"{tok} spectrum".encode())
+    itxt = b"Comment\x00\x01\x00en\x00\x00" + zlib.compress(tok.encode())
+    _put(root, "z.png", _png((b"zTXt", ztxt)))
+    _put(root, "i.png", _png((b"iTXt", itxt)))
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 1
+    assert {f.path for f in result.findings if f.kind == "png-text"} == {
+        str(Path("1") / "pdata" / "1" / "z.png"),
+        str(Path("1") / "pdata" / "1" / "i.png"),
+    }
+
+
+def test_png_chunk_that_does_not_inflate_is_not_checkable(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    _put(root, "z.png", _png((b"zTXt", b"Title\x00\x00garbage")))
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 2 and _not_checkable(result)
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("a.7z", b"7z\xbc\xaf\x27\x1c" + os.urandom(64)),
+        ("a.rar", b"Rar!\x1a\x07\x01\x00" + os.urandom(64)),
+        ("a.zst", b"\x28\xb5\x2f\xfd" + os.urandom(64)),
+        ("a.Z", b"\x1f\x9d\x90" + os.urandom(64)),
+        ("doc.mnova", os.urandom(64)),
+    ],
+)
+def test_undecoded_formats_are_not_checkable(
+    tmp_path: Path, tok: str, name: str, data: bytes
+) -> None:
+    root = _make_tree(tmp_path)
+    (root / name).write_bytes(data)
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 2 and _not_checkable(result)
+
+
+def _encrypted_flag(zip_bytes: bytes) -> bytes:
+    """Set the 'encrypted' flag bit in the local and central headers of a one-member zip."""
+    raw = bytearray(zip_bytes)
+    raw[6] |= 1
+    central = raw.find(b"PK\x01\x02")
+    raw[central + 8] |= 1
+    return bytes(raw)
+
+
+def test_encrypted_zip_member_is_not_checkable(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("notes.txt", "hidden text")
+    (root / "locked.zip").write_bytes(_encrypted_flag(buf.getvalue()))
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 2 and _not_checkable(result)
+
+
+def test_two_magic_bytes_alone_do_not_make_an_archive(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    (root / "1" / "fid").write_bytes(b"\x1f\x8b\x00\x00" + os.urandom(500))
+    (root / "2" / "ser").write_bytes(b"\x1f\x9d\xff" + os.urandom(500))
+    assert scan_tree(root, _matcher(tok)).clean
+
+
 # -- matching rules ------------------------------------------------------------------
 
 
@@ -386,6 +558,26 @@ def test_run_binary_token_gives_exit_1(tmp_path: Path, tok: str) -> None:
     assert finding["offset"] == 300
     assert finding["path"] == str(Path("1") / "fid")
     assert tok.lower() not in text
+
+
+def test_run_leaves_out_what_the_check_cannot_see_into(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    (root / "2" / "bundle.7z").write_bytes(b"7z\xbc\xaf\x27\x1c" + os.urandom(64))
+    _put(root, "odd.pdf", _pdf((b"/Filter /LZWDecode", b"\x80\x0b\x60\x50")))
+    _put(root, "plot.pdf", _pdf(_flate(b"BT (sample) Tj ET")))
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, tok)), "--out",
+        str(tmp_path / "out"), "--format", "json",
+    )
+    assert result.exit_code == 0, text
+    payload = json.loads(result.output)
+    left = {item["path"]: item["reasons"] for item in payload["left_out_uncheckable"]}
+    assert set(left) == {str(Path("2") / "bundle.7z"), str(Path("1") / "pdata" / "1" / "odd.pdf")}
+    assert all(r.startswith("not checkable:") for rs in left.values() for r in rs)
+    out = tmp_path / "out"
+    assert not (out / "2" / "bundle.7z").exists()
+    assert not (out / "1" / "pdata" / "1" / "odd.pdf").exists()
+    assert (out / "1" / "pdata" / "1" / "plot.pdf").exists()
 
 
 def test_run_text_only_leak_is_clean(tmp_path: Path, tok: str) -> None:

@@ -1,9 +1,14 @@
 """Scan a dataset tree for listed names: the loud final check of sanitisation.
 
 Covers file contents (raw bytes in UTF-8, Latin-1, UTF-16LE/BE), archive members (zip,
-tar, gzip, bzip2, xz, detected by magic bytes, nested up to ``max_depth``), every file and
-directory name, the root's own name, and symlink names and target strings (links are
-never followed). Anything that cannot be read is an error, never a clean result.
+tar, gzip, bzip2, xz, detected by magic bytes, nested up to ``max_depth``), the decoded
+streams and strings of PDF files and the compressed text chunks of PNG files
+(``ailsa.sanitise.decode``), every file and directory name, the root's own name, and symlink
+names and target strings (links are never followed). Anything that cannot be read is an
+error, never a clean result; so is content the scanner recognises as compressed or
+containered but cannot decode (7z, rar, zstd, compress, lz4, cab, MestReNova documents, an
+encrypted zip member, a PDF stream with an unknown filter...): its error message starts with
+``not checkable:``.
 
 Safety limits against archive bombs (not quality thresholds): ``max_archive_members``
 members and ``max_archive_bytes`` decompressed bytes per top-level file, and ``max_depth``
@@ -31,14 +36,28 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from ailsa.sanitise.decode import PDF_MAGIC, PNG_MAGIC, Decoded, decode_pdf, decode_png
 from ailsa.sanitise.tokens import TokenMatcher
 
 CHUNK = 1024 * 1024
-HEAD_BYTES = 600
+HEAD_BYTES = 1024
 MAX_FINDINGS_PER_STREAM = 100
 DEFAULT_MAX_MEMBERS = 10_000
 DEFAULT_MAX_BYTES = 8 * 1024**3
 DEFAULT_MAX_DEPTH = 3
+# A document above this size is not decoded (safety limit, not a quality threshold).
+MAX_DECODE_INPUT = 256 * 1024 * 1024
+NOT_CHECKABLE = "not checkable: "
+
+# Compressed or containered formats the scanner recognises but cannot decode.
+_OPAQUE_MAGIC: tuple[tuple[bytes, str], ...] = (
+    (b"7z\xbc\xaf\x27\x1c", "7z archive"),
+    (b"Rar!\x1a\x07", "rar archive"),
+    (b"\x28\xb5\x2f\xfd", "zstd stream"),
+    (b"\x04\x22\x4d\x18", "lz4 frame"),
+    (b"MSCF\x00\x00\x00\x00", "cab archive"),
+)
+_OPAQUE_SUFFIXES = {".mnova": "MestReNova document"}
 
 
 @dataclass
@@ -102,6 +121,15 @@ class _Scanner:
         self.members = 0
         self.bytes = 0
 
+    # -- decompressed-size budget (ailsa.sanitise.decode.Budget) ------------------
+    def left(self) -> int:
+        return max(self.max_bytes - self.bytes, 0)
+
+    def take(self, n: int) -> None:
+        self.bytes += n
+        if self.bytes > self.max_bytes:
+            raise _Cap("decompressed size limit")
+
     # -- reporting (everything stored is masked) ---------------------------------
     def error(self, label: str, exc: BaseException | str) -> None:
         text = exc if isinstance(exc, str) else type(exc).__name__
@@ -146,10 +174,48 @@ class _Scanner:
             base += len(buf) - len(carry)
         return head
 
+    def scan_buffer(self, data: bytes, label: str, kind: str, offset: int) -> None:
+        """Findings in decoded bytes, reported at the offset of their source in the file."""
+        seen: set[tuple[int, str]] = set()
+        for _off, number, enc in self.m.find_bytes(data):
+            if (number, enc) in seen:
+                continue
+            seen.add((number, enc))
+            self.r.findings.append(Finding(self.m.mask(label), kind, offset, number, enc))
+            if len(seen) >= MAX_FINDINGS_PER_STREAM:
+                break
+
     def count_member(self) -> None:
         self.members += 1
         if self.members > self.max_members:
             raise _Cap("archive member limit")
+
+    # -- documents the scanner decodes, and containers it cannot -------------------
+    def scan_container(self, opener: Opener, ctype: str, label: str) -> None:
+        decoders: dict[str, Callable[[bytes, _Scanner], Decoded]] = {
+            "pdf": decode_pdf,
+            "png": decode_png,
+        }
+        decoder = decoders.get(ctype)
+        if decoder is None:
+            self.error(label, f"{NOT_CHECKABLE}{ctype} (format not decoded)")
+            return
+        try:
+            with opener() as f:
+                data = f.read(MAX_DECODE_INPUT + 1)
+            if len(data) > MAX_DECODE_INPUT:
+                self.error(label, f"{NOT_CHECKABLE}{ctype} larger than the decode limit")
+                return
+            decoded = decoder(data, self)
+        except _Cap:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a document that breaks the decoder is an error
+            self.error(label, f"{NOT_CHECKABLE}{ctype} ({type(exc).__name__})")
+            return
+        for offset, kind, buf in decoded.buffers:
+            self.scan_buffer(buf, label, kind, offset)
+        for problem in decoded.problems:
+            self.error(label, NOT_CHECKABLE + problem)
 
     # -- sources (a file, or a member of an archive) -------------------------------
     def scan_source(self, opener: Opener, label: str, depth: int, nested: bool) -> None:
@@ -160,13 +226,19 @@ class _Scanner:
         except _Cap:
             raise
         except Exception as exc:  # noqa: BLE001 - an unreadable source is an error, never clean
-            self.error(label, exc)
+            if nested:  # e.g. an encrypted or corrupt archive member
+                self.error(label, f"{NOT_CHECKABLE}archive member ({type(exc).__name__})")
+            else:
+                self.error(label, exc)
             return
         atype = _archive_type(head)
         if atype is None:
+            ctype = _container_type(head, label)
+            if ctype is not None:
+                self.scan_container(opener, ctype, label)
             return
         if depth >= self.max_depth:
-            self.error(label, "archive nesting limit")
+            self.error(label, f"{NOT_CHECKABLE}archive nesting limit")
             return
         try:
             self.scan_archive(opener, atype, label, depth + 1)
@@ -174,7 +246,7 @@ class _Scanner:
         except _Cap:
             raise
         except Exception as exc:  # noqa: BLE001 - corrupt archive is an error, never clean
-            self.error(label, exc)
+            self.error(label, f"{NOT_CHECKABLE}{atype} archive ({type(exc).__name__})")
 
     def scan_archive(self, opener: Opener, atype: str, label: str, depth: int) -> None:
         if atype == "zip":
@@ -250,17 +322,66 @@ _DECOMPRESSORS: dict[str, Callable[[Any], Any]] = {
 
 
 def _archive_type(head: bytes) -> str | None:
+    # Magic bytes plus the next fixed header field where the format has one, so that raw
+    # spectrum data (fid, ser) starting with two matching bytes is not taken for an archive.
     if head.startswith(b"PK\x03\x04"):
         return "zip"
-    if head.startswith(b"\x1f\x8b"):
+    if head.startswith(b"\x1f\x8b\x08"):
         return "gz"
-    if head.startswith(b"BZh"):
+    if head[:3] == b"BZh" and head[3:4].isdigit() and head[4:10] in (b"1AY&SY", b"\x17rE8P\x90"):
         return "bz2"
     if head.startswith(b"\xfd7zXZ\x00"):
         return "xz"
     if head[257:262] == b"ustar":
         return "tar"
     return None
+
+
+def _container_type(head: bytes, label: str) -> str | None:
+    """'pdf' and 'png' (decoded), or the name of a format the scanner cannot decode."""
+    if PDF_MAGIC in head:  # the header may follow up to 1024 bytes of junk
+        return "pdf"
+    if head.startswith(PNG_MAGIC):
+        return "png"
+    for magic, name in _OPAQUE_MAGIC:
+        if head.startswith(magic):
+            return name
+    # compress: the third byte holds the block-mode flag and 9..16 maximum code bits
+    if head[:2] == b"\x1f\x9d" and len(head) > 2 and head[2] & 0x60 == 0:
+        if 9 <= head[2] & 0x1F <= 16:
+            return "compress (.Z) stream"
+    return _OPAQUE_SUFFIXES.get(Path(label).suffix.lower())
+
+
+def file_problems(
+    path: Path,
+    matcher: TokenMatcher,
+    label: str,
+    *,
+    max_archive_members: int = DEFAULT_MAX_MEMBERS,
+    max_archive_bytes: int = DEFAULT_MAX_BYTES,
+    max_depth: int = DEFAULT_MAX_DEPTH,
+) -> list[ScanError]:
+    """Errors that keep the regular file ``path`` from being fully checked ([] if none).
+
+    Only a file that is an archive, a compressed stream or a container (by its leading bytes
+    or, for MestReNova documents, its suffix) is opened; every other file is plain bytes that
+    the check reads directly. ``sanitise run`` leaves files with errors out of the copy.
+    """
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(HEAD_BYTES)
+    except OSError as exc:
+        return [ScanError(matcher.mask(label), type(exc).__name__)]
+    if _archive_type(head) is None and _container_type(head, label) is None:
+        return []
+    result = ScanResult()
+    sc = _Scanner(matcher, result, max_archive_members, max_archive_bytes, max_depth)
+    try:
+        sc.scan_source(lambda: open(path, "rb"), label, 0, False)  # noqa: SIM115
+    except _Cap as exc:
+        sc.error(label, f"{NOT_CHECKABLE}{exc}")
+    return result.errors
 
 
 def scan_tree(
@@ -291,7 +412,7 @@ def scan_tree(
         try:
             sc.scan_source(lambda: open(path, "rb"), label, 0, False)  # noqa: SIM115
         except _Cap as exc:
-            sc.error(label, str(exc))
+            sc.error(label, f"{NOT_CHECKABLE}{exc}")
 
     if not stat.S_ISDIR(info.st_mode):
         if stat.S_ISREG(info.st_mode):

@@ -1,9 +1,10 @@
 """Copy a dataset with names removed. The source is only ever read.
 
 Structure files and audit files are left out, symlinks are not copied, path components
-that contain a name are renamed to X001, X002, ... and text files are redacted. Binary
-files are copied byte-identical; a name inside one is caught by the final check
-(``ailsa.sanitise.scan``), which the caller runs on the copy.
+that contain a name are renamed to X001, X002, ... and text files are redacted. Archives and
+documents the final check cannot see into completely (``ailsa.sanitise.scan.file_problems``)
+are left out and listed. Other binary files are copied byte-identical; a name inside one is
+caught by the final check (``ailsa.sanitise.scan``), which the caller runs on the copy.
 """
 
 from __future__ import annotations
@@ -12,9 +13,11 @@ import os
 import re
 import shutil
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
+from ailsa.sanitise.scan import file_problems
 from ailsa.sanitise.tokens import SanitiseUsageError, TokenMatcher
 
 STRUCTURE_SUFFIXES = frozenset({".mol", ".sdf", ".cdx", ".cml"})
@@ -35,6 +38,8 @@ class CopyReport:
     skipped_symlinks: int = 0
     renamed: int = 0
     redacted_files: int = 0
+    # Files left out because the check cannot see into them: {"path", "reasons"}, masked.
+    left_out_uncheckable: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _raise(exc: OSError) -> None:
@@ -159,6 +164,16 @@ def sanitise_copy(src: Path, dst: Path, matcher: TokenMatcher) -> CopyReport:
                 continue
             if lower in AUDIT_NAMES:
                 report.skipped_audit_files += 1
+                continue
+            label = str(rel / name)
+            problems = file_problems(full, matcher, label)
+            if problems:
+                report.left_out_uncheckable.append(
+                    {
+                        "path": matcher.mask(label),
+                        "reasons": sorted({p.message for p in problems}),
+                    }
+                )
                 continue
             target = out_dir / mapping.get(name, name)
             changed = _redact_file(full, target, matcher)
