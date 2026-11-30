@@ -355,6 +355,112 @@ is still returned; `heavy_atom_fraction` makes the size visible but limits nothi
 - **New file:** `src/ailsa/sanitise/decode.py` (CR-01).
 - **Not pushed.** The repository is public; pushing is the owner's call.
 
+## Verifier gaps (IN-08, IN-02)
+
+The verification (`108-VERIFICATION.md`, 2026-11-30) found both review items still open and
+counted them as residual gaps of FOUND-06 and FOUND-04. They are fixed under the same rules as
+above: main checkout on `master`, only touched test files run, one commit per item, nothing
+pushed. The frontmatter counts above describe iteration 1 and are left as they are; this section
+adds two fixed findings and no skipped ones.
+
+### IN-08: Lower-likelihood sanitise coverage gaps
+
+**Status:** fixed: requires human verification (matching scope and the trade-offs below)
+**Files modified:** `src/ailsa/sanitise/tokens.py`, `src/ailsa/sanitise/scan.py`, `src/ailsa/sanitise/redact.py`, `tests/test_sanitise.py`
+**Commit:** 7ff65be
+**Applied fix:**
+- Unicode normalisation: every name is normalised to NFC. Each accented letter then matches
+  composed or decomposed, also mixed letter by letter. Where NFD reorders combining marks across
+  letters, the fully decomposed form is added as well. This holds for the text patterns (file,
+  directory and member names, symlink targets, xattr names, `run`'s redaction and renaming) and
+  for every byte pattern (UTF-8, UTF-16, UTF-32; Latin-1 composed only, since it has no
+  combining marks). The names file may hold either form, and `load_tokens` counts both as one
+  name. The scanned text is not normalised. The patterns carry both forms instead, so offsets,
+  masks and redaction work on the original text and the mask covers everything `find_text`
+  reports.
+- UTF-32: LE and BE byte patterns, with whole-number edges and separator runs. Because the
+  check works on bytes, it finds UTF-32 text with or without a BOM. `run` redacts UTF-32 text
+  that has a BOM. The UTF-32 marks are tested before the UTF-16 ones, because `FF FE 00 00`
+  starts with `FF FE`. UTF-32 without a BOM is handled like UTF-16 without one: `run` copies it as
+  binary and the check reports it (exit 1). `max_pattern_bytes` now allows 4 bytes per code
+  point of the decomposed form plus separator runs of four-byte characters.
+- Extended attributes: `run` copies content and permission bits only. Copied files go through
+  `shutil.copyfile` + `shutil.copymode`, and redacted text files get `copymode`. `copy2` and
+  `copystat` are no longer used. The check reads the xattr names (kind `xattr-name`) and values
+  (kind `xattr-value`, scanned in every encoding) of the root and of every entry, without
+  following links, wherever `os.listxattr` exists (Linux). Where it does not (macOS Python),
+  nothing is read and nothing is reported. ENOTSUP/EOPNOTSUPP counts as "no xattrs". An
+  attribute that vanishes between listing and reading is skipped. Any other failure is an error
+  (exit 2). An xattr name is never printed: the output shows only the masked path and the kind.
+
+**For review:**
+- The copy no longer keeps the source's timestamps, because the instruction was data and mode
+  only. No code or test relied on them.
+- On macOS the check cannot see xattrs (Python has no `os.listxattr` there) and does not say so.
+  `run` never copies them, so this matters only for a tree that is checked without `run`.
+- The UTF-32 patterns can also match runs of small int32 values in raw binary data (a Bruker fid
+  is int32). Such a hit is a finding, never a silent pass. For names of normal length it is very
+  unlikely; short `--min-prefix` forms make it more likely.
+- Little-endian text read one byte later is big-endian (UTF-16 already behaved this way), so one
+  UTF-32-LE occurrence can be reported once per byte order.
+- Not covered on the byte side: a single letter with two marks in a partly composed form (for
+  example a composed letter plus a second mark in non-canonical order). Covered are NFC, NFD and
+  letter-by-letter mixtures of the two.
+
+**Positive control:** the new tests were also run against the pre-fix source (`git archive HEAD`
+into scratch, pytest's `pythonpath` pointed at it). The 12 tests of new behaviour failed there.
+The "unavailable or unsupported xattrs are skipped" test passes there trivially, and the
+real-xattr test is skipped on macOS.
+**Tests:** tests/test_sanitise.py. New tests cover:
+- NFC, NFD, mixed and upper-case text in all five Unicode encodings, with the names file in
+  either form
+- reordered marks
+- de-duplication in the names file
+- an NFD directory name and NFD content on disk
+- UTF-32 with and without a BOM
+- `run` redacting UTF-32 text that has a BOM, and UTF-32 without a BOM being caught
+- `run` renaming and redacting NFD forms
+- xattr name and value findings through a stand-in API
+- unavailable or unsupported xattrs skipped, unreadable xattrs reported as an error
+- `run` copying no xattrs and keeping the mode
+- real xattrs on Linux (skipped here)
+
+Also run: tests/test_startup_cost.py.
+
+### IN-02: Skill text on exit 2 and on a missing CLI
+
+**Status:** fixed
+**Files modified:** `src/ailsa/skills/ailsa/commands/status.md`, `src/ailsa/skills/ailsa/commands/case.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`
+**Commit:** d388b4a
+**Applied fix:** on exit 2, both files now show the `detail` of every failed check from the JSON
+on stdout, and stderr only if no JSON was printed. Both files gained a branch for shell exit
+127 / `command not found`: the `ailsa` CLI itself is missing, so they stop and tell the user to
+install the package and put `ailsa` on PATH. status.md skips the report in that case, because
+there is no JSON. The manifest was regenerated with the documented command (only the two hashes
+changed), and the CHANGELOG has a new line under 0.2.1. One line wrap had to move: the frontier
+guard reads a line that starts with the bare word `ailsa` as a command.
+**Not changed:** in text mode `ailsa check` still prints fix lines for `fail` only, not for `warn`.
+The review mentions this in its issue text but not in its fix line, and both skill files use
+JSON mode.
+**Tests:** tests/test_skill_files_unchanged.py, tests/test_skill_frontier.py,
+tests/test_cli_skill.py (367 passed). The commit hook ran the skill suites again (378 passed).
+
+### Checks for both
+
+| File | mypy before | after |
+|------|------------:|------:|
+| src/ailsa/sanitise/tokens.py | 0 | 0 |
+| src/ailsa/sanitise/scan.py | 0 | 0 |
+| src/ailsa/sanitise/redact.py | 0 | 0 |
+| src/ailsa/cli/sanitise.py (unchanged, uses the API) | 0 | 0 |
+
+Same scratch mypy config as above. ruff: no findings in the touched Python files. Final runs:
+tests/test_sanitise.py 115 passed, 1 skipped (real xattrs, Linux only); tests/test_startup_cost.py
+10 passed. The real-xattr test first runs on Sheldon, in the next gate.
+
+Left alone: `.planning/REQUIREMENTS.md` has an uncommitted change from another session (FOUND-01
+set back to `[ ]`). It is not part of these commits.
+
 ---
 
 _Fixed: 2026-11-30T10:05:55Z_
