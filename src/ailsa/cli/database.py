@@ -24,6 +24,11 @@ DATABASE_URL = "https://ndownloader.figshare.com/files/61078393"
 DATABASE_SIZE_MB = 830  # Compressed size
 FIGSHARE_API_URL = "https://api.figshare.com/v2/articles/31073554"
 DATABASE_ARCHIVE_NAME = "ailsa-derep.db.zip"
+# md5 of the prepared current archive (ailsa-derep.db.zip). Used whenever the figshare API
+# gives no checksum, so nothing is ever extracted unverified. DATABASE_URL still names the
+# older public file until the new version is published; until then the fallback stops with
+# an md5 mismatch, which is intended.
+DATABASE_MD5 = "3761196282634119922ac6790dc6556c"
 # PKG-05: the default output/lookup path uses the new filename, but an
 # existing data/reference/lucy-ng-derep.db keeps resolving — see
 # DatabaseFinder.resolve_default_derep_path() and its uses below.
@@ -35,57 +40,78 @@ def database() -> None:
     """Database management commands."""
 
 
-def _resolve_download() -> tuple[str, str | None, int | None]:
+def _resolve_download() -> tuple[str, str, int | None]:
     """Ask the figshare API for the current archive.
 
-    Returns (download_url, computed_md5, size_in_bytes). On any failure a
-    one-line note goes to stderr and the fixed fallback URL is returned
-    without checksum or size.
+    Returns (download_url, expected_md5, size_in_bytes); the md5 is never
+    missing. Only the file named DATABASE_ARCHIVE_NAME is taken: an item
+    that lists other files but not this one is an error (ClickException).
+    When the API cannot be used, a one-line note goes to stderr and the
+    fixed URL is returned with the pinned DATABASE_MD5; the same pinned
+    md5 applies when the API entry carries no checksum.
     """
-    fallback = (DATABASE_URL, None, None)
+    fallback = (DATABASE_URL, DATABASE_MD5, None)
+    note = "using the fixed download URL, verified against the pinned md5."
     try:
         response = requests.get(FIGSHARE_API_URL, timeout=30)
         if response.status_code != 200:
             click.echo(
-                f"Note: figshare API returned HTTP {response.status_code}; "
-                "using the fixed download URL without checksum.",
-                err=True,
+                f"Note: figshare API returned HTTP {response.status_code}; {note}", err=True
             )
             return fallback
-        files = [
-            f
-            for f in response.json().get("files", [])
-            if str(f.get("name", "")).endswith(".zip")
-        ]
+        files = [f for f in response.json().get("files", []) if isinstance(f, dict)]
     except (requests.RequestException, ValueError, AttributeError) as e:
-        click.echo(
-            f"Note: figshare API not usable ({e}); "
-            "using the fixed download URL without checksum.",
-            err=True,
-        )
+        click.echo(f"Note: figshare API not usable ({e}); {note}", err=True)
         return fallback
-    if not files:
-        click.echo(
-            "Note: figshare API lists no .zip file; "
-            "using the fixed download URL without checksum.",
-            err=True,
+    named = [f for f in files if f.get("name") == DATABASE_ARCHIVE_NAME]
+    if len(named) != 1:
+        listed = ", ".join(sorted(str(f.get("name")) for f in files)) or "none"
+        raise click.ClickException(
+            f"The figshare item lists {len(named)} files named {DATABASE_ARCHIVE_NAME} "
+            f"(files: {listed}); refusing to pick another archive."
         )
-        return fallback
-    chosen = next((f for f in files if f.get("name") == DATABASE_ARCHIVE_NAME), files[0])
+    chosen = named[0]
     url = chosen.get("download_url")
     if not url:
-        click.echo(
-            "Note: figshare API entry has no download_url; "
-            "using the fixed download URL without checksum.",
-            err=True,
-        )
+        click.echo(f"Note: figshare API entry has no download_url; {note}", err=True)
         return fallback
     size = chosen.get("size")
     return (
         str(url),
-        chosen.get("computed_md5") or None,
+        str(chosen.get("computed_md5") or DATABASE_MD5),
         int(size) if size else None,
     )
+
+
+def _extract_db(zip_path: Path, output: Path) -> None:
+    """Extract the archive's single .db member to a temporary file next to
+    ``output`` and replace ``output`` only after the copy succeeded, so a
+    failed extraction leaves an existing database untouched."""
+    import os
+    import tempfile
+
+    with zipfile.ZipFile(zip_path) as zf:
+        members = [
+            name
+            for name in zf.namelist()
+            if name.endswith(".db") and not name.startswith("__MACOSX")
+        ]
+        if len(members) != 1:
+            raise click.ClickException(
+                f"The archive holds {len(members)} .db files "
+                f"({', '.join(members) or 'none'}); expected exactly one."
+            )
+        fd, tmp_name = tempfile.mkstemp(
+            dir=output.parent, prefix=f".{output.name}.", suffix=".part"
+        )
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as f_out, zf.open(members[0]) as f_in:
+                shutil.copyfileobj(f_in, f_out)
+            os.replace(tmp, output)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
 
 
 @database.command()
@@ -345,36 +371,29 @@ def download(output: Path, force: bool) -> None:
             zip_path.unlink()
         raise click.Abort() from e
 
-    if expected_md5:
-        digest = hashlib.md5()  # noqa: S324 - integrity check against figshare's md5
-        with open(zip_path, "rb") as f_zip:
-            for block in iter(lambda: f_zip.read(1024 * 1024), b""):
-                digest.update(block)
-        actual_md5 = digest.hexdigest()
-        if actual_md5 != expected_md5:
-            raise click.ClickException(
-                f"Checksum mismatch for {zip_path}: expected md5 {expected_md5}, "
-                f"got {actual_md5}. Nothing was extracted."
-            )
+    # Always verified: the md5 comes from the figshare API or the pinned DATABASE_MD5.
+    digest = hashlib.md5()  # noqa: S324 - integrity check against figshare's md5
+    with open(zip_path, "rb") as f_zip:
+        for block in iter(lambda: f_zip.read(1024 * 1024), b""):
+            digest.update(block)
+    actual_md5 = digest.hexdigest()
+    if actual_md5 != expected_md5:
+        raise click.ClickException(
+            f"Checksum mismatch for {zip_path}: expected md5 {expected_md5}, "
+            f"got {actual_md5}. Nothing was extracted."
+        )
 
     # Extract (Figshare serves the database as a .zip containing the .db)
     click.echo("  Extracting...")
     try:
-        with zipfile.ZipFile(zip_path) as zf:
-            members = [
-                name
-                for name in zf.namelist()
-                if name.endswith(".db") and not name.startswith("__MACOSX")
-            ]
-            if not members:
-                raise click.ClickException(
-                    "Downloaded archive does not contain a .db file"
-                )
-            with zf.open(members[0]) as f_in, open(output, "wb") as f_out:
-                shutil.copyfileobj(f_in, f_out)
+        _extract_db(zip_path, output)
     except zipfile.BadZipFile as e:
-        click.echo(f"Error extracting: {e}", err=True)
+        click.echo(f"Error extracting: {e}; the existing database is unchanged.", err=True)
         raise click.Abort() from e
+    except OSError as e:
+        raise click.ClickException(
+            f"Extraction failed ({e}); the existing database is unchanged."
+        ) from e
 
     # Clean up archive
     zip_path.unlink()

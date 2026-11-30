@@ -662,26 +662,108 @@ class TestDownloadViaFigshareApi:
 
     @pytest.mark.parametrize(
         "api",
-        [
-            requests.RequestException("api down"),
-            _FakeResponse(status_code=500),
-            _FakeResponse(payload={"files": [{"name": "readme.txt"}]}),
-        ],
+        [requests.RequestException("api down"), _FakeResponse(status_code=500)],
     )
-    def test_api_failure_falls_back_to_fixed_url(
+    def test_api_failure_falls_back_to_fixed_url_with_pinned_md5(
         self, isolated_cwd, monkeypatch, api
     ) -> None:
+        import hashlib
+
+        data = _zip_bytes(isolated_cwd)
+        monkeypatch.setattr(database_cli_module, "DATABASE_MD5", hashlib.md5(data).hexdigest())
         fixed = database_cli_module.DATABASE_URL
-        calls = self._patch_get(
+        calls = self._patch_get(monkeypatch, api, {fixed: _FakeResponse(content=data)})
+        result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
+        assert fixed in calls
+        assert "Note:" in result.output and "pinned md5" in result.output
+        assert "mismatch" not in result.output
+        assert (isolated_cwd / "out.db").exists()
+
+    def test_fallback_never_extracts_an_unverified_archive(
+        self, isolated_cwd, monkeypatch
+    ) -> None:
+        fixed = database_cli_module.DATABASE_URL
+        self._patch_get(
             monkeypatch,
-            api,
+            requests.RequestException("api down"),
             {fixed: _FakeResponse(content=_zip_bytes(isolated_cwd))},
         )
         result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
-        assert fixed in calls
-        assert "Note:" in result.output
-        assert "mismatch" not in result.output
-        assert (isolated_cwd / "out.db").exists()
+        assert result.exit_code == 1
+        assert database_cli_module.DATABASE_MD5 in result.output
+        assert not (isolated_cwd / "out.db").exists()
+
+    def test_item_without_the_named_archive_fails(self, isolated_cwd, monkeypatch) -> None:
+        api = _FakeResponse(
+            payload={
+                "files": [
+                    {"name": "readme.txt", "download_url": "https://files.example/readme"},
+                    {"name": "other.db.zip", "download_url": "https://files.example/other"},
+                ]
+            }
+        )
+        calls = self._patch_get(monkeypatch, api, {})
+        result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
+        assert result.exit_code == 1
+        assert "other.db.zip" in result.output and "readme.txt" in result.output
+        assert calls == [self.API]
+        assert not (isolated_cwd / "out.db").exists()
+
+    def test_failed_extraction_keeps_the_existing_db(self, isolated_cwd, monkeypatch) -> None:
+        import hashlib
+        import zipfile
+
+        path = isolated_cwd / "made.zip"
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as zf:
+            zf.writestr("ailsa-derep.db", b"A" * 4000)
+        raw = bytearray(path.read_bytes())
+        raw[raw.find(b"A" * 100) + 50] = ord("B")  # corrupt the member: CRC error on read
+        data = bytes(raw)
+        api = _FakeResponse(
+            payload={
+                "files": [
+                    {
+                        "name": "ailsa-derep.db.zip",
+                        "download_url": "https://files.example/new",
+                        "computed_md5": hashlib.md5(data).hexdigest(),
+                    }
+                ]
+            }
+        )
+        files = {"https://files.example/new": _FakeResponse(content=data)}
+        self._patch_get(monkeypatch, api, files)
+        (isolated_cwd / "out.db").write_bytes(b"working database")
+        result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db", "--force"])
+        assert result.exit_code != 0
+        assert "CRC" in result.output and "unchanged" in result.output
+        assert (isolated_cwd / "out.db").read_bytes() == b"working database"
+        assert not list(isolated_cwd.glob("*.part"))
+
+    def test_archive_with_two_db_members_fails(self, isolated_cwd, monkeypatch) -> None:
+        import hashlib
+        import zipfile
+
+        path = isolated_cwd / "made.zip"
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("a.db", b"one")
+            zf.writestr("b.db", b"two")
+        data = path.read_bytes()
+        api = _FakeResponse(
+            payload={
+                "files": [
+                    {
+                        "name": "ailsa-derep.db.zip",
+                        "download_url": "https://files.example/new",
+                        "computed_md5": hashlib.md5(data).hexdigest(),
+                    }
+                ]
+            }
+        )
+        files = {"https://files.example/new": _FakeResponse(content=data)}
+        self._patch_get(monkeypatch, api, files)
+        result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
+        assert result.exit_code == 1 and "a.db" in result.output
+        assert not (isolated_cwd / "out.db").exists()
 
     def test_prefers_named_archive_among_several_zips(
         self, isolated_cwd, monkeypatch
