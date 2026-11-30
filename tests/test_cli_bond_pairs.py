@@ -80,6 +80,40 @@ def test_second_run_needs_replace(tmp_path: Path) -> None:
     assert _rows(db) == before
 
 
+def test_failed_rebuild_keeps_the_old_rows(tmp_path: Path, monkeypatch) -> None:  # noqa: ANN001
+    from ailsa.prediction.bond_pair_generator import BondPairStatsGenerator
+
+    db = _make_db(tmp_path, HHB_SET)
+    runner = CliRunner()
+    assert runner.invoke(cli, ["database", "generate-bond-pairs", "--db", str(db)]).exit_code == 0
+    before = _rows(db)
+
+    def broken_build(self, progress: bool = True):  # noqa: ANN001, ANN202
+        raise RuntimeError("build died")
+
+    monkeypatch.setattr(BondPairStatsGenerator, "build_records", broken_build)
+    res = runner.invoke(cli, ["database", "generate-bond-pairs", "--db", str(db), "--replace"])
+    assert res.exit_code != 0
+    assert _rows(db) == before
+
+
+def test_insert_failing_part_way_rolls_back(tmp_path: Path, monkeypatch) -> None:  # noqa: ANN001
+    db = _make_db(tmp_path, HHB_SET)
+    runner = CliRunner()
+    assert runner.invoke(cli, ["database", "generate-bond-pairs", "--db", str(db)]).exit_code == 0
+    before = _rows(db)
+    original = DatabaseManager.insert_bond_pair_stats_batch
+
+    def half_then_fail(self, records, batch_size=10000, commit=True):  # noqa: ANN001, ANN202
+        original(self, records[:1], batch_size=1, commit=commit)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(DatabaseManager, "insert_bond_pair_stats_batch", half_then_fail)
+    res = runner.invoke(cli, ["database", "generate-bond-pairs", "--db", str(db), "--replace"])
+    assert res.exit_code != 0
+    assert _rows(db) == before
+
+
 def test_zero_rows_refused(tmp_path: Path) -> None:
     db = _make_db(tmp_path, [("CC", "C2H6", 2), ("CCO", "C2H6O", 2)])
     res = CliRunner().invoke(cli, ["database", "generate-bond-pairs", "--db", str(db)])

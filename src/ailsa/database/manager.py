@@ -1173,6 +1173,7 @@ class DatabaseManager:
         self,
         records: list[BondPairStatsRecord],
         batch_size: int = 10000,
+        commit: bool = True,
     ) -> int:
         """Batch insert bond pair statistics.
 
@@ -1181,6 +1182,9 @@ class DatabaseManager:
         Args:
             records: List of BondPairStatsRecord to insert
             batch_size: Records per transaction commit
+            commit: With False nothing is committed: the caller owns the
+                transaction (for example a delete plus rebuild that must
+                succeed or fail as a whole)
 
         Returns:
             Number of records inserted/updated
@@ -1209,11 +1213,12 @@ class DatabaseManager:
             count += 1
 
             # Commit every batch_size records
-            if (i + 1) % batch_size == 0:
+            if commit and (i + 1) % batch_size == 0:
                 conn.commit()
 
         # Final commit for remaining
-        conn.commit()
+        if commit:
+            conn.commit()
         return count
 
     def get_bond_pair_stats_by_formula(

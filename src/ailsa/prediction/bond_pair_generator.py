@@ -137,11 +137,22 @@ class BondPairStatsGenerator:
         Returns:
             Number of bond pair entries inserted
         """
-        # Generate statistics
+        records = self.build_records(progress=progress)
+        return self.db_manager.insert_bond_pair_stats_batch(records)
+
+    def build_records(self, progress: bool = True) -> list[BondPairStatsRecord]:
+        """Generate the statistics as records without writing anything.
+
+        Args:
+            progress: Show progress bar
+
+        Returns:
+            One record per (formula, element pair)
+        """
         bond_counts, formula_totals = self.generate_all(progress=progress)
 
         # Convert to BondPairStatsRecord list
-        records = []
+        records: list[BondPairStatsRecord] = []
         for (formula_norm, elem1, elem2), compound_count in bond_counts.items():
             total_compounds = formula_totals[formula_norm]
             frequency = compound_count / total_compounds if total_compounds > 0 else 0.0
@@ -156,11 +167,7 @@ class BondPairStatsGenerator:
                     frequency=frequency,
                 )
             )
-
-        # Insert into database
-        count = self.db_manager.insert_bond_pair_stats_batch(records)
-
-        return count
+        return records
 
     @property
     def compounds_processed(self) -> int:

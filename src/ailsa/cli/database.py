@@ -697,18 +697,23 @@ def generate_bond_pairs(db: Path, replace: bool, output_format: str) -> None:
                 raise click.ClickException(
                     "bond_pair_stats already holds data; pass --replace to rebuild it."
                 )
-            conn.execute("DELETE FROM bond_pair_stats")
-            conn.commit()
 
+        # Build everything first (reads only), then delete and insert in one
+        # transaction: a failed or killed build leaves the old rows in place.
         generator = BondPairStatsGenerator(mgr)
-        rows = generator.populate_database(progress=False)
-        conn.commit()
-
-        if rows == 0:
+        records = generator.build_records(progress=False)
+        if not records:
             raise click.ClickException(
                 "no bond pairs produced from the compounds table: "
-                "refusing to report success."
+                "refusing to report success; bond_pair_stats is unchanged."
             )
+        try:
+            conn.execute("DELETE FROM bond_pair_stats")
+            rows = mgr.insert_bond_pair_stats_batch(records, commit=False)
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
 
         version_after = mgr.get_schema_version()
         if version_after != version_before:
