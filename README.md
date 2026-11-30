@@ -328,13 +328,14 @@ ailsa lsd check     # must report both LSD and outlsd on PATH
 
 Dereplication, 13C prediction, and CASE ranking all share one pre-built SQLite database:
 **928,443 compounds** (COCONUT + NMRShiftDB) and **7.9 M HOSE-code statistics**
-(~830 MB download → ~2.8 GB uncompressed).
+(~1.07 GB download → ~4.0 GB uncompressed; the download is verified against figshare's md5).
 
 The 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0.
 
 ```bash
 ailsa database download
 ailsa database info
+ailsa check         # overall readiness: must exit 0
 ```
 
 Both commands auto-resolve the database; the default location is

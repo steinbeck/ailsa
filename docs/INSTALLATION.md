@@ -200,7 +200,7 @@ Without `outlsd`:
 #### Verify LSD Installation
 
 ```bash
-# Using CLI - shows both lsd and outlsd status
+# Using CLI - shows both lsd and outlsd status (now fails without outlsd)
 ailsa lsd check
 
 # Or directly
@@ -231,9 +231,22 @@ build it from raw SD files for a normal install — download the pre-built one:
 
 ```bash
 mkdir -p data/reference
-ailsa database download                 # ~830 MB -> ~2.8 GB
+ailsa database download                 # ~1.07 GB -> ~4.0 GB
 ailsa database info                      # verify row counts and schema version
+ailsa check                              # overall readiness, must exit 0
 ```
+
+The download resolves the latest file through the public figshare API and verifies the
+archive's md5 against figshare's checksum before extracting. COCONUT 13C shifts: from
+J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449),
+CC BY 4.0 — predicted, not measured.
+
+`ailsa check` reports every prerequisite (LSD and outlsd, rdkit, hosegen, reference DB and its
+detection data, fragment DB, installed skill) as OK, WARN or FAIL and exits non-zero on any
+FAIL. Prediction still falls back to a small bundled HOSE table when no reference DB is found,
+but `ailsa check` then fails. See [SERVER_BOOTSTRAP.md](SERVER_BOOTSTRAP.md) for what each
+item means, the fragment database (no public download; `LUCY_FRAGMENTS_DATABASE`) and
+`ailsa database generate-bond-pairs --db <file>` for DB copies with empty bond-pair statistics.
 
 | Property | Value |
 |----------|-------|

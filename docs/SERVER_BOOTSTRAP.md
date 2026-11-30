@@ -88,8 +88,10 @@ export PATH="$PWD/bin:$PATH"
 Verify (this is the gate — fix until both report available):
 
 ```bash
-ailsa lsd check        # must show: LSD available + outlsd available
+ailsa lsd check        # must show: LSD available + outlsd available (fails without outlsd)
 ```
+
+The overall readiness step is `ailsa check` (§6): it must exit 0 before a host runs CASE.
 
 The `~/.bashrc` PATH entry above only applies to **interactive** shells; CASE runs in
 non-interactive ones. Mirror the binaries into `~/.local/bin` so they're found from any
@@ -101,7 +103,7 @@ for b in lsd outlsd genpos mol2ab; do ln -sfn "$(command -v "$b")" ~/.local/bin/
 
 ## 3. Reference database (pre-built SQLite)
 
-CASE ranking + dereplication use one pre-built SQLite DB (~830 MB download → ~2.8 GB),
+CASE ranking + dereplication use one pre-built SQLite DB (~1.07 GB download → ~4.0 GB),
 NOT raw SD files. Fetch it with the CLI (Figshare, DOI 10.6084/m9.figshare.31073554):
 
 ```bash
@@ -109,6 +111,10 @@ mkdir -p data/reference
 ailsa database download
 ailsa database info   # sanity-check row counts and schema version
 ```
+
+The download resolves the latest file through the public figshare API and checks the
+archive's md5 against figshare's checksum before extracting; a mismatch aborts without
+extracting anything.
 
 The 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0.
 
@@ -120,13 +126,35 @@ data, even though prediction and ranking still work from the same file.
 `DatabaseFinder` only finds `data/reference/ailsa-derep.db` when the CWD is the repo.
 A CASE run starts from a data dir, so link the DB into `~/.local/share/ailsa/`, which
 `DatabaseFinder` searches from any working directory. **Without this, CASE silently
-falls back to a tiny bundled HOSE table (~11 matches) instead of the full
-928k-compound DB:**
+uses a tiny bundled HOSE table (~11 matches) instead of the full 928k-compound DB.**
+Prediction still falls back to that bundled table, but `ailsa check` fails when no
+reference DB is found, so the gap no longer goes unnoticed:
 
 ```bash
 mkdir -p ~/.local/share/ailsa
 ln -sfn "$PWD/data/reference/ailsa-derep.db" ~/.local/share/ailsa/ailsa-derep.db
 ```
+
+### Bond-pair statistics
+
+A DB copy whose `bond_pair_stats` table is empty leaves `ailsa detect hhb` without data
+(`ailsa check` reports `detection-hhb-data`). Fill it with:
+
+```bash
+ailsa database generate-bond-pairs --db <file>
+```
+
+This takes minutes over the 895k COCONUT compounds: run it on a compute host, on a
+**copy** of the DB, verify with `ailsa detect hhb`, then swap the copy into place.
+
+### Fragment database
+
+The fragment database (`ailsa-fragments.db`) has **no public download**. Copy the file from
+a maintainer host, or rebuild it with `ailsa fragment build` (takes hours; compute host).
+Place it at `~/.local/share/ailsa/ailsa-fragments.db` or set `LUCY_FRAGMENTS_DATABASE` to its
+path; a variable that is set but points at no file fails loudly instead of falling back.
+`ailsa fragment search` requires `--formula` and returns only fragments smaller than the
+molecule.
 
 ## 4. Install the CASE skill (commands + agents) into `~/.claude`
 
@@ -174,6 +202,20 @@ ailsa lsd check                                         # LSD + outlsd available
 ailsa predict c13 "CCO" --format json | head -1         # DB + hosegen working
 ```
 
+Then the one-stop readiness check, which must **exit 0**:
+
+```bash
+ailsa check            # add --format json for machine-readable output
+```
+
+Each line is OK, WARN or FAIL; only FAIL changes the exit code. A FAIL names its fix:
+`lsd`/`outlsd` missing means PATH (§2); `rdkit`/`hosegen` means the environment (§1);
+`reference-db` means §3 (download, link into `~/.local/share/ailsa/`); a failing
+`detection-*-data` line means an old-schema DB (re-download) or an empty `bond_pair_stats`
+(`generate-bond-pairs`, §3); `fragment-db` means the fragment database section in §3;
+`skill-installed` means rerun `ailsa skill install ailsa --target claude --link`.
+`nmrpipe` is only a WARN (needed for NUS reconstruction only).
+
 Then confirm they also work **from outside the repo** — a CASE run never starts in the
 repo, so this is what actually exercises the `~/.local/bin` and `~/.local/share/ailsa`
 symlinks from §1–§3 (`predict` here must report the full DB, not a ~11-match fallback):
@@ -201,6 +243,9 @@ pass, the host is CASE-capable.
 - [ ] LSD + outlsd on PATH (`ailsa lsd check` green)
 - [ ] `ailsa database download` → `data/reference/ailsa-derep.db` (`ailsa database info` ok)
 - [ ] `ailsa database info` reports the current schema (needed for statistical detection)
+- [ ] `bond_pair_stats` filled (`ailsa database generate-bond-pairs --db <copy>` if empty)
+- [ ] fragment DB copied from a maintainer host (or `LUCY_FRAGMENTS_DATABASE` set)
+- [ ] `ailsa check` exits 0 (also from outside the repo)
 - [ ] **discoverability:** `ailsa` + LSD binaries symlinked into `~/.local/bin`, DB into `~/.local/share/ailsa/`
 - [ ] skill installed (`ailsa skill install ailsa --target claude --link`) into `~/.claude`
 - [ ] `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` persisted

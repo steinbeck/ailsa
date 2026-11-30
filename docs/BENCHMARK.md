@@ -100,8 +100,13 @@ difference:
 
 ```bash
 ailsa parity check --remote sheldon --remote-ailsa <absolute path of ailsa on the host> \
-    --remote-database <path> --remote-claude-bin <path> [--waive FIELD ...]
+    --remote-database <path> --remote-fragments <path> --remote-claude-bin <path> \
+    [--waive FIELD ...]
 ```
+
+The quota watchdog passes the fragment database to the runs and to the parity check. Since
+the hosts were aligned (LSD 3.5.3 and the same pinned library versions on both), the parity
+check is expected to pass without any waiver.
 
 It compares the code tree, the installed skill, the LSD version, whether `outlsd` is present,
 the Claude Code version, the Python and library versions to patch level, the reference database
@@ -164,6 +169,9 @@ Four mechanisms, because a prompt instruction alone is not evidence of anything:
    files: `pdata/*/title`, the free-text `$TI` parameter and embedded sample codes.
    Directory names are **not** renamed; the sanitiser only warns about them. Three
    datasets leaked their name that way and are counted as not blind (below).
+   `ailsa sanitise run` and `ailsa sanitise check` are the mechanical final check: the names
+   to look for are listed in a file and the commands scan contents, archives and file names
+   for each of them, exiting 1 if one remains; the names themselves are never printed.
 2. **A fence in the system prompt** forbids reading any ground-truth, answer-key or
    benchmark-results location, and forbids dereplication and lookup by name.
 3. **A physical lockout.** Every file that maps a dataset to its answer is *moved* out
