@@ -3,7 +3,8 @@
 Covers file contents (raw bytes in UTF-8, Latin-1, UTF-16LE/BE), archive members (zip,
 tar, gzip, bzip2, xz, detected by magic bytes, nested up to ``max_depth``), the decoded
 streams and strings of PDF files and the compressed text chunks of PNG files
-(``ailsa.sanitise.decode``), every file and directory name, the root's own name, and symlink
+(``ailsa.sanitise.decode``), every file and directory name, the root's own name (also when
+the root is a symlink) and every directory above it (kind ``ancestor-path``), and symlink
 names and target strings (links are never followed). Anything that cannot be read is an
 error, never a clean result; so is content the scanner recognises as compressed or
 containered but cannot decode (7z, rar, zstd, compress, lz4, cab, MestReNova documents, an
@@ -415,8 +416,21 @@ def scan_tree(
         sc.error(".", exc)
         return result
 
+    # The root's own name as given (a symlinked root keeps its name) and as resolved, then
+    # every directory above it, given and resolved: a blind session is started with the
+    # full path, so a name in an ancestor directory leaks as well.
     result.paths_scanned += 1
-    sc.text_findings(".", top.name, "path")
+    for own in dict.fromkeys(n for n in (root.name, top.name) if n):
+        sc.text_findings(".", own, "path")
+    seen: set[str] = set()
+    for full_path in (root.absolute(), top):
+        prefix = Path(full_path.anchor)
+        for part in full_path.parent.parts[1:] if full_path.anchor else full_path.parent.parts:
+            prefix = prefix / part
+            if part in seen:
+                continue
+            seen.add(part)
+            sc.text_findings(str(prefix), part, "ancestor-path")
 
     def scan_file(path: Path, label: str) -> None:
         result.files_scanned += 1

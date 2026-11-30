@@ -185,6 +185,24 @@ def test_token_in_root_name(tmp_path: Path, tok: str) -> None:
     assert [f.kind for f in result.findings] == ["path"]
 
 
+def test_token_in_ancestor_directory(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path / f"{tok}_project" / "nmr", name="blind")
+    result = scan_tree(root, _matcher(tok))
+    assert _kinds(result) == {"ancestor-path"}
+    assert result.exit_code() == 1
+    assert tok.lower() not in _blob(result)
+    assert "[token 1]_project" in result.findings[0].path
+
+
+def test_symlinked_root_keeps_its_own_name(tmp_path: Path, tok: str) -> None:
+    real = _make_tree(tmp_path, name="data")
+    link = tmp_path / f"{tok}_link"
+    os.symlink(real, link)
+    result = scan_tree(link, _matcher(tok))
+    assert _kinds(result) == {"path"}
+    assert result.files_scanned == 6
+
+
 def test_token_in_symlink_target(tmp_path: Path, tok: str) -> None:
     root = _make_tree(tmp_path)
     os.symlink(f"/opt/{tok}/x", root / "link")
