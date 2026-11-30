@@ -1,11 +1,14 @@
 """Scan a dataset tree for listed names: the loud final check of sanitisation.
 
-Covers file contents (raw bytes in UTF-8, Latin-1, UTF-16LE/BE), archive members (zip,
+Covers file contents (raw bytes in UTF-8, Latin-1, UTF-16LE/BE and UTF-32LE/BE, with or
+without a byte-order mark; accented letters composed or decomposed), archive members (zip,
 tar, gzip, bzip2, xz, detected by magic bytes, nested up to ``max_depth``), the decoded
 streams and strings of PDF files and the compressed text chunks of PNG files
 (``ailsa.sanitise.decode``), every file and directory name, the root's own name (also when
-the root is a symlink) and every directory above it (kind ``ancestor-path``), and symlink
-names and target strings (links are never followed). Anything that cannot be read is an
+the root is a symlink) and every directory above it (kind ``ancestor-path``), symlink
+names and target strings (links are never followed), and the names and values of extended
+attributes where Python exposes them (``os.listxattr``, Linux; elsewhere they are not
+read, and ``sanitise run`` never copies them). Anything that cannot be read is an
 error, never a clean result; so is content the scanner recognises as compressed or
 containered but cannot decode (7z, rar, zstd, compress, lz4, cab, MestReNova documents, an
 encrypted zip member, a PDF stream with an unknown filter...): its error message starts with
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 import bz2
 import contextlib
+import errno
 import functools
 import gzip
 import io
@@ -79,6 +83,11 @@ _STRUCTURE_SIGNATURE = re.compile(
     rb"|<CDXML\b"  # ChemDraw XML
     rb"|InChI=1S?/"  # InChI string
 )
+
+# Extended attributes: a file system without them has none to scan; an attribute that
+# vanishes between listing and reading is skipped.
+_XATTR_UNSUPPORTED = frozenset({"ENOTSUP", "EOPNOTSUPP"})
+_XATTR_GONE = frozenset({"ENODATA", "ENOATTR"})
 
 
 @dataclass
@@ -246,6 +255,31 @@ class _Scanner:
         if self.members > self.max_members:
             raise _Cap("archive member limit")
 
+    # -- extended attributes --------------------------------------------------------
+    def xattrs(self, path: Path, label: str) -> None:
+        """Names (kind xattr-name) and values (kind xattr-value) of the extended attributes
+        of ``path``, links not followed. Only where Python has ``os.listxattr`` (Linux);
+        elsewhere nothing is read and nothing is reported."""
+        lister = getattr(os, "listxattr", None)
+        getter = getattr(os, "getxattr", None)
+        if lister is None or getter is None:
+            return
+        try:
+            names: list[str] = lister(path, follow_symlinks=False)
+        except OSError as exc:
+            if _errno_name(exc) not in _XATTR_UNSUPPORTED:
+                self.error(label, f"extended attributes ({type(exc).__name__})")
+            return
+        for name in names:
+            self.text_findings(label, name, "xattr-name")
+            try:
+                value: bytes = getter(path, name, follow_symlinks=False)
+            except OSError as exc:
+                if _errno_name(exc) not in _XATTR_GONE:
+                    self.error(label, f"extended attribute ({type(exc).__name__})")
+                continue
+            self.scan_buffer(value, label, "xattr-value", 0)
+
     # -- documents the scanner decodes, and containers it cannot -------------------
     def scan_container(self, opener: Opener, ctype: str, label: str) -> None:
         decoders: dict[str, Callable[[bytes, _Scanner], Decoded]] = {
@@ -364,6 +398,10 @@ class _Scanner:
 
         self.count_member()
         self.scan_source(decompressed, f"{label}!{atype}", depth, True)
+
+
+def _errno_name(exc: OSError) -> str:
+    return errno.errorcode.get(exc.errno or 0, "")
 
 
 def _open_member(tf: tarfile.TarFile, member: tarfile.TarInfo) -> AbstractContextManager[Any]:
@@ -490,7 +528,9 @@ def scan_tree(
         if stat.S_ISREG(info.st_mode):
             sc.structure_name(top.name, top.name)
             scan_file(top, top.name)
+            sc.xattrs(top, top.name)
         return result
+    sc.xattrs(top, ".")
 
     def on_walk_error(exc: OSError) -> None:
         sc.error(os.path.relpath(exc.filename, top) if exc.filename else ".", exc)
@@ -507,6 +547,7 @@ def scan_tree(
             except OSError as exc:
                 sc.error(label, exc)
                 continue
+            sc.xattrs(full, label)
             if not stat.S_ISDIR(st.st_mode):
                 sc.structure_name(label, name)
             if stat.S_ISLNK(st.st_mode):

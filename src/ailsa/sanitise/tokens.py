@@ -7,11 +7,16 @@ Numbers inside a name (CAS numbers, database ids) match only as whole numbers: t
 groups keep the separator the name gives them (``12-34-5`` never matches ``12345``), and a
 name that starts or ends with a digit does not match inside a longer number or its decimal
 part, so acquisition parameters such as ``400.1324710`` are never touched.
+
+Accented letters match composed (NFC) and decomposed (NFD), also mixed letter by letter, in
+text and in every byte encoding: macOS writes file names decomposed, most other sources
+composed. A name in the names file may be in either form.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -31,6 +36,14 @@ class SanitiseUsageError(ValueError):
     """Bad input to a sanitise command (maps to exit code 2)."""
 
 
+def _nfc(text: str) -> str:
+    return unicodedata.normalize("NFC", text)
+
+
+def _nfd(text: str) -> str:
+    return unicodedata.normalize("NFD", text)
+
+
 def load_tokens(names_file: Path) -> list[str]:
     """Read names, one per line; blank lines and ``#`` comments ignored, duplicates removed."""
     try:
@@ -43,7 +56,7 @@ def load_tokens(names_file: Path) -> list[str]:
         text = line.strip()
         if not text or text.startswith("#"):
             continue
-        key = text.casefold()
+        key = _nfc(text).casefold()
         if key in seen:
             continue
         seen.add(key)
@@ -86,6 +99,10 @@ def _bytes_number_edges(encoding: str) -> tuple[bytes, bytes]:
         digit, mark = digit + b"\x00", mark + b"\x00"
     elif encoding == "utf-16-be":
         digit, mark = b"\x00" + digit, b"\x00" + mark
+    elif encoding == "utf-32-le":
+        digit, mark = digit + b"\x00" * 3, mark + b"\x00" * 3
+    elif encoding == "utf-32-be":
+        digit, mark = b"\x00" * 3 + digit, b"\x00" * 3 + mark
     lead = b"(?<!" + digit + b")(?<!" + digit + mark + b")"
     trail = b"(?!" + digit + b")(?!" + mark + digit + b")"
     return lead, trail
@@ -99,15 +116,30 @@ def _char_variants(ch: str) -> list[str]:
     return out
 
 
+def _max_code_points(text: str) -> int:
+    """Code points one match of ``text`` can span at most (decomposed letters included)."""
+    return sum(max(len(_nfd(v)) for v in _char_variants(ch)) for ch in text)
+
+
+def _text_char(ch: str) -> str:
+    """One letter of a name in text: composed (NFC) or decomposed (NFD)."""
+    decomposed = _nfd(ch)
+    if decomposed == ch:
+        return re.escape(ch)
+    return f"(?:{re.escape(ch)}|{re.escape(decomposed)})"
+
+
 def _bytes_char(ch: str, encoding: str) -> bytes:
     alts: list[bytes] = []
     for v in _char_variants(ch):
-        try:
-            b = v.encode(encoding)
-        except UnicodeEncodeError:
-            continue
-        if b not in alts:
-            alts.append(b)
+        # The letter composed and decomposed (Latin-1 has no combining marks).
+        for form in dict.fromkeys((v, _nfd(v))):
+            try:
+                b = form.encode(encoding)
+            except UnicodeEncodeError:
+                continue
+            if b not in alts:
+                alts.append(b)
     if not alts:
         raise UnicodeEncodeError(encoding, ch, 0, 1, "no variant encodable")
     if len(alts) == 1:
@@ -124,6 +156,10 @@ def _bytes_separator(encoding: str) -> bytes:
         return b"(?:[\\s._\\-\xa0]\x00)" + run
     if encoding == "utf-16-be":
         return b"(?:\x00[\\s._\\-\xa0])" + run
+    if encoding == "utf-32-le":
+        return b"(?:[\\s._\\-\xa0]\x00\x00\x00)" + run
+    if encoding == "utf-32-be":
+        return b"(?:\x00\x00\x00[\\s._\\-\xa0])" + run
     if encoding == "latin-1":
         return b"[\\s._\\-\xa0]" + run
     # utf-8 (no-break space is two bytes); the lone byte covers ASCII names in Latin-1 text
@@ -153,10 +189,14 @@ def _bytes_pattern(text: str, encoding: str) -> bytes:
 def _text_pattern(text: str) -> str:
     sep = _TEXT_SEP
     parts, seps = _pieces(text)
-    out = re.escape(parts[0])
+
+    def body(part: str) -> str:
+        return "".join(_text_char(c) for c in part)
+
+    out = body(parts[0])
     for prev, between, cur in zip(parts[:-1], seps, parts[1:], strict=True):
         out += re.escape(between) if _digit_pair(prev, cur) else sep
-        out += re.escape(cur)
+        out += body(cur)
     if parts[0][0] in _DIGITS:
         out = _TEXT_LEAD + out
     if parts[-1][-1] in _DIGITS:
@@ -178,30 +218,37 @@ class TokenMatcher:
         self._text_patterns: list[tuple[int, re.Pattern[str]]] = []
         longest = 1
         for number, token in enumerate(self.tokens, start=1):
-            forms = [token]
-            if min_prefix is not None and len(token) > min_prefix:
-                prefix = token[:min_prefix].strip(" _-")
+            name = _nfc(token)
+            forms = [name]
+            if min_prefix is not None and len(name) > min_prefix:
+                prefix = name[:min_prefix].strip(" _-")
                 if prefix:
                     forms.append(prefix)
-            # Upper bound of one match in bytes: 4 per character, a separator run of up to
-            # MAX_SEPARATOR_RUN two-byte characters per part boundary, plus slack.
+            forms += _reordered_forms(forms)
+            # Upper bound of one match in bytes: 4 per code point (decomposed letters
+            # included), a separator run of up to MAX_SEPARATOR_RUN four-byte characters per
+            # part boundary, plus slack.
             longest = max(
-                longest, len(token) * 4 + len(_parts(token)) * 2 * MAX_SEPARATOR_RUN + 8
+                longest,
+                _max_code_points(name) * 4 + len(_parts(name)) * 4 * MAX_SEPARATOR_RUN + 8,
             )
             # A lookahead group finds overlapping occurrences too (a match at every start).
             alternation = "|".join(_text_pattern(f) for f in forms)
             self._text_patterns.append(
                 (number, re.compile(f"(?=({alternation}))", re.IGNORECASE))
             )
-            encodings = ["utf-8", "utf-16-le", "utf-16-be"]
-            if _latin1_differs(token):
+            encodings = ["utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"]
+            if _latin1_differs(name):
                 encodings.insert(1, "latin-1")
             for enc in encodings:
-                try:
-                    pat = b"|".join(_bytes_pattern(f, enc) for f in forms)
-                except UnicodeEncodeError:
-                    continue
-                self._byte_patterns.append((number, enc, re.compile(pat)))
+                pats: list[bytes] = []
+                for f in forms:
+                    try:
+                        pats.append(_bytes_pattern(f, enc))
+                    except UnicodeEncodeError:
+                        continue  # e.g. a decomposed form in Latin-1
+                if pats:
+                    self._byte_patterns.append((number, enc, re.compile(b"|".join(pats))))
         self.max_pattern_bytes = longest
 
     def find_bytes(self, data: bytes) -> Iterator[tuple[int, int, str]]:
@@ -253,6 +300,17 @@ class TokenMatcher:
             pos = end
         out.append(text[pos:])
         return "".join(out)
+
+
+def _reordered_forms(forms: list[str]) -> list[str]:
+    """Fully decomposed forms whose combining marks NFD orders differently from the
+    letter-by-letter decomposition (a composed letter followed by a mark of lower class)."""
+    out: list[str] = []
+    for form in forms:
+        whole = _nfd(form)
+        if whole != "".join(_nfd(c) for c in form) and whole not in out:
+            out.append(whole)
+    return out
 
 
 def _latin1_differs(token: str) -> bool:

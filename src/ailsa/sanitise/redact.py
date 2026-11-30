@@ -5,6 +5,8 @@ that contain a name are renamed to X001, X002, ... and text files are redacted. 
 documents the final check cannot see into completely (``ailsa.sanitise.scan.file_problems``)
 are left out and listed. Other binary files are copied byte-identical; a name inside one is
 caught by the final check (``ailsa.sanitise.scan``), which the caller runs on the copy.
+A copied file gets the content and the permission bits of its source, nothing else: no
+extended attributes (which can hold names, such as a download origin), flags or times.
 """
 
 from __future__ import annotations
@@ -27,6 +29,14 @@ MAX_TEXT_BYTES = 256 * 1024 * 1024
 
 _NAME_LINE = re.compile(r"^##\$NAME2?=")
 _PATH_COMMENT = re.compile(r"^(\$\$\s*)(?=.*[/\\]).*$")
+# Byte-order marks of Unicode text; UTF-32 first, because the UTF-32-LE mark begins with
+# the UTF-16-LE one.
+_BOMS: tuple[tuple[bytes, str], ...] = (
+    (b"\xff\xfe\x00\x00", "utf-32-le"),
+    (b"\x00\x00\xfe\xff", "utf-32-be"),
+    (b"\xff\xfe", "utf-16-le"),
+    (b"\xfe\xff", "utf-16-be"),
+)
 
 
 @dataclass
@@ -90,6 +100,24 @@ def _redact_text(text: str, matcher: TokenMatcher) -> str:
     return matcher.redact("\n".join(out))
 
 
+def _bom_text(data: bytes) -> tuple[bytes, str, str] | None:
+    """(mark, codec, text) of UTF-16 or UTF-32 text with a byte-order mark, else None."""
+    for mark, codec in _BOMS:
+        if data.startswith(mark):
+            try:
+                return mark, codec, data[len(mark):].decode(codec)
+            except UnicodeDecodeError:
+                continue
+    return None
+
+
+def _copy_data_and_mode(src: Path, dst: Path) -> None:
+    """Content and permission bits only (``shutil.copy2``/``copystat`` would carry
+    extended attributes along on Linux)."""
+    shutil.copyfile(src, dst)
+    shutil.copymode(src, dst)
+
+
 def _redact_file(path: Path, target: Path, matcher: TokenMatcher) -> bool | None:
     """Write a redacted copy of a text file.
 
@@ -98,18 +126,17 @@ def _redact_file(path: Path, target: Path, matcher: TokenMatcher) -> bool | None
     size = path.stat().st_size
     with open(path, "rb") as fh:
         head = fh.read(TEXT_PROBE_BYTES)
-    bom = head[:2] if head[:2] in (b"\xff\xfe", b"\xfe\xff") else b""
+    has_bom = head.startswith(tuple(mark for mark, _ in _BOMS))
     if size > MAX_TEXT_BYTES:
         return None
-    if not bom and b"\x00" in head:
+    if not has_bom and b"\x00" in head:
         return None
     data = path.read_bytes()
-    if bom:
-        codec = "utf-16-le" if bom == b"\xff\xfe" else "utf-16-be"
-        try:
-            text = data[2:].decode(codec)
-        except UnicodeDecodeError:
+    if has_bom:
+        found = _bom_text(data)
+        if found is None:
             return None
+        bom, codec, text = found
         new = bom + _redact_text(text, matcher).encode(codec)
     else:
         try:
@@ -178,9 +205,9 @@ def sanitise_copy(src: Path, dst: Path, matcher: TokenMatcher) -> CopyReport:
             target = out_dir / mapping.get(name, name)
             changed = _redact_file(full, target, matcher)
             if changed is None:
-                shutil.copy2(full, target)
+                _copy_data_and_mode(full, target)
             else:
-                shutil.copystat(full, target)
+                shutil.copymode(full, target)
                 report.redacted_files += int(changed)
             report.copied += 1
     return report

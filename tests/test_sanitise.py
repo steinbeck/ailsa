@@ -6,6 +6,7 @@ real-sounding compound name appears in this file (public repository).
 
 from __future__ import annotations
 
+import errno
 import gzip
 import hashlib
 import io
@@ -13,8 +14,10 @@ import json
 import os
 import re
 import secrets
+import shutil
 import struct
 import tarfile
+import unicodedata
 import zipfile
 import zlib
 from pathlib import Path
@@ -858,3 +861,247 @@ def test_sanitise_is_excluded_from_run_records() -> None:
 
     assert "sanitise" in EXCLUDED
     assert _COMMANDS["sanitise"] == "ailsa.cli.sanitise:sanitise"
+
+
+# -- Unicode normal forms, UTF-32, extended attributes -------------------------------------
+
+
+_ALL_UNICODE = ("utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")
+
+
+def _accented() -> str:
+    """A synthetic name (composed form) with two letters that NFD decomposes."""
+    return unicodedata.normalize("NFC", f"qzé{secrets.token_hex(3)}ñx")
+
+
+def _nfd(text: str) -> str:
+    return unicodedata.normalize("NFD", text)
+
+
+def _leaks(text: str, token: str) -> bool:
+    """Whether ``text`` holds ``token`` in any normal form or case."""
+    fold = unicodedata.normalize("NFC", text).casefold()
+    return unicodedata.normalize("NFC", token).casefold() in fold
+
+
+def test_accented_name_matches_composed_decomposed_and_mixed_text() -> None:
+    token = _accented()
+    nfd = _nfd(token)
+    mixed = token.replace("ñ", "ñ")  # one letter composed, one decomposed
+    assert len({token, nfd, mixed}) == 3
+    for given in (token, nfd):  # the names file may hold either form
+        m = _matcher(given)
+        for form in (token, nfd, mixed, nfd.upper()):
+            line = f"title {form} end"
+            assert m.find_text(line) == [1]
+            assert m.mask(line) == "title [token 1] end"
+            assert m.redact(line) == "title [REDACTED] end"
+            for enc in _ALL_UNICODE:
+                assert enc in {e for _, _, e in m.find_bytes(line.encode(enc))}, enc
+
+
+def test_decomposed_name_with_reordered_marks_matches() -> None:
+    # A composed letter followed by a mark of lower combining class: NFD moves the mark.
+    token = unicodedata.normalize("NFC", f"qz{secrets.token_hex(3)}é̱x")
+    whole = _nfd(token)
+    assert whole != "".join(_nfd(c) for c in token)
+    m = _matcher(token)
+    assert m.find_text(whole) == [1]
+    assert "utf-8" in {e for _, _, e in m.find_bytes(whole.encode())}
+
+
+def test_load_tokens_treats_composed_and_decomposed_forms_as_one(tmp_path: Path) -> None:
+    token = _accented()
+    names = tmp_path / "names.txt"
+    names.write_text(f"{token}\n{_nfd(token)}\n", encoding="utf-8")
+    assert len(load_tokens(names)) == 1
+
+
+def test_accented_name_in_decomposed_file_name_and_content(tmp_path: Path) -> None:
+    token = _accented()
+    root = _make_tree(tmp_path)
+    (root / f"{_nfd(token)}_HSQC").mkdir()
+    listed = [n for n in os.listdir(root) if n.endswith("_HSQC")]
+    if unicodedata.is_normalized("NFC", listed[0]):
+        pytest.skip("this file system stores names composed")
+    (root / "1" / "pdata" / "1" / "title").write_bytes(f"{_nfd(token)} in CDCl3\n".encode())
+    result = scan_tree(root, _matcher(token))
+    assert result.exit_code() == 1
+    assert {(f.kind, f.path) for f in result.findings} == {
+        ("path", "[token 1]_HSQC"),
+        ("content", str(Path("1") / "pdata" / "1" / "title")),
+    }
+    assert not _leaks(_blob(result), token)
+
+
+def test_token_utf32_with_and_without_bom(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    (root / "1" / "pdata" / "1" / "title").write_bytes(
+        b"\xff\xfe\x00\x00" + f"title {tok}\n".encode("utf-32-le")
+    )
+    (root / "2" / "title").write_bytes(b"\x00\x00\xfe\xff" + f"{tok}\n".encode("utf-32-be"))
+    (root / "1" / "fid").write_bytes(os.urandom(100) + tok.encode("utf-32-le") + b"\x00" * 8)
+    (root / "2" / "ser").write_bytes(os.urandom(100) + tok.encode("utf-32-be") + b"\x00" * 8)
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 1
+    found: dict[str, set[str]] = {}
+    for f in result.findings:
+        found.setdefault(f.path, set()).add(f.encoding)
+    # Read one byte later, UTF-32-LE text is UTF-32-BE (as with UTF-16), so a file may also
+    # carry the other byte order; its own must be there.
+    expected = {
+        str(Path("1") / "pdata" / "1" / "title"): "utf-32-le",
+        str(Path("2") / "title"): "utf-32-be",
+        str(Path("1") / "fid"): "utf-32-le",
+        str(Path("2") / "ser"): "utf-32-be",
+    }
+    assert set(found) == set(expected)
+    assert all(expected[path] in encodings for path, encodings in found.items())
+
+
+@pytest.mark.parametrize(
+    ("bom", "enc"), [(b"\xff\xfe\x00\x00", "utf-32-le"), (b"\x00\x00\xfe\xff", "utf-32-be")]
+)
+def test_run_redacts_utf32_text_with_bom(tmp_path: Path, tok: str, bom: bytes, enc: str) -> None:
+    root = _make_tree(tmp_path)
+    (root / "2" / "title").write_bytes(bom + f"{tok} in CDCl3\n".encode(enc))
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, tok)), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    assert (out / "2" / "title").read_bytes() == bom + "[REDACTED] in CDCl3\n".encode(enc)
+
+
+def test_run_utf32_text_without_bom_is_caught_by_the_check(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    (root / "2" / "title").write_bytes(f"{tok} in CDCl3\n".encode("utf-32-le"))
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, tok)), "--out",
+        str(tmp_path / "out"), "--format", "json",
+    )
+    assert result.exit_code == 1, text
+    findings = json.loads(result.output)["check"]["findings"]
+    assert {f["path"] for f in findings} == {str(Path("2") / "title")}
+    assert "utf-32-le" in {f["encoding"] for f in findings}
+    assert tok.lower() not in text
+
+
+def test_run_redacts_and_renames_decomposed_forms(tmp_path: Path) -> None:
+    token = _accented()
+    root = _make_tree(tmp_path)
+    (root / f"{_nfd(token)}_HSQC").mkdir()
+    (root / f"{_nfd(token)}_HSQC" / "x.txt").write_text("plain", encoding="utf-8")
+    (root / "1" / "pdata" / "1" / "title").write_text(f"{_nfd(token)} in CDCl3\n", encoding="utf-8")
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, token)), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    assert not _leaks(text, token)
+    assert (out / "X001" / "x.txt").read_text(encoding="utf-8") == "plain"
+    title = (out / "1" / "pdata" / "1" / "title").read_text(encoding="utf-8")
+    assert title == "[REDACTED] in CDCl3\n"
+
+
+def _fake_xattrs(monkeypatch: pytest.MonkeyPatch, attrs: dict[str, dict[str, bytes]]) -> None:
+    """Pretend this Python exposes extended attributes; ``attrs`` maps a file name to its
+    attributes (name -> value)."""
+
+    def listxattr(path: Path, *, follow_symlinks: bool = True) -> list[str]:
+        assert follow_symlinks is False
+        return list(attrs.get(Path(path).name, {}))
+
+    def getxattr(path: Path, attribute: str, *, follow_symlinks: bool = True) -> bytes:
+        assert follow_symlinks is False
+        return attrs[Path(path).name][attribute]
+
+    monkeypatch.setattr(os, "listxattr", listxattr, raising=False)
+    monkeypatch.setattr(os, "getxattr", getxattr, raising=False)
+
+
+def test_check_reports_names_in_extended_attributes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tok: str
+) -> None:
+    root = _make_tree(tmp_path)
+    _fake_xattrs(
+        monkeypatch,
+        {
+            "acqus": {f"user.{tok}": b"1", "user.note": f"from {tok}".encode("utf-16-le")},
+            "dataset": {"user.origin": f"https://example.org/{tok}.zip".encode()},
+        },
+    )
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 1
+    assert {(f.kind, f.path) for f in result.findings} == {
+        ("xattr-name", str(Path("1") / "acqus")),
+        ("xattr-value", str(Path("1") / "acqus")),
+        ("xattr-value", "."),
+    }
+    assert tok.lower() not in _blob(result)
+
+
+def test_extended_attributes_unavailable_or_unsupported_are_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tok: str
+) -> None:
+    root = _make_tree(tmp_path)
+    monkeypatch.delattr(os, "listxattr", raising=False)
+    assert scan_tree(root, _matcher(tok)).clean
+
+    def unsupported(path: Path, *, follow_symlinks: bool = True) -> list[str]:
+        raise OSError(errno.ENOTSUP, "not supported")
+
+    monkeypatch.setattr(os, "listxattr", unsupported, raising=False)
+    monkeypatch.setattr(os, "getxattr", lambda *a, **k: b"", raising=False)
+    assert scan_tree(root, _matcher(tok)).clean
+
+
+def test_unreadable_extended_attributes_are_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tok: str
+) -> None:
+    root = _make_tree(tmp_path)
+
+    def denied(path: Path, *, follow_symlinks: bool = True) -> list[str]:
+        if Path(path).name == "acqus":
+            raise PermissionError(errno.EACCES, "denied")
+        return []
+
+    monkeypatch.setattr(os, "listxattr", denied, raising=False)
+    monkeypatch.setattr(os, "getxattr", lambda *a, **k: b"", raising=False)
+    result = scan_tree(root, _matcher(tok))
+    assert result.exit_code() == 2
+    assert [e.path for e in result.errors] == [str(Path("1") / "acqus")]
+
+
+def test_run_copies_content_and_mode_but_no_extended_attributes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tok: str
+) -> None:
+    calls: list[object] = []
+    monkeypatch.setattr(shutil, "_copyxattr", lambda *a, **k: calls.append(a), raising=False)
+    root = _make_tree(tmp_path)
+    (root / "1" / "fid").chmod(0o600)
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, tok)), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    assert calls == []
+    assert (out / "1" / "fid").read_bytes() == (root / "1" / "fid").read_bytes()
+    assert (out / "1" / "fid").stat().st_mode == (root / "1" / "fid").stat().st_mode
+
+
+@pytest.mark.skipif(not hasattr(os, "setxattr"), reason="no extended-attribute API here")
+def test_real_extended_attributes_are_checked_and_not_copied(tmp_path: Path, tok: str) -> None:
+    root = _make_tree(tmp_path)
+    acqus = root / "1" / "acqus"
+    try:
+        os.setxattr(acqus, "user.comment", f"about {tok}".encode())
+    except OSError:
+        pytest.skip("file system without user extended attributes")
+    assert _kinds(scan_tree(root, _matcher(tok))) == {"xattr-value"}
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, tok)), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    assert "user.comment" not in os.listxattr(out / "1" / "acqus")
