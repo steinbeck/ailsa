@@ -16,6 +16,10 @@ Present a clear status summary showing what is ready and what needs action.
 Run `ailsa check --format json` via Bash. It returns `ok`, `exit_code` and a `checks` array whose
 entries carry `id`, `required`, `status`, `detail` and `fix`. Exit code 0 means ready, 1 means a
 required capability is missing, 2 means a probe itself failed.
+
+If the shell reports `command not found` (exit 127), the `ailsa` CLI itself is missing and there is
+no JSON: skip the report and stop with "Not ready: the `ailsa` command was not found. Install
+the ailsa package and put `ailsa` on PATH, then run this check again."
 </step>
 
 <step name="report">
@@ -35,7 +39,8 @@ Then end with one line:
 
 - exit 0: "Environment is ready for structure elucidation."
 - exit 1: "Not ready: fix the items above."
-- exit 2: "The check itself failed: <stderr>"
+- exit 2: "The check itself failed: <detail>", where <detail> is the `detail` of every check whose
+  status is fail. It is in the JSON on stdout, not on stderr; use stderr only if no JSON was printed.
 </step>
 
 </process>

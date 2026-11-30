@@ -32,6 +32,9 @@ Applies to: ailsa (frontier skill); the lean skill only for the fragment-search 
 - `ailsa lsd validate`: a missing ring exclusion block (`DEFF F1`/`F2`) is a `WARNING` ("ring
   exclusion not active") the devil's advocate decides on; `DEFF NOT`, a second FEXP and DEFF lines
   without FEXP stay `CRITICAL`; a file without DEFF needs no FEXP.
+- `/ailsa:status` and the coordinator's prerequisite step: on exit 2 they show the `detail` of
+  the failed checks from the JSON on stdout (not stderr), and a missing `ailsa` CLI (shell exit
+  127, `command not found`) stops with "install the ailsa package and put `ailsa` on PATH".
 - Measurement: tooling only, no chemistry rule changed.
 
 ## 0.2.0

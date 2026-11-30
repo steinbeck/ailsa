@@ -115,7 +115,10 @@ spawn the team.
 0. `echo $CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` must print "1". Fix: `export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`
 1. Run `ailsa check --format json`. Exit 0: continue. Exit 1: show the user every check whose
    status is fail with its detail and fix, spawn nothing, create no run record, and stop. Exit 2:
-   show the error and stop. Do not search the filesystem for a missing database, fragment database
+   show the `detail` of every check whose status is fail (it is in the JSON on stdout, not on
+   stderr; use stderr only if no JSON was printed) and stop. Shell exit 127 (`command not found`):
+   the `ailsa` CLI itself is missing; tell the user to install the ailsa package and put `ailsa`
+   on PATH, and stop. Do not search the filesystem for a missing database, fragment database
    or binary; the fix line says what to do.
 2. `ls <compound_path>`: the directory must exist.
 </step>
