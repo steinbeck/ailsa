@@ -40,6 +40,8 @@ from ailsa.sanitise.decode import PDF_MAGIC, PNG_MAGIC, Decoded, decode_pdf, dec
 from ailsa.sanitise.tokens import TokenMatcher
 
 CHUNK = 1024 * 1024
+# Bytes around a match that the whole-number lookarounds of a name may inspect.
+CONTEXT_BYTES = 8
 HEAD_BYTES = 1024
 MAX_FINDINGS_PER_STREAM = 100
 DEFAULT_MAX_MEMBERS = 10_000
@@ -141,16 +143,19 @@ class _Scanner:
 
     # -- streams ------------------------------------------------------------------
     def scan_stream(self, f: BinaryIO, label: str, kind: str, nested: bool) -> bytes:
-        overlap = self.m.max_pattern_bytes
+        # A match that starts within ``keep`` bytes of the end of a chunk is decided in the
+        # next round, when the bytes after it (number-edge lookahead) are known; the carry
+        # also keeps CONTEXT_BYTES before the undecided part for the lookbehind.
+        keep = self.m.max_pattern_bytes + CONTEXT_BYTES
         carry = b""
         base = 0
+        first = 0  # matches starting before this offset of buf were decided already
         head = b""
         reported = 0
         seen: set[tuple[int, int, str]] = set()
         while True:
             chunk = f.read(CHUNK)
-            if not chunk:
-                break
+            final = not chunk
             if nested:
                 self.bytes += len(chunk)
                 if self.bytes > self.max_bytes:
@@ -158,7 +163,10 @@ class _Scanner:
             if len(head) < HEAD_BYTES:
                 head += chunk[: HEAD_BYTES - len(head)]
             buf = carry + chunk
+            limit = len(buf) if final else len(buf) - keep
             for off, number, enc in self.m.find_bytes(buf):
+                if off < first or off >= limit:
+                    continue
                 key = (base + off, number, enc)
                 if key in seen:
                     continue
@@ -167,11 +175,15 @@ class _Scanner:
                     Finding(self.m.mask(label), kind, base + off, number, enc)
                 )
                 reported += 1
-            if reported >= MAX_FINDINGS_PER_STREAM:
+            if final or reported >= MAX_FINDINGS_PER_STREAM:
                 break
-            keep = max(overlap - 1, 0)
-            carry = buf[-keep:] if keep else b""
-            base += len(buf) - len(carry)
+            if limit <= first:
+                carry = buf  # too short to decide anything yet
+                continue
+            start = max(limit - CONTEXT_BYTES, 0)
+            carry = buf[start:]
+            first = limit - start
+            base += start
         return head
 
     def scan_buffer(self, data: bytes, label: str, kind: str, offset: int) -> None:

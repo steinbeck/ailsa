@@ -2,6 +2,11 @@
 
 A matcher never hands a matched string back: results carry token numbers (1-based, in
 names-file order) and offsets only, and ``mask`` replaces matches with ``[token K]``.
+
+Numbers inside a name (CAS numbers, database ids) match only as whole numbers: two digit
+groups keep the separator the name gives them (``12-34-5`` never matches ``12345``), and a
+name that starts or ends with a digit does not match inside a longer number or its decimal
+part, so acquisition parameters such as ``400.1324710`` are never touched.
 """
 
 from __future__ import annotations
@@ -12,6 +17,11 @@ from pathlib import Path
 
 SEPARATORS = (" ", "_", "-")
 _SPLIT = re.compile(r"[\s_\-]+")
+_SPLIT_KEEP = re.compile(r"([\s_\-]+)")
+_DIGITS = frozenset("0123456789")
+# Whole-number edges: no digit, and no "digit + decimal mark", on the outer side.
+_TEXT_LEAD = r"(?<![0-9])(?<![0-9][.,])"
+_TEXT_TRAIL = r"(?![0-9])(?![.,][0-9])"
 
 
 class SanitiseUsageError(ValueError):
@@ -45,6 +55,39 @@ def _parts(text: str) -> list[str]:
     return parts or [text]
 
 
+def _pieces(text: str) -> tuple[list[str], list[str]]:
+    """The parts of a name and the separator text between each neighbouring pair."""
+    parts: list[str] = []
+    seps: list[str] = []
+    pending = ""
+    for i, item in enumerate(_SPLIT_KEEP.split(text.strip())):
+        if i % 2:
+            pending = item
+        elif item:
+            if parts:
+                seps.append(pending)
+            parts.append(item)
+    if not parts:
+        return [text], []
+    return parts, seps
+
+
+def _digit_pair(prev: str, cur: str) -> bool:
+    return prev[-1] in _DIGITS and cur[0] in _DIGITS
+
+
+def _bytes_number_edges(encoding: str) -> tuple[bytes, bytes]:
+    """Whole-number lookbehind and lookahead for one encoding (fixed width per encoding)."""
+    digit, mark = b"[0-9]", b"[.,]"
+    if encoding == "utf-16-le":
+        digit, mark = digit + b"\x00", mark + b"\x00"
+    elif encoding == "utf-16-be":
+        digit, mark = b"\x00" + digit, b"\x00" + mark
+    lead = b"(?<!" + digit + b")(?<!" + digit + mark + b")"
+    trail = b"(?!" + digit + b")(?!" + mark + digit + b")"
+    return lead, trail
+
+
 def _char_variants(ch: str) -> list[str]:
     out = [ch]
     for cand in (ch.lower(), ch.upper(), ch.casefold()):
@@ -73,14 +116,36 @@ def _bytes_char(ch: str, encoding: str) -> bytes:
 
 def _bytes_pattern(text: str, encoding: str) -> bytes:
     sep = b"(?:" + b"|".join(re.escape(s.encode(encoding)) for s in SEPARATORS) + b")?"
-    return sep.join(
-        b"".join(_bytes_char(c, encoding) for c in part) for part in _parts(text)
-    )
+    parts, seps = _pieces(text)
+
+    def body(part: str) -> bytes:
+        return b"".join(_bytes_char(c, encoding) for c in part)
+
+    out = body(parts[0])
+    for prev, between, cur in zip(parts[:-1], seps, parts[1:], strict=True):
+        # Two digit groups keep their own separator; elsewhere it is optional.
+        out += re.escape(between.encode(encoding)) if _digit_pair(prev, cur) else sep
+        out += body(cur)
+    lead, trail = _bytes_number_edges(encoding)
+    if parts[0][0] in _DIGITS:
+        out = lead + out
+    if parts[-1][-1] in _DIGITS:
+        out += trail
+    return out
 
 
 def _text_pattern(text: str) -> str:
     sep = "[ _\\-]?"
-    return sep.join("".join(re.escape(c) for c in part) for part in _parts(text))
+    parts, seps = _pieces(text)
+    out = re.escape(parts[0])
+    for prev, between, cur in zip(parts[:-1], seps, parts[1:], strict=True):
+        out += re.escape(between) if _digit_pair(prev, cur) else sep
+        out += re.escape(cur)
+    if parts[0][0] in _DIGITS:
+        out = _TEXT_LEAD + out
+    if parts[-1][-1] in _DIGITS:
+        out += _TEXT_TRAIL
+    return out
 
 
 class TokenMatcher:

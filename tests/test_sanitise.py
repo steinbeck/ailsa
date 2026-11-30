@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import secrets
 import struct
 import tarfile
@@ -397,6 +398,78 @@ def test_min_prefix(tmp_path: Path) -> None:
     assert scan_tree(root, _matcher(long_token)).clean
     result = scan_tree(root, _matcher(long_token, min_prefix=6))
     assert result.exit_code() == 1
+
+
+def _digits(n: int) -> str:
+    return "".join(secrets.choice("123456789") for _ in range(n))
+
+
+def test_cas_shaped_token_never_matches_inside_a_number(tmp_path: Path) -> None:
+    a, b, c = _digits(5), _digits(2), _digits(1)
+    cas = f"{a}-{b}-{c}"
+    sfo1 = f"##$SFO1= 400.13{a}{b}{c}100"
+    m = _matcher(cas)
+    assert m.redact(sfo1) == sfo1
+    for line in (f"##$O1= {a}{b}{c}", f"##$SW= 1.{a}-{b}-{c}", f"x {a}-{b}-{c}5"):
+        assert m.redact(line) == line, line
+    for enc in ("utf-8", "utf-16-le", "utf-16-be"):
+        assert not list(m.find_bytes(sfo1.encode(enc))), enc
+    assert m.redact(f"CAS {cas}.") == "CAS [REDACTED]."
+    assert m.redact(f"({cas})") == "([REDACTED])"
+    root = _make_tree(tmp_path)
+    (root / "1" / "acqus").write_text(sfo1 + "\n", encoding="utf-8")
+    assert scan_tree(root, m).clean
+
+
+def test_numeric_id_matches_only_as_a_whole_number() -> None:
+    num = _digits(7)
+    m = _matcher(num)
+    for line in (f"##$BF1= 400.{num}", f"##$P= ({num}5)", f"{num},5 ppm"):
+        assert m.redact(line) == line, line
+    assert m.redact(f"id {num}, next") == "id [REDACTED], next"
+
+
+def _tracked_parameter_lines() -> list[str]:
+    data = Path(__file__).resolve().parents[1] / "data"
+    lines: list[str] = []
+    for name in ("acqus", "procs"):
+        for path in sorted(data.glob(f"**/{name}")):
+            lines += path.read_text(encoding="latin-1").splitlines()
+    return lines
+
+
+def test_cas_tokens_from_real_parameter_digits_leave_every_line_intact() -> None:
+    lines = _tracked_parameter_lines()
+    if not lines:
+        pytest.skip("no Bruker parameter files under data/")
+    tokens: list[str] = []
+    for line in lines:
+        for run in re.findall(r"\d{7,}", line):
+            tokens.append(f"{run[:-3]}-{run[-3:-1]}-{run[-1]}")
+            if len(tokens) >= 60:
+                break
+        if len(tokens) >= 60:
+            break
+    assert tokens
+    m = _matcher(*dict.fromkeys(tokens))
+    changed = [line for line in lines if m.redact(line) != line]
+    assert not changed, changed[:3]
+
+
+def test_run_keeps_numeric_parameters_with_a_cas_token(tmp_path: Path) -> None:
+    a, b, c = _digits(6), _digits(2), _digits(1)
+    root = _make_tree(tmp_path)
+    acqus = f"##$SFO1= 400.13{a}{b}{c}\n##$NAME= <x>\n"
+    (root / "1" / "acqus").write_text(acqus, encoding="utf-8")
+    (root / "1" / "pdata" / "1" / "title").write_text(f"CAS {a}-{b}-{c}\n", encoding="utf-8")
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, f"{a}-{b}-{c}")), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    assert f"##$SFO1= 400.13{a}{b}{c}" in (out / "1" / "acqus").read_text(encoding="utf-8")
+    title = (out / "1" / "pdata" / "1" / "title").read_text(encoding="utf-8")
+    assert title == "CAS [REDACTED]\n"
 
 
 def test_token_spanning_chunk_boundary(tmp_path: Path, tok: str) -> None:
