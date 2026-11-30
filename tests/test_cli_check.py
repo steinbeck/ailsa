@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -98,8 +99,14 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
     home.mkdir()
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
 
-    def no_mdfind(*args, **kwargs):  # noqa: ANN002, ANN003
-        raise FileNotFoundError("mdfind disabled in tests")
+    real_run = subprocess.run
+
+    def no_mdfind(cmd, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN202
+        # The patch target is the shared subprocess module: block mdfind only, so the
+        # LSD/outlsd execution probes still run the shims.
+        if cmd and str(cmd[0]).endswith("mdfind"):
+            raise FileNotFoundError("mdfind disabled in tests")
+        return real_run(cmd, *args, **kwargs)
 
     monkeypatch.setattr("ailsa.database.finder.subprocess.run", no_mdfind)
 
@@ -144,6 +151,29 @@ def test_lsd_missing(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(readiness, "probe_lsd", lambda: {"path": None})
     items, code = _run()
     _assert_fail(items, code, "lsd")
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("LSD", b"\x00\x01garbage"),  # exec format error, like a wrong-architecture binary
+        ("LSD", b"#!/bin/sh\nexit 3\n"),  # runs but prints no banner
+        ("LSD", b"#!/bin/sh\nkill -9 $$\n"),  # killed by a signal
+        ("outlsd", b"\x00\x01garbage"),
+        ("outlsd", b"#!/bin/sh\nkill -9 $$\n"),
+    ],
+    ids=["lsd-exec-format", "lsd-no-banner", "lsd-signal", "outlsd-exec-format", "outlsd-signal"],
+)
+def test_binary_that_does_not_run_fails(env: _Env, name: str, body: bytes) -> None:
+    (env.bin / name).write_bytes(body)  # the shim keeps its executable bit
+    items, code = _run()
+    _assert_fail(items, code, name.lower())
+
+
+def test_outlsd_usage_exit_code_is_not_a_failure(env: _Env) -> None:
+    (env.bin / "outlsd").write_text("#!/bin/sh\necho 'outlsd: usage: outlsd p'\nexit 1\n")
+    items, code = _run()
+    assert items["outlsd"].status == "ok" and code == 0
 
 
 def test_outlsd_missing(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:

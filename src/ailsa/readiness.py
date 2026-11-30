@@ -25,6 +25,9 @@ DB_ENV_VAR = "LUCY_DATABASE"
 FRAGMENTS_ENV_VAR = "LUCY_FRAGMENTS_DATABASE"
 
 _LSD_FIX = "install LSD from http://eos.univ-reims.fr/LSD/ and put LSD and outlsd on PATH"
+_LSD_NAMES = ("LSD", "lsd")  # the names probe_lsd looks for, in its order
+_OUTLSD_NAMES = ("outlsd",)
+_EXEC_TIMEOUT = 5  # seconds for the one execution probe of a binary
 _HYBRID_COLS = ("sp3_count", "sp2_count", "sp1_count")
 _NEIGHBOUR_COLS = (
     "has_carbon_neighbor",
@@ -110,18 +113,61 @@ def _probe_ailsa(_ctx: dict[str, Any]) -> CheckItem:
     return _ok("ailsa", True, f"version {__version__}")
 
 
+def _which(names: tuple[str, ...]) -> str | None:
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def _exec_problem(names: tuple[str, ...]) -> str | None:
+    """None if the binary on PATH starts and exits on its own, else why it did not.
+
+    Runs it once with no arguments and empty stdin in a fresh temporary directory with a
+    short timeout: LSD then prints its banner and outlsd its usage, and neither writes a
+    file. A non-zero exit code is normal there; only a start failure (wrong architecture,
+    missing library, no permission), a signal or a timeout counts.
+    """
+    import subprocess
+    import tempfile
+
+    path = _which(names)
+    if path is None:
+        return "is no longer on PATH"
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [path], stdin=subprocess.DEVNULL, capture_output=True,
+                timeout=_EXEC_TIMEOUT, cwd=tmp,
+            )
+    except subprocess.TimeoutExpired:
+        return f"did not exit within {_EXEC_TIMEOUT} s"
+    except OSError as exc:
+        return f"cannot be executed ({exc.strerror or type(exc).__name__})"
+    if proc.returncode < 0:
+        return f"was killed by signal {-proc.returncode}"
+    return None
+
+
 def _probe_lsd(_ctx: dict[str, Any]) -> CheckItem:
     info = probe_lsd()
     if not info.get("path"):
         return _fail("lsd", True, "LSD not found on PATH", _LSD_FIX)
-    return _ok("lsd", True, f"{info['path']} (version {info.get('version') or 'unknown'})")
+    if not info.get("version"):
+        problem = _exec_problem(_LSD_NAMES) or "ran but printed no LSD-x.y banner"
+        return _fail("lsd", True, f"LSD at {info['path']} {problem}", _LSD_FIX)
+    return _ok("lsd", True, f"{info['path']} (version {info['version']})")
 
 
 def _probe_outlsd(_ctx: dict[str, Any]) -> CheckItem:
     info = probe_outlsd()
     if not info.get("path"):
         return _fail("outlsd", True, "outlsd not found on PATH", _LSD_FIX)
-    return _ok("outlsd", True, str(info["path"]))
+    problem = _exec_problem(_OUTLSD_NAMES)
+    if problem:
+        return _fail("outlsd", True, f"outlsd at {info['path']} {problem}", _LSD_FIX)
+    return _ok("outlsd", True, f"{info['path']} (runs)")
 
 
 def _probe_rdkit(_ctx: dict[str, Any]) -> CheckItem:
