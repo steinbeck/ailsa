@@ -125,6 +125,8 @@ For each masked location, find out why the name survived: usually a variant miss
 ailsa sanitise check <new_folder> --names-file <names_file> --format json
 ```
 
+If `ailsa sanitise run` was called with `--min-prefix N`, add the same `--min-prefix N` to every `ailsa sanitise check` call: without it the check does not look for the truncated forms, and its exit 0 proves nothing about them.
+
 Exit 0 means no listed name remains: the dataset is sanitised. Exit 1: continue with the next findings. Exit 2: report the error. An error that starts with `not checkable:` names a file whose content the check cannot see into; it is never clean, so decide with the user whether that file stays out of the blind dataset. If you added names, run `ailsa sanitise run` again into a fresh output folder, because the copy was made with the shorter list.
 
 Do not declare the dataset sanitised from your own re-reading of the files; only the exit code of `ailsa sanitise check` counts.

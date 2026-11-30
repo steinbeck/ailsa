@@ -20,6 +20,7 @@ Applies to: ailsa (frontier skill); the lean skill only for the fragment-search 
   output folder's full path must not contain a listed name.
 - `/ailsa:sanitise`: more structure-file suffixes are left out of the copy, and the check reports
   structure files and structure content (molfile, SD, MOL2, CDXML, InChI) as findings.
+- `/ailsa:sanitise`: the re-check passes the same `--min-prefix N` as `ailsa sanitise run`.
 - `ailsa lsd validate` resolves PROP neighbour lists (`ELEM L2 O` with `PROP 12 1 L2`) for the
   G-PROP-EVIDENCE listing and fails on a PROP it cannot resolve; the references describe the
   real PROP syntax.
