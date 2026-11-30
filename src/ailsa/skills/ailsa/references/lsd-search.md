@@ -38,7 +38,8 @@ ailsa fragment to-lsd "<smiles>" --output-dir {work_dir}/iteration_NN/ --filter-
 ```
 
 `--formula` is required. Every returned fragment has fewer heavy atoms than the formula.
-JSON fields of `fragment search`: `result_count` (number of matching fragments),
+JSON fields of `fragment search`: `formula_parsed` and `molecule_heavy_atoms` (the formula the
+size guard used and its heavy atoms; they should match the run's formula), `result_count` (number of matching fragments),
 `fragments[0].smiles` (SMILES of the best match), `fragments[0].heavy_atoms` (heavy atoms in the
 fragment), `fragments[0].heavy_atom_fraction` (its share of the molecule's heavy atoms),
 `fragments[0].avg_deviation` (average shift deviation in ppm).

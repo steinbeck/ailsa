@@ -442,6 +442,53 @@ class TestFragmentSearchGuard:
         )
         assert result.exit_code == 2
 
+    @pytest.mark.parametrize(
+        ("formula", "words"),
+        [
+            ("C10H14O2Xx40", "Xx"),
+            ("C10D14O2", "isotope"),
+            ("C10H12T2O2", "isotope"),
+            ("QC10H14O2", "Q"),
+            ("C10H14O0", "zero"),
+            ("C10H14O02", "zero"),
+            ("   ", "empty"),
+        ],
+    )
+    def test_formula_is_validated_strictly(self, isolated_cwd, formula, words) -> None:
+        ref = isolated_cwd / "data" / "reference"
+        ref.mkdir(parents=True)
+        with FragmentDatabaseManager(ref / "ailsa-fragments.db") as db:
+            db.create_tables()
+        result = CliRunner().invoke(
+            cli, ["fragment", "search", "--shifts", "128.0,130.5", "--formula", formula]
+        )
+        assert result.exit_code == 2, result.output
+        assert "--formula" in result.output and words in result.output
+
+    def test_parsed_formula_is_echoed(self, isolated_cwd) -> None:
+        ref = isolated_cwd / "data" / "reference"
+        ref.mkdir(parents=True)
+        with FragmentDatabaseManager(ref / "ailsa-fragments.db") as db:
+            db.create_tables()
+        result = CliRunner().invoke(
+            cli, ["fragment", "search", "--shifts", "128.0,130.5", "--formula", "O2H14C10"]
+        )
+        assert result.exit_code == 0, result.output
+        out = json.loads(result.output)
+        assert out["formula"] == "O2H14C10"
+        assert out["formula_parsed"] == "C10H14O2"
+        assert out["molecule_heavy_atoms"] == 12
+
+    def test_strict_formula_parser(self) -> None:
+        from ailsa.case.model import ELEMENT_SYMBOLS, parse_formula_strict
+
+        assert len(ELEMENT_SYMBOLS) == 118
+        assert parse_formula_strict("C10H14O2") == {"C": 10, "H": 14, "O": 2}
+        assert parse_formula_strict("C2H5Cl") == {"C": 2, "H": 5, "Cl": 1}
+        for bad in ("C10H14Xx", "CD3", "C0H4", "", "c10"):
+            with pytest.raises(ValueError):
+                parse_formula_strict(bad)
+
     def test_empty_db_fields(self, isolated_cwd) -> None:
         ref = isolated_cwd / "data" / "reference"
         ref.mkdir(parents=True)

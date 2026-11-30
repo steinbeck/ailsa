@@ -9,7 +9,7 @@ from pathlib import Path
 import click
 from click.core import ParameterSource
 
-from ailsa.case.model import parse_formula
+from ailsa.case.model import parse_formula_strict
 from ailsa.database import DatabaseManager
 from ailsa.database.finder import FRAGMENTS_ENV_VAR, DatabaseFinder
 from ailsa.fragments import DEFFFormatter, FragmentDatabaseManager
@@ -58,6 +58,15 @@ def find_default_fragments_db() -> Path:
         return Path(env_db)
     found = DatabaseFinder.find_fragments_database()
     return found if found is not None else DEFAULT_FRAGMENTS_DB
+
+
+def _hill(counts: dict[str, int]) -> str:
+    """Hill-order formula string (C, H, then alphabetical; alphabetical without C)."""
+    order = sorted(counts)
+    if "C" in counts:
+        rest = [e for e in order if e not in ("C", "H")]
+        order = ["C"] + (["H"] if "H" in counts else []) + rest
+    return "".join(f"{el}{counts[el] if counts[el] != 1 else ''}" for el in order)
 
 
 def _env_db_error(db_path: Path) -> click.ClickException | None:
@@ -139,7 +148,8 @@ def info(db_path: Path) -> None:
     type=str,
     help=(
         "Molecular formula of the query compound; every fragment returned has"
-        " fewer heavy atoms (blind-run guard)."
+        " fewer heavy atoms (blind-run guard). Periodic-table symbols only (no D/T),"
+        " no zero counts; echoed as formula_parsed."
     ),
 )
 @click.option(
@@ -229,11 +239,14 @@ def search(
         if env_err is not None:
             raise env_err
 
-    # Molecule size from the formula (every element except H)
+    # Molecule size from the formula (every element except H). Strict: periodic-table
+    # symbols only, so a typo or an isotope label cannot raise the size bound; the parsed
+    # formula and its heavy-atom count are echoed for comparison with the run's formula.
     try:
-        formula_counts = parse_formula(formula)
+        formula_counts = parse_formula_strict(formula)
     except ValueError as e:
         raise click.BadParameter(str(e), param_hint="--formula") from e
+    formula_parsed = _hill(formula_counts)
     molecule_heavy = sum(n for el, n in formula_counts.items() if el != "H")
     if molecule_heavy < 1:
         raise click.BadParameter(
@@ -316,6 +329,7 @@ def search(
         output = {
             "query_shifts": shift_list,
             "formula": formula,
+            "formula_parsed": formula_parsed,
             "molecule_heavy_atoms": molecule_heavy,
             "heavy_atom_fraction": _fraction(matches[0]) if matches else None,
             "dropped_too_large": dropped_too_large,
@@ -334,7 +348,9 @@ def search(
             f"Fragment search results ({len(matches)} fragments"
             f" from {fine_match_count} candidates):"
         )
-        click.echo(f"Molecule {formula}: {molecule_heavy} heavy atoms; fragments have fewer")
+        click.echo(
+            f"Molecule {formula_parsed}: {molecule_heavy} heavy atoms; fragments have fewer"
+        )
         click.echo()
         if matches:
             click.echo(f" {'Rank':>4}  {'Atoms':>5}  {'AVGDEV':>6}  SMILES")

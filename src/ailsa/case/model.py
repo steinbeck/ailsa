@@ -224,6 +224,40 @@ def parse_formula(formula: str) -> dict[str, int]:
     return counts
 
 
+ELEMENT_SYMBOLS = frozenset(
+    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge "
+    "As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm "
+    "Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U "
+    "Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split()
+)
+
+
+def parse_formula_strict(formula: str) -> dict[str, int]:
+    """Element counts of a molecular formula, accepting element symbols of the periodic
+    table only.
+
+    Raises ``ValueError`` naming the problem for anything else: an unknown symbol (``Xx``,
+    ``Q``), an isotope label (``D``, ``T``: write ``H``), a zero count or a count with a
+    leading zero, an empty formula.
+    """
+    import re
+
+    text = formula.strip()
+    if not text:
+        raise ValueError("empty molecular formula")
+    if not re.fullmatch(r"([A-Z][a-z]?\d*)+", text):
+        raise ValueError(f"not a molecular formula: {formula!r}")
+    pairs = re.findall(r"([A-Z][a-z]?)(\d*)", text)
+    unknown = sorted({el for el, _n in pairs if el not in ELEMENT_SYMBOLS})
+    if unknown:
+        hint = " (isotope labels are not accepted; write H)" if {"D", "T"} & set(unknown) else ""
+        raise ValueError(f"unknown element symbol(s) {', '.join(unknown)}{hint}")
+    bad = sorted({f"{el}{n}" for el, n in pairs if n.startswith("0")})
+    if bad:
+        raise ValueError(f"zero or zero-padded count(s) {', '.join(bad)}")
+    return parse_formula(text)
+
+
 def dbe(counts: dict[str, int]) -> float:
     """Degree of unsaturation (rings plus double bonds) of a formula."""
     c = counts.get("C", 0) + counts.get("Si", 0)
