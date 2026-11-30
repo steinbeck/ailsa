@@ -1,0 +1,69 @@
+# Plan 108-11 pre-gate (before the figshare upload)
+
+Date: 2026-11-30. Scope: Task 2 (docs) in full, plus the host steps of Task 3 (steps 1, 2, 3, 5, 6) on the
+current code. Not done on purpose: Task 1 (download switch), Task 3 step 4 (real download), SUMMARY.
+The final gate on the final code is for the executor that finishes plan 11 after the upload.
+
+## Commits (vitus master, nothing pushed)
+
+| Commit | Content |
+|--------|---------|
+| `e369213` | docs(108-11): README, INSTALLATION, SERVER_BOOTSTRAP, BENCHMARK (new download size ~1.07 GB / ~4.0 GB, `ailsa check`, fragment DB + `LUCY_FRAGMENTS_DATABASE`, `generate-bond-pairs`, `--remote-fragments`, `ailsa sanitise`); Task 2 verify prints OK |
+| `25dd2b6` | style(108-11): two new ruff findings (stray blank line, I001, in `cli/pick.py` and `database/finder.py`) and two new mypy `type-arg` findings (`dict` annotations added in `cli/lsd.py` by the lsd-validate work) |
+| `63484a9` | test(108-11): `requires_hosegen` on `tests/test_lsd_runner.py::TestLSDRunnerFixed::test_lsd_rank_end_to_end` |
+
+Pre-gate HEAD on vitus and on both Sheldon checkouts (`/mnt/raid_drive/chris/lucy-ng`, `/mnt/raid_drive/chris/ailsa-106.1/repo`): `63484a9`, status clean. Bundles in `/mnt/raid_drive/chris/ailsa-108/bundles/` (`pregate-e369213`, `pregate2-25dd2b6`, `pregate3-63484a9`), fetched and `merge --ff-only`.
+
+## Gate numbers (Sheldon, area checkout, LSD 3.5.3 on PATH, niced, detached)
+
+| Run | Code | pytest | ruff | mypy |
+|-----|------|--------|------|------|
+| `pregate/` | `e369213` | 2805 passed, 27 skipped, 1 xfailed, 0 failed | 269 (over 268) | 123 errors in 33 files (over 121) |
+| `pregate-2/` | `25dd2b6` | 2805 passed, 27 skipped, 1 xfailed, 0 failed | 267 | 121 errors in 33 files |
+| `pregate-3/` | `63484a9` | 2805 passed, 27 skipped, 1 xfailed, 0 failed | 267 | 121 errors in 33 files |
+
+Baseline (Phase 107 gate): 2581 passed / 44 skipped, ruff 268, mypy 121 in 33 files. Passed rose by 224, skipped fell by 17.
+All logs under `/mnt/raid_drive/chris/ailsa-108/pregate*/` (`p108-repo.*`, `.rc` files; ruff and mypy rc 1 are the standing findings, the counts are what is compared).
+How the new findings were identified: finding lists of the Phase 107 gate and the first run diffed after stripping line numbers. New: two mypy `type-arg` in `cli/lsd.py` (lines of `_read_inventory` and `prev_inventory`), ruff I001 in `pick.py` and `finder.py`; ruff gone: one in `tests/test_fragment_searcher.py`.
+
+## Whole-suite sweep with hosegen blocked
+
+`sitecustomize.py` sets `sys.modules["hosegen"] = None` (probe printed `None`, so it was active), `PYTHONPATH` to that folder.
+
+| Run | Code | Result |
+|-----|------|--------|
+| `nohose/` | `e369213` | 1 failed, 2740 passed, 91 skipped: `test_lsd_rank_end_to_end` (ImportError hosegen in `resolve_c13_predictor`) |
+| `nohose-2/` | `63484a9` | **0 failed**, 2740 passed, 92 skipped, 1 xfailed |
+
+Fix: `@requires_hosegen` on that one test (commit `63484a9`).
+Setup slip, harmless: the first script for `nohose-2/` had a doubled path suffix from a double `sed` (`nohose-2-2`), so the sweep would not have blocked hosegen; caught before it started, corrected with `sed -i` on the Sheldon copy, and the probe in `nohose-2/probe.log` shows `None`.
+
+## `ailsa check`
+
+Run at `e369213` (first) and again at `63484a9` (exit codes only for the second): all exit 0.
+
+- Sheldon, from `/tmp`, LSD directory on PATH, no env vars: exit 0 (`check-pregate-sheldon-noenv.txt`).
+- Sheldon, from `/tmp`, with `LUCY_DATABASE` and `LUCY_FRAGMENTS_DATABASE` set: exit 0 (`check-pregate-sheldon-env.txt`).
+- vitus, from the repo through `~/.local/bin/ailsa`: exit 0 (`check-pregate-vitus.json`, `check-pregate-vitus-63484a9.json`); only warn is nmrpipe.
+- No env vars are set in Sheldon's default ssh environment (checked with `env | grep`).
+
+## Parity (no `--waive`)
+
+Command as in the plan's interfaces block plus `--remote-fragments /mnt/raid_drive/chris/ailsa-db/ailsa-fragments.db` and `--fragments data/reference/lucy-ng-fragments.db`, local Claude Code binary `~/.local/share/claude/versions/2.1.332`.
+
+- At `63484a9` (clean trees on both sides): exit 0, `fail: []`, `waived: []`. Output: `~/Dropbox/develop/data/nmrdata/foundation-108/parity-108-pregate.json`.
+- WARN only: `operation_checkpoint` table empty on both sides (allowed). No dirty-tree warning because the work was committed.
+- The first run at `e369213` (same result, exit 0) was kept as `parity-108-pregate-at-e369213.json`.
+
+## Failures and how they were handled
+
+1. First gate over the limits: fixed in `25dd2b6`, see above.
+2. hosegen-blocked sweep: one test, fixed in `63484a9`.
+3. `setsid` does not exist on vitus (macOS), so the first detached local parity launch never started; ran it as a background Bash call instead. No state change.
+4. Waiting: a few wait commands were duplicated by mistake (harmless, read-only).
+
+## Note for the finishing executor
+
+- Re-run the gate on the final code (after the Task 1 download-switch commit): bundle, `pregate-N/` folder, same script (copy `/mnt/raid_drive/chris/ailsa-108/pregate-3/run_gate_108.sh` with a new suffix), hosegen sweep, `ailsa check` x3, parity to `parity-108-final.json`.
+- New tests in Task 1 and any `requests` import changes must stay free of new ruff/mypy findings (budget: ruff 267 vs 268 allowed, mypy 121 equals the limit, so any new mypy error is over).
+- No deletions, no push.
