@@ -15,7 +15,10 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-SEPARATORS = (" ", "_", "-")
+# Between two name parts a file may hold up to MAX_SEPARATOR_RUN characters of whitespace
+# (tabs, CR/LF, no-break space included), dots, hyphens and underscores, or nothing.
+MAX_SEPARATOR_RUN = 4
+_TEXT_SEP = rf"[\s._\-]{{0,{MAX_SEPARATOR_RUN}}}"
 _SPLIT = re.compile(r"[\s_\-]+")
 _SPLIT_KEEP = re.compile(r"([\s_\-]+)")
 _DIGITS = frozenset("0123456789")
@@ -114,8 +117,21 @@ def _bytes_char(ch: str, encoding: str) -> bytes:
     return b"(?:" + b"|".join(re.escape(a) for a in alts) + b")"
 
 
+def _bytes_separator(encoding: str) -> bytes:
+    """A run of separator characters (see MAX_SEPARATOR_RUN) in one byte encoding."""
+    run = b"{0,%d}" % MAX_SEPARATOR_RUN
+    if encoding == "utf-16-le":
+        return b"(?:[\\s._\\-\xa0]\x00)" + run
+    if encoding == "utf-16-be":
+        return b"(?:\x00[\\s._\\-\xa0])" + run
+    if encoding == "latin-1":
+        return b"[\\s._\\-\xa0]" + run
+    # utf-8 (no-break space is two bytes); the lone byte covers ASCII names in Latin-1 text
+    return b"(?:[\\s._\\-\xa0]|\xc2\xa0)" + run
+
+
 def _bytes_pattern(text: str, encoding: str) -> bytes:
-    sep = b"(?:" + b"|".join(re.escape(s.encode(encoding)) for s in SEPARATORS) + b")?"
+    sep = _bytes_separator(encoding)
     parts, seps = _pieces(text)
 
     def body(part: str) -> bytes:
@@ -135,7 +151,7 @@ def _bytes_pattern(text: str, encoding: str) -> bytes:
 
 
 def _text_pattern(text: str) -> str:
-    sep = "[ _\\-]?"
+    sep = _TEXT_SEP
     parts, seps = _pieces(text)
     out = re.escape(parts[0])
     for prev, between, cur in zip(parts[:-1], seps, parts[1:], strict=True):
@@ -167,7 +183,11 @@ class TokenMatcher:
                 prefix = token[:min_prefix].strip(" _-")
                 if prefix:
                     forms.append(prefix)
-            longest = max(longest, (len(token) + len(_parts(token)) + 1) * 4)
+            # Upper bound of one match in bytes: 4 per character, a separator run of up to
+            # MAX_SEPARATOR_RUN two-byte characters per part boundary, plus slack.
+            longest = max(
+                longest, len(token) * 4 + len(_parts(token)) * 2 * MAX_SEPARATOR_RUN + 8
+            )
             # A lookahead group finds overlapping occurrences too (a match at every start).
             alternation = "|".join(_text_pattern(f) for f in forms)
             self._text_patterns.append(

@@ -390,8 +390,38 @@ def test_two_word_variants(tmp_path: Path, two_words: tuple[str, str], fmt: str)
     assert result.exit_code() == 1, fmt
 
 
+@pytest.mark.parametrize(
+    "between",
+    ["  ", "\t", ".", "\r\n", " _ ", "-\n", " "],
+    ids=["two-spaces", "tab", "dot", "crlf", "space-underscore", "hyphen-newline", "nbsp"],
+)
+@pytest.mark.parametrize("enc", ["utf-8", "utf-16-le", "latin-1"])
+def test_separator_runs_between_name_parts(
+    tmp_path: Path, two_words: tuple[str, str], between: str, enc: str
+) -> None:
+    a, b = two_words
+    root = _make_tree(tmp_path)
+    (root / "2" / "ser").write_bytes(os.urandom(64) + f"{a}{between}{b}".encode(enc))
+    result = scan_tree(root, _matcher(f"{a} {b}"))
+    assert result.exit_code() == 1, (between, enc)
+
+
+def test_run_redacts_a_name_broken_across_lines(tmp_path: Path, two_words: tuple[str, str]) -> None:
+    a, b = two_words
+    root = _make_tree(tmp_path)
+    (root / "1" / "pdata" / "1" / "title").write_bytes(f"{a}\r\n{b} in CDCl3\r\n".encode())
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, f"{a} {b}")), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    assert (out / "1" / "pdata" / "1" / "title").read_bytes() == b"[REDACTED] in CDCl3\r\n"
+
+
 def test_overlapping_names_leave_no_remainder(tmp_path: Path) -> None:
-    x, y, z = _word("qzx"), secrets.token_hex(3), _word("kjv")
+    # The shared middle starts with a letter: a part starting with a digit right after a
+    # digit is not a whole-number match by design (see the numeric-token tests).
+    x, y, z = _word("qzx"), _word("w"), _word("kjv")
     m = _matcher(x + y, y + z)
     line = f"title {x}{y}{z} end"
     assert m.redact(line) == "title [REDACTED] end"

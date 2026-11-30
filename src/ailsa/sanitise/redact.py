@@ -87,7 +87,8 @@ def _redact_text(text: str, matcher: TokenMatcher) -> str:
         else:
             body = _PATH_COMMENT.sub(lambda mm: mm.group(1) + "[REDACTED-PATH]", body)
         out.append(matcher.redact(body) + eol)
-    return "\n".join(out)
+    # A second pass over the whole text catches a name broken across a line end.
+    return matcher.redact("\n".join(out))
 
 
 def _redact_file(path: Path, target: Path, matcher: TokenMatcher) -> bool | None:
