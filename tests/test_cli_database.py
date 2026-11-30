@@ -465,6 +465,15 @@ class TestFragmentSearchGuard:
         assert result.exit_code == 2, result.output
         assert "--formula" in result.output and words in result.output
 
+    @pytest.mark.parametrize("top", ["0", "-5"])
+    def test_top_must_be_positive(self, isolated_cwd, top) -> None:
+        result = CliRunner().invoke(
+            cli,
+            ["fragment", "search", "--shifts", "128.0", "--formula", "C10H14O2", "--top", top],
+        )
+        assert result.exit_code == 2
+        assert "--top" in result.output
+
     def test_parsed_formula_is_echoed(self, isolated_cwd) -> None:
         ref = isolated_cwd / "data" / "reference"
         ref.mkdir(parents=True)

@@ -178,7 +178,7 @@ def info(db_path: Path) -> None:
 @click.option(
     "--top",
     "max_results",
-    type=int,
+    type=click.IntRange(min=1),
     default=5,
     show_default=True,
     help="Maximum number of fragments to return.",
