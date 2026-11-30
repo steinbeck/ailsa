@@ -276,6 +276,19 @@ def _fn_number(name: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def _negated(expr: str, name: str) -> bool:
+    """True if filter ``name`` is negated in the upper-case FEXP text ``expr``: ``NOT Fn``
+    as a whole word, or inside ``NOT ( ... )`` holding only OR (De Morgan's equivalent of
+    ``NOT F1 AND NOT F2``)."""
+    if re.search(rf"\bNOT\s+{name}\b", expr):
+        return True
+    for group in re.finditer(r"\bNOT\s*\(([^()]*)\)", expr):
+        inner = group.group(1)
+        if re.search(rf"\b{name}\b", inner) and not re.search(r"\b(AND|NOT)\b", inner):
+            return True
+    return False
+
+
 def _check_ring_exclusion(f: LSDFile) -> CheckResult:
     names = {d.name for d in f.deff if not d.is_not}
     nots = [d.line for d in f.deff if d.is_not]
@@ -321,7 +334,7 @@ def _check_filter_expression(f: LSDFile) -> CheckResult:
     defined = {d.name for d in f.deff if not d.is_not}
     missing: list[str] = []
     for fixed in ("F1", "F2"):
-        if fixed in defined and f"NOT {fixed}" not in upper:
+        if fixed in defined and not _negated(upper, fixed):
             missing.append(f"NOT {fixed}")
     for name in sorted(defined):
         num = _fn_number(name)
@@ -630,9 +643,9 @@ def _check_prev_kept(f: LSDFile, p: LSDFile | None) -> CheckResult:
         if e.text not in cur_grp:
             bad.append(f"previous grouped HMBC missing: {e.text}")
     prev_expr = " ".join(p.fexp[0][1].upper().split()) if p.fexp else ""
-    if "NOT F1" in prev_expr and "NOT F2" in prev_expr:
+    if _negated(prev_expr, "F1") and _negated(prev_expr, "F2"):
         cur_expr = " ".join(f.fexp[0][1].upper().split()) if f.fexp else ""
-        if not ("NOT F1" in cur_expr and "NOT F2" in cur_expr):
+        if not (_negated(cur_expr, "F1") and _negated(cur_expr, "F2")):
             bad.append("FEXP lost NOT F1 AND NOT F2")
     if bad:
         return CheckResult("previous-constraints-kept", CRITICAL, "fail", "; ".join(bad))

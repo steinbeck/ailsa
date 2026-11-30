@@ -99,6 +99,23 @@ def test_filter_expression_missing_not() -> None:
     assert by_id(r, "filter-expression").status == "fail"
 
 
+def test_filter_expression_matches_whole_filter_names() -> None:
+    wrong = BASE.replace("NOT F1 AND NOT F2", "NOT F10 AND NOT F2")
+    assert by_id(run(wrong), "filter-expression").status == "fail"
+    de_morgan = BASE.replace("NOT F1 AND NOT F2", "NOT (F1 OR F2)")
+    assert by_id(run(de_morgan), "filter-expression").status == "pass"
+    not_equivalent = BASE.replace("NOT F1 AND NOT F2", "NOT (F1 AND F2)")
+    assert by_id(run(not_equivalent), "filter-expression").status == "fail"
+
+
+def test_previous_ring_block_compares_whole_names() -> None:
+    lost = PREV.replace("NOT F1 AND NOT F2", "NOT F10 AND NOT F2")
+    c = by_id(run(lost, previous_text=PREV), "previous-constraints-kept")
+    assert c.status == "fail" and "FEXP lost" in c.message
+    kept = PREV.replace("NOT F1 AND NOT F2", "NOT (F1 OR F2)")
+    assert by_id(run(kept, previous_text=PREV), "previous-constraints-kept").status == "pass"
+
+
 def test_filter_expression_fragment_not_named() -> None:
     r = run(BASE + 'DEFF F3 "frag.sst"\n')
     c = by_id(r, "filter-expression")
