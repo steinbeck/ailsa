@@ -168,11 +168,10 @@ class TokenMatcher:
                 if prefix:
                     forms.append(prefix)
             longest = max(longest, (len(token) + len(_parts(token)) + 1) * 4)
+            # A lookahead group finds overlapping occurrences too (a match at every start).
+            alternation = "|".join(_text_pattern(f) for f in forms)
             self._text_patterns.append(
-                (
-                    number,
-                    re.compile("|".join(_text_pattern(f) for f in forms), re.IGNORECASE),
-                )
+                (number, re.compile(f"(?=({alternation}))", re.IGNORECASE))
             )
             encodings = ["utf-8", "utf-16-le", "utf-16-be"]
             if _latin1_differs(token):
@@ -191,31 +190,35 @@ class TokenMatcher:
             for m in pat.finditer(data):
                 yield m.start(), number, enc
 
-    def _spans(self, text: str) -> list[tuple[int, int, int]]:
+    def _spans(self, text: str) -> list[tuple[int, int, frozenset[int]]]:
+        """Matched regions, overlapping matches merged into one region (with all their token
+        numbers), so that no part of a listed name survives next to a replacement."""
         found: list[tuple[int, int, int]] = []
         for number, pat in self._text_patterns:
             for m in pat.finditer(text):
-                if m.end() > m.start():
-                    found.append((m.start(), m.end(), number))
+                if m.end(1) > m.start(1):
+                    found.append((m.start(1), m.end(1), number))
         found.sort(key=lambda s: (s[0], -(s[1] - s[0])))
-        merged: list[tuple[int, int, int]] = []
-        for span in found:
-            if merged and span[0] < merged[-1][1]:
+        merged: list[tuple[int, int, frozenset[int]]] = []
+        for start, end, number in found:
+            if merged and start < merged[-1][1]:
+                ps, pe, pn = merged[-1]
+                merged[-1] = (ps, max(pe, end), pn | {number})
                 continue
-            merged.append(span)
+            merged.append((start, end, frozenset({number})))
         return merged
 
     def find_text(self, text: str) -> list[int]:
         """Token numbers that occur in ``text`` (for path components and member names)."""
-        return sorted({n for _, _, n in self._spans(text)})
+        return sorted({n for _, _, numbers in self._spans(text) for n in numbers})
 
     def mask(self, text: str) -> str:
-        """Replace every match with ``[token K]``."""
+        """Replace every match with ``[token K]`` (``[token K,L]`` for merged matches)."""
         out: list[str] = []
         pos = 0
-        for start, end, number in self._spans(text):
+        for start, end, numbers in self._spans(text):
             out.append(text[pos:start])
-            out.append(f"[token {number}]")
+            out.append(f"[token {','.join(str(n) for n in sorted(numbers))}]")
             pos = end
         out.append(text[pos:])
         return "".join(out)

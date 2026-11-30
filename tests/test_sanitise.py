@@ -390,6 +390,32 @@ def test_two_word_variants(tmp_path: Path, two_words: tuple[str, str], fmt: str)
     assert result.exit_code() == 1, fmt
 
 
+def test_overlapping_names_leave_no_remainder(tmp_path: Path) -> None:
+    x, y, z = _word("qzx"), secrets.token_hex(3), _word("kjv")
+    m = _matcher(x + y, y + z)
+    line = f"title {x}{y}{z} end"
+    assert m.redact(line) == "title [REDACTED] end"
+    assert m.mask(line) == "title [token 1,2] end"
+    assert m.find_text(line) == [1, 2]
+    root = _make_tree(tmp_path)
+    (root / "1" / "pdata" / "1" / "title").write_text(line + "\n", encoding="utf-8")
+    out = tmp_path / "out"
+    result, text = _invoke(
+        "run", str(root), "--names-file", str(_names(tmp_path, x + y, y + z)), "--out", str(out)
+    )
+    assert result.exit_code == 0, text
+    copied = (out / "1" / "pdata" / "1" / "title").read_text(encoding="utf-8")
+    assert copied == "title [REDACTED] end\n"
+    assert z.lower() not in text and x.lower() not in text
+
+
+def test_self_overlapping_occurrence_is_redacted_whole() -> None:
+    base = secrets.token_hex(3)
+    token = f"q{base}q{base}q"
+    m = _matcher(token)
+    assert m.redact(f"<q{base}q{base}q{base}q>") == "<[REDACTED]>"
+
+
 def test_min_prefix(tmp_path: Path) -> None:
     long_token = _word("qzx") + "abcdefgh"
     prefix_only = long_token[:6]
