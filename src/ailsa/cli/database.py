@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import zipfile
 from pathlib import Path
@@ -21,6 +22,8 @@ from ailsa.database.finder import DatabaseFinder
 DATABASE_DOI = "10.6084/m9.figshare.31073554"
 DATABASE_URL = "https://ndownloader.figshare.com/files/61078393"
 DATABASE_SIZE_MB = 830  # Compressed size
+FIGSHARE_API_URL = "https://api.figshare.com/v2/articles/31073554"
+DATABASE_ARCHIVE_NAME = "ailsa-derep.db.zip"
 # PKG-05: the default output/lookup path uses the new filename, but an
 # existing data/reference/lucy-ng-derep.db keeps resolving — see
 # DatabaseFinder.resolve_default_derep_path() and its uses below.
@@ -30,6 +33,59 @@ DEFAULT_DB_PATH = DatabaseFinder.DEFAULT_DB_PATH
 @click.group()
 def database() -> None:
     """Database management commands."""
+
+
+def _resolve_download() -> tuple[str, str | None, int | None]:
+    """Ask the figshare API for the current archive.
+
+    Returns (download_url, computed_md5, size_in_bytes). On any failure a
+    one-line note goes to stderr and the fixed fallback URL is returned
+    without checksum or size.
+    """
+    fallback = (DATABASE_URL, None, None)
+    try:
+        response = requests.get(FIGSHARE_API_URL, timeout=30)
+        if response.status_code != 200:
+            click.echo(
+                f"Note: figshare API returned HTTP {response.status_code}; "
+                "using the fixed download URL without checksum.",
+                err=True,
+            )
+            return fallback
+        files = [
+            f
+            for f in response.json().get("files", [])
+            if str(f.get("name", "")).endswith(".zip")
+        ]
+    except (requests.RequestException, ValueError, AttributeError) as e:
+        click.echo(
+            f"Note: figshare API not usable ({e}); "
+            "using the fixed download URL without checksum.",
+            err=True,
+        )
+        return fallback
+    if not files:
+        click.echo(
+            "Note: figshare API lists no .zip file; "
+            "using the fixed download URL without checksum.",
+            err=True,
+        )
+        return fallback
+    chosen = next((f for f in files if f.get("name") == DATABASE_ARCHIVE_NAME), files[0])
+    url = chosen.get("download_url")
+    if not url:
+        click.echo(
+            "Note: figshare API entry has no download_url; "
+            "using the fixed download URL without checksum.",
+            err=True,
+        )
+        return fallback
+    size = chosen.get("size")
+    return (
+        str(url),
+        chosen.get("computed_md5") or None,
+        int(size) if size else None,
+    )
 
 
 @database.command()
@@ -257,11 +313,13 @@ def download(output: Path, force: bool) -> None:
 
     click.echo("Downloading compound database from Figshare...")
     click.echo(f"  DOI: {DATABASE_DOI}")
-    click.echo(f"  Size: ~{DATABASE_SIZE_MB} MB (compressed)")
+    download_url, expected_md5, api_size = _resolve_download()
+    size_mb = round(api_size / 1e6) if api_size else DATABASE_SIZE_MB
+    click.echo(f"  Size: ~{size_mb} MB (compressed)")
 
     # Download with progress
     try:
-        response = requests.get(DATABASE_URL, stream=True)
+        response = requests.get(download_url, stream=True)
         response.raise_for_status()
 
         total_size = int(response.headers.get("content-length", 0))
@@ -286,6 +344,18 @@ def download(output: Path, force: bool) -> None:
         if zip_path.exists():
             zip_path.unlink()
         raise click.Abort() from e
+
+    if expected_md5:
+        digest = hashlib.md5()  # noqa: S324 - integrity check against figshare's md5
+        with open(zip_path, "rb") as f_zip:
+            for block in iter(lambda: f_zip.read(1024 * 1024), b""):
+                digest.update(block)
+        actual_md5 = digest.hexdigest()
+        if actual_md5 != expected_md5:
+            raise click.ClickException(
+                f"Checksum mismatch for {zip_path}: expected md5 {expected_md5}, "
+                f"got {actual_md5}. Nothing was extracted."
+            )
 
     # Extract (Figshare serves the database as a .zip containing the .db)
     click.echo("  Extracting...")

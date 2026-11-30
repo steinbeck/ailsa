@@ -501,3 +501,164 @@ class TestFragmentSearchGuard:
         )
         assert result.exit_code != 0
         assert "LUCY_FRAGMENTS_DATABASE" in result.output
+
+
+class _FakeResponse:
+    """Minimal stand-in for requests.Response."""
+
+    def __init__(
+        self,
+        status_code: int = 200,
+        payload: dict | None = None,
+        content: bytes = b"",
+    ) -> None:
+        self.status_code = status_code
+        self._payload = payload or {}
+        self._content = content
+        self.headers = {"content-length": str(len(content))}
+
+    def json(self) -> dict:
+        return self._payload
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"HTTP {self.status_code}")
+
+    def iter_content(self, chunk_size: int = 1024):  # noqa: ANN201
+        yield self._content
+
+
+def _zip_bytes(tmp_path: Path) -> bytes:
+    import zipfile
+
+    path = tmp_path / "made.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("ailsa-derep.db", b"not really a database")
+    return path.read_bytes()
+
+
+class TestDownloadViaFigshareApi:
+    """download resolves through the figshare API and verifies md5."""
+
+    API = database_cli_module.FIGSHARE_API_URL
+
+    def _patch_get(self, monkeypatch, api_response, file_urls) -> list[str]:  # noqa: ANN001
+        calls: list[str] = []
+
+        def fake_get(url, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003
+            calls.append(url)
+            if url == self.API:
+                if isinstance(api_response, Exception):
+                    raise api_response
+                return api_response
+            return file_urls[url]
+
+        monkeypatch.setattr(database_cli_module.requests, "get", fake_get)
+        return calls
+
+    def test_md5_match_extracts(self, isolated_cwd, monkeypatch) -> None:
+        import hashlib
+
+        data = _zip_bytes(isolated_cwd)
+        md5 = hashlib.md5(data).hexdigest()
+        api = _FakeResponse(
+            payload={
+                "files": [
+                    {
+                        "name": "ailsa-derep.db.zip",
+                        "download_url": "https://files.example/new",
+                        "computed_md5": md5,
+                        "size": len(data),
+                    }
+                ]
+            }
+        )
+        calls = self._patch_get(
+            monkeypatch, api, {"https://files.example/new": _FakeResponse(content=data)}
+        )
+        # The fake archive holds no real database; stop after extraction.
+        monkeypatch.setattr(
+            database_cli_module,
+            "DatabaseManager",
+            lambda *a, **k: (_ for _ in ()).throw(RuntimeError("extracted")),
+        )
+        result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
+        assert "https://files.example/new" in calls
+        assert (isolated_cwd / "out.db").read_bytes() == b"not really a database"
+        assert "mismatch" not in result.output
+
+    def test_md5_mismatch_exits_1_without_extracting(
+        self, isolated_cwd, monkeypatch
+    ) -> None:
+        data = _zip_bytes(isolated_cwd)
+        api = _FakeResponse(
+            payload={
+                "files": [
+                    {
+                        "name": "ailsa-derep.db.zip",
+                        "download_url": "https://files.example/new",
+                        "computed_md5": "0" * 32,
+                        "size": len(data),
+                    }
+                ]
+            }
+        )
+        self._patch_get(
+            monkeypatch, api, {"https://files.example/new": _FakeResponse(content=data)}
+        )
+        result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
+        assert result.exit_code == 1
+        assert "0" * 32 in result.output
+        assert "expected md5" in result.output
+        assert "out.db" in result.output
+        assert not (isolated_cwd / "out.db").exists()
+
+    @pytest.mark.parametrize(
+        "api",
+        [
+            requests.RequestException("api down"),
+            _FakeResponse(status_code=500),
+            _FakeResponse(payload={"files": [{"name": "readme.txt"}]}),
+        ],
+    )
+    def test_api_failure_falls_back_to_fixed_url(
+        self, isolated_cwd, monkeypatch, api
+    ) -> None:
+        fixed = database_cli_module.DATABASE_URL
+        calls = self._patch_get(
+            monkeypatch,
+            api,
+            {fixed: _FakeResponse(content=_zip_bytes(isolated_cwd))},
+        )
+        result = CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
+        assert fixed in calls
+        assert "Note:" in result.output
+        assert "mismatch" not in result.output
+        assert (isolated_cwd / "out.db").exists()
+
+    def test_prefers_named_archive_among_several_zips(
+        self, isolated_cwd, monkeypatch
+    ) -> None:
+        data = _zip_bytes(isolated_cwd)
+        api = _FakeResponse(
+            payload={
+                "files": [
+                    {"name": "other.zip", "download_url": "https://files.example/other"},
+                    {
+                        "name": "ailsa-derep.db.zip",
+                        "download_url": "https://files.example/right",
+                    },
+                ]
+            }
+        )
+        calls = self._patch_get(
+            monkeypatch,
+            api,
+            {
+                "https://files.example/right": _FakeResponse(content=data),
+                "https://files.example/other": _FakeResponse(content=data),
+            },
+        )
+        CliRunner().invoke(cli, ["database", "download", "-o", "out.db"])
+        assert "https://files.example/right" in calls
+        assert "https://files.example/other" not in calls
