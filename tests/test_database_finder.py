@@ -226,6 +226,14 @@ class TestFindFragmentsDatabase:
         monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(tmp / "nope.db"))
         assert DatabaseFinder.find_fragments_database() is None
 
+    def test_env_empty_counts_as_set(self, isolated, monkeypatch) -> None:
+        tmp, _ = isolated
+        ref = tmp / "data" / "reference"
+        ref.mkdir(parents=True)
+        (ref / "ailsa-fragments.db").write_bytes(b"")
+        monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", "")
+        assert DatabaseFinder.find_fragments_database() is None
+
     def test_env_unset_uses_tiers(self, isolated, monkeypatch) -> None:
         tmp, _ = isolated
         monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE", raising=False)

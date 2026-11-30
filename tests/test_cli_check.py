@@ -237,6 +237,13 @@ def test_fragment_env_set_to_missing_file(env: _Env, monkeypatch: pytest.MonkeyP
     assert "LUCY_FRAGMENTS_DATABASE" in items["fragment-db"].detail
 
 
+def test_fragment_env_set_to_empty_string(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", "")
+    items, code = _run()
+    _assert_fail(items, code, "fragment-db")
+    assert "''" in items["fragment-db"].detail
+
+
 def test_fragment_db_absent(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("LUCY_FRAGMENTS_DATABASE")
     items, code = _run()

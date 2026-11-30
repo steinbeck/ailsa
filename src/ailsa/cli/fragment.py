@@ -52,9 +52,10 @@ def find_default_fragments_db() -> Path:
     always get a ``Path`` to report in "not found" error messages.
     """
     env_db = os.environ.get(FRAGMENTS_ENV_VAR)
-    if env_db:
-        # Returned as given (existing or not) so that the not-found message
-        # names it; the env var never falls through to other tiers.
+    if env_db is not None:
+        # Returned as given (existing or not, empty included) so that the
+        # not-found message names it; the env var never falls through to
+        # other tiers.
         return Path(env_db)
     found = DatabaseFinder.find_fragments_database()
     return found if found is not None else DEFAULT_FRAGMENTS_DB
@@ -70,12 +71,12 @@ def _hill(counts: dict[str, int]) -> str:
 
 
 def _env_db_error(db_path: Path) -> click.ClickException | None:
-    """Return a loud error when LUCY_FRAGMENTS_DATABASE points at a bad file."""
-    if os.environ.get(FRAGMENTS_ENV_VAR) and not (
-        db_path.is_file() and db_path.suffix == ".db"
-    ):
+    """Return a loud error when LUCY_FRAGMENTS_DATABASE is set (even empty)
+    and does not name an existing .db file."""
+    raw = os.environ.get(FRAGMENTS_ENV_VAR)
+    if raw is not None and not (raw and db_path.is_file() and db_path.suffix == ".db"):
         return click.ClickException(
-            f"{FRAGMENTS_ENV_VAR} points to {db_path}, which is not an existing .db file"
+            f"{FRAGMENTS_ENV_VAR} is set to {raw!r}, which is not an existing .db file"
         )
     return None
 

@@ -92,14 +92,20 @@ def _has_row(path: Path, sql: str) -> bool:
         conn.close()
 
 
-def _locate(env_var: str, finder: Callable[[], Path | None]) -> tuple[Path | None, str, str | None]:
-    """(path, tier, problem). A set variable is the only candidate; no silent fall-through."""
+def _locate(
+    env_var: str, finder: Callable[[], Path | None], *, empty_is_set: bool = False
+) -> tuple[Path | None, str, str | None]:
+    """(path, tier, problem). A set variable is the only candidate; no silent fall-through.
+
+    With ``empty_is_set`` an empty value counts as set (and wrong), matching the tool's own
+    lookup for that variable (``LUCY_FRAGMENTS_DATABASE``).
+    """
     env = os.environ.get(env_var)
-    if env:
+    if env or (empty_is_set and env is not None):
         p = Path(env)
-        if p.is_file() and p.suffix == ".db":
+        if env and p.is_file() and p.suffix == ".db":
             return p, env_var, None
-        return None, env_var, f"{env_var} is set to {env} which is not an existing .db file"
+        return None, env_var, f"{env_var} is set to {env!r} which is not an existing .db file"
     found = finder()
     return found, "search", None
 
@@ -303,7 +309,9 @@ def _probe_fragment_db(_ctx: dict[str, Any]) -> CheckItem:
         "copy the fragment DB and set LUCY_FRAGMENTS_DATABASE, or place it at "
         "~/.local/share/ailsa/ailsa-fragments.db; ailsa fragment build rebuilds it (hours)"
     )
-    path, tier, problem = _locate(FRAGMENTS_ENV_VAR, DatabaseFinder.find_fragments_database)
+    path, tier, problem = _locate(
+        FRAGMENTS_ENV_VAR, DatabaseFinder.find_fragments_database, empty_is_set=True
+    )
     if problem:
         return _fail(id_, True, problem, fix)
     if path is None:

@@ -539,6 +539,17 @@ class TestFragmentSearchGuard:
         assert result.exit_code == 0, result.output
         assert json.loads(result.output)["result_count"] == 1
 
+    def test_env_var_empty_no_fallthrough(self, isolated_cwd, monkeypatch) -> None:
+        self._populated(isolated_cwd / "data" / "reference" / "ailsa-fragments.db")
+        monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", "")
+        for args in (
+            ["fragment", "info"],
+            ["fragment", "search", "--shifts", "128.0,130.5", "--formula", "C10H14O2"],
+        ):
+            result = CliRunner().invoke(cli, args)
+            assert result.exit_code != 0, args
+            assert "LUCY_FRAGMENTS_DATABASE is set to ''" in result.output
+
     def test_env_var_missing_no_fallthrough(self, isolated_cwd, monkeypatch) -> None:
         self._populated(isolated_cwd / "data" / "reference" / "ailsa-fragments.db")
         monkeypatch.setenv("LUCY_FRAGMENTS_DATABASE", str(isolated_cwd / "nope.db"))

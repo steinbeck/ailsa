@@ -140,19 +140,19 @@ class DatabaseFinder:
     def find_fragments_database() -> Path | None:
         """Find the fragment (SSC) database.
 
-        If ``LUCY_FRAGMENTS_DATABASE`` is set and non-empty it is the only
-        candidate: an existing ``*.db`` file is returned, anything else gives
-        ``None`` (no fall-through, so a wrong setting surfaces). When the
-        variable is unset the generic tier search (:meth:`find_database`)
-        runs with the fragment filenames.
+        If ``LUCY_FRAGMENTS_DATABASE`` is set (even to an empty string) it is
+        the only candidate: an existing ``*.db`` file is returned, anything
+        else gives ``None`` (no fall-through, so a wrong setting surfaces).
+        When the variable is unset the generic tier search
+        (:meth:`find_database`) runs with the fragment filenames.
 
         Returns:
             Path to the fragment database if found, None otherwise
         """
         env_db = os.environ.get(FRAGMENTS_ENV_VAR)
-        if env_db:
+        if env_db is not None:
             env_path = Path(env_db)
-            if env_path.is_file() and env_path.suffix == ".db":
+            if env_db and env_path.is_file() and env_path.suffix == ".db":
                 return env_path
             return None
         return DatabaseFinder.find_database(FRAGMENT_DB_NAMES)
