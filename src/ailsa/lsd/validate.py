@@ -881,6 +881,22 @@ def _prop_label(fact: dict[str, Any]) -> str:
             f"{els}; defined on line(s) {', '.join(map(str, fact['list_lines']))})")
 
 
+def _bond_fact(line: int, text: str, atoms: tuple[Mult, Mult]) -> dict[str, Any]:
+    """Raw facts of a BOND to a heteroatom: each atom's element, H count, hybridisation and
+    the shift that starts its MULT comment (None if there is none)."""
+    out: list[dict[str, Any]] = []
+    parts: list[str] = []
+    for m in atoms:
+        shift_m = _SHIFT.match(m.comment)
+        shift = float(shift_m.group(0)) if shift_m else None
+        out.append({"atom": m.number, "element": m.element, "h": m.h,
+                    "hybridisation": m.hyb, "shift": shift})
+        where = f", {shift:g} ppm" if shift is not None else ""
+        parts.append(f"{m.element}{m.number}: {m.h} H, sp{m.hyb}{where}")
+    return {"line": line, "text": text, "kind": "BOND", "atoms": out,
+            "summary": "; ".join(parts)}
+
+
 def _check_prop_evidence(f: LSDFile, inv: dict[str, Any] | None) -> CheckResult:
     elements = {m.number: m for m in f.mults}
     facts, unresolved = resolve_props(f)
@@ -889,6 +905,8 @@ def _check_prop_evidence(f: LSDFile, inv: dict[str, Any] | None) -> CheckResult:
     details: list[dict[str, Any]] = unresolved + hetero_props
     hard: list[tuple[int, str]] = [(p["line"], p["text"]) for p in hetero_props]
     labels = {(p["line"], p["text"]): _prop_label(p) for p in hetero_props}
+    # Every BOND to a heteroatom is listed with the raw facts of its atoms; whether one is
+    # a carbonyl that the exception permits is the devil's advocate's judgement.
     for ln, t in f.bond:
         nums = _ints(t)
         if len(nums) < 2:
@@ -896,17 +914,12 @@ def _check_prop_evidence(f: LSDFile, inv: dict[str, Any] | None) -> CheckResult:
         a, b = elements.get(nums[0]), elements.get(nums[1])
         if a is None or b is None:
             continue
-        hetero = [m for m in (a, b) if m.element not in ("C", "H")]
-        if not hetero:
+        if not [m for m in (a, b) if m.element not in ("C", "H")]:
             continue
-        carbons = [m for m in (a, b) if m.element == "C"]
-        carbonyl = False
-        for c in carbons:
-            shift = _SHIFT.match(c.comment)
-            if c.h == 0 and shift and 160.0 <= float(shift.group(0)) <= 220.0:
-                carbonyl = True
-        if not carbonyl:
-            hard.append((ln, t))
+        hard.append((ln, t))
+        fact = _bond_fact(ln, t, (a, b))
+        details.append(fact)
+        labels[(ln, t)] = f"line {ln}: {t} ({fact['summary']})"
     if unresolved:
         listing = "; ".join(_prop_label(p) for p in unresolved)
         return CheckResult(

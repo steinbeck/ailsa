@@ -176,9 +176,11 @@ frequency that differs from the raw tool output. It resolves each PROP's lists i
 (LIST, ELEM, the class lists such as HETE or CARB, GREQ/LEEQ/GRTH/LETH, UNIO/INTE/DIFF) and
 gives the resolved atoms and elements in its `details`; a PROP it cannot resolve (an undefined
 list, a list defined after the PROP, a literal element symbol in the third field) fails the check
-as `CRITICAL`. If it lists none, the gate passes. It cannot
-judge the evidence itself: steps 2-4 and sub-check (b) stay with the DA, which reads the listed
-constraints against the inventory.
+as `CRITICAL`. It lists every BOND to a heteroatom, carbonyl candidates included, with each
+atom's element, H count, hybridisation and comment shift in `details`; it does not apply the
+carbonyl exception. If it lists none, the gate passes. It cannot judge the evidence itself:
+the carbonyl exception (Cq, 160-220 ppm, C=O context, O in the formula), steps 2-4 and
+sub-check (b) stay with the DA, which reads the listed constraints against the inventory.
 
 Step 2: for each hard heteroatom constraint, look up its entry in the inventory's
 `applied_from_detection` array (see Extract the inventory above). The constraint passes if the

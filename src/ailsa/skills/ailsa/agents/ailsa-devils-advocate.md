@@ -369,11 +369,13 @@ Read from other agents:
    c. G-ELIM-1: the escalation history in the generated progress log
    d. detection coverage: items pending for three or more iterations
    e. G-PROP-EVIDENCE steps 2-4 and sub-check (b): read the constraints the `prop-evidence` check
-      lists against the inventory's `applied_from_detection` entries; for each hard heteroatom
-      PROP or BOND verify that the inventory cites direct connectivity evidence or convergent
-      corroboration (Cq + 160-220 ppm + C=O context). Flag `CRITICAL` if constraint_type is
-      'typical', if carbon is the dominant neighbour, or if a renormalised or inflated
-      probability is documented.
+      lists against the inventory's `applied_from_detection` entries. The check lists every BOND
+      to a heteroatom, carbonyl candidates included, with the raw facts of its atoms in
+      `details`; apply the carbonyl exception yourself (carbon with 0 H, 160-220 ppm, C=O
+      context, O in the formula). For each remaining hard heteroatom PROP or BOND verify that
+      the inventory cites direct connectivity evidence or convergent corroboration. Flag
+      `CRITICAL` if constraint_type is 'typical', if carbon is the dominant neighbour, or if a
+      renormalised or inflated probability is documented.
    f. aromatic ring expectation, after ranking
 5. Compare with the previous iteration where the command's previous-file checks do not reach
    (content of PROP/LIST/ELEM groupings, expected changes: constraint diff protocol above).

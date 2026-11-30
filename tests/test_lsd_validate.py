@@ -295,9 +295,23 @@ def test_prop_evidence() -> None:
     assert by_id(run(PROP_FILE, inventory=fine), "prop-evidence").status == "pass"
 
 
-def test_prop_evidence_carbonyl_exception() -> None:
+def test_prop_evidence_lists_carbonyl_bonds_with_facts() -> None:
+    # No carbonyl exemption in the tool: the BOND is listed with the raw facts and the
+    # devil's advocate applies the exception.
     text = BASE.replace("MULT 4 C 3 3", "MULT 4 O 2 0") + "BOND 1 4\n"
-    assert by_id(run(text), "prop-evidence").status == "pass"
+    c = by_id(run(text), "prop-evidence")
+    assert c.status == "skip" and "BOND 1 4" in c.message
+    fact = next(d for d in c.details if d["kind"] == "BOND")
+    carbon = next(a for a in fact["atoms"] if a["element"] == "C")
+    assert carbon == {"atom": 1, "element": "C", "h": 0, "hybridisation": 2, "shift": 170.0}
+    oxygen = next(a for a in fact["atoms"] if a["element"] == "O")
+    assert (oxygen["atom"], oxygen["h"], oxygen["hybridisation"]) == (4, 0, 2)
+
+
+def test_prop_evidence_bond_from_aromatic_c_o_is_listed() -> None:
+    text = BASE.replace("170.0", "158.4").replace("MULT 4 C 3 3", "MULT 4 O 3 1") + "BOND 1 4\n"
+    c = by_id(run(text), "prop-evidence")
+    assert c.status == "skip" and "158.4 ppm" in c.message
 
 
 # BASE plus an oxygen (atom 5) for the list forms LSD uses in PROP.

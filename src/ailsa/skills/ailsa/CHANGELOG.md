@@ -21,6 +21,9 @@ Applies to: ailsa (frontier skill); the lean skill only for the fragment-search 
   real PROP syntax.
 - `ailsa fragment search` accepts periodic-table symbols only in `--formula` (no `D`/`T`, no zero
   counts; exit 2 otherwise) and echoes `formula_parsed` with `molecule_heavy_atoms`.
+- `ailsa lsd validate` no longer exempts C=O candidates (Cq at 160-220 ppm) from the
+  G-PROP-EVIDENCE listing: it lists every BOND to a heteroatom with the raw atom facts, and the
+  devil's advocate applies the carbonyl exception (the rule itself is unchanged).
 - Measurement: tooling only, no chemistry rule changed.
 
 ## 0.2.0
