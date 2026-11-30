@@ -218,8 +218,9 @@ def search(
     """Search fragment database for SSC matches to experimental 13C shifts.
 
     Runs a two-phase pipeline: fingerprint pre-screening followed by greedy
-    nearest-neighbour fine matching. Results are ranked by atom count
-    (descending) then average deviation (ascending). ``--formula`` is
+    nearest-neighbour fine matching. Results are ranked by heavy-atom count
+    counted from the fragment SMILES (descending) then average deviation
+    (ascending); ``--min-atoms`` filters on the same count. ``--formula`` is
     mandatory: no fragment with as many heavy atoms as the molecule (counted
     from its SMILES) is ever returned.
 

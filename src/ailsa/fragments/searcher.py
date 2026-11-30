@@ -111,14 +111,17 @@ class FragmentSearcher:
         1. Build and expand a query fingerprint.
         2. Pre-screen all SSC bitsets via Boolean AND.
         3. Fetch surviving candidates and fine-match each one.
-        4. Rank by ``(-atom_count, avg_deviation)`` and return the top results.
+        4. Rank by ``(-heavy_atoms, avg_deviation)`` and return the top results.
+
+        Heavy atoms are counted from each fragment's SMILES; the stored
+        ``atom_count`` is not used for filtering or ranking.
 
         Args:
             experimental_shifts: Observed 13C chemical shifts (ppm).
             dev_threshold: Maximum per-pair deviation for fine matching (ppm).
             avgdev_threshold: Maximum average deviation for fine matching (ppm).
             max_results: Maximum number of matches to return.
-            min_atom_count: Minimum fragment atom count to include.
+            min_atom_count: Minimum fragment heavy-atom count to include.
             verbose: If ``True``, print screening statistics to stderr.
             max_heavy_atoms: Exclusive upper bound on a fragment's heavy-atom
                 count (the query molecule's heavy-atom count). Required: a
@@ -170,19 +173,21 @@ class FragmentSearcher:
             ]
             records = self._db.get_ssc_by_id(chunk_ids)
             for record in records:
-                if record.atom_count < min_atom_count:
-                    continue
                 match = self._fine_match_record(
                     record, sorted_query, dev_threshold, avgdev_threshold
                 )
                 if match is None:
                     continue
+                # Size from the SMILES, never from the stored atom_count (which holds
+                # the SMILES length for unsanitisable fragments): guard, filter, rank.
                 heavy = fragment_heavy_atoms(record.smiles)
                 if heavy is None:
                     self.dropped_unparseable += 1
                     continue
                 if heavy >= max_heavy_atoms:
                     self.dropped_too_large += 1
+                    continue
+                if heavy < min_atom_count:
                     continue
                 match.heavy_atoms = heavy
                 matches.append(match)
@@ -197,8 +202,8 @@ class FragmentSearcher:
                 file=sys.stderr,
             )
 
-        # Step 4: Rank and assign ranks
-        matches.sort(key=lambda m: (-m.atom_count, m.avg_deviation))
+        # Step 4: Rank by heavy atoms (from the SMILES), then deviation; assign ranks
+        matches.sort(key=lambda m: (-(m.heavy_atoms or 0), m.avg_deviation))
         for i, match in enumerate(matches):
             match.rank = i + 1
 

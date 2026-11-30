@@ -512,6 +512,23 @@ class TestSizeGuard:
         assert len(matches) == 1
         assert matches[0].heavy_atoms == 4
 
+    def test_rank_and_min_atoms_use_smiles_count(self, tmp_path: Path) -> None:
+        # A long stored atom_count (the SMILES length of an unsanitisable fragment)
+        # must neither win the ranking nor pass --min-atoms.
+        db_path = self._db(
+            tmp_path, [self._rec("CCC", atom_count=40), self._rec("CCCCC", atom_count=5)]
+        )
+        with FragmentSearcher(db_path) as searcher:
+            ranked = searcher.search(
+                experimental_shifts=[30.5, 130.0, 200.0], max_heavy_atoms=50, min_atom_count=1
+            )
+            assert [m.smiles for m in ranked] == ["CCCCC", "CCC"]
+            assert [m.rank for m in ranked] == [1, 2]
+            big = searcher.search(
+                experimental_shifts=[30.5, 130.0, 200.0], max_heavy_atoms=50, min_atom_count=4
+            )
+            assert [m.smiles for m in big] == ["CCCCC"]
+
     def test_unparseable_dropped(self, tmp_path: Path) -> None:
         db_path = self._db(tmp_path, [self._rec("C1CC")])
         matches, searcher = self._search(db_path, 50)
