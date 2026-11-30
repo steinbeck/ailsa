@@ -78,3 +78,69 @@ Remaining step after the owner has published the new version:
 1. Set `DATABASE_URL` to the new .zip file's `download_url` from `https://api.figshare.com/v2/articles/31073554` and `DATABASE_SIZE_MB` to its size in MB (CHECKSUMS.txt: zip md5 3761196282634119922ac6790dc6556c, 1069615718 bytes).
 2. Run the Task 1 verify command (pytest, ruff, version > 3 check on `figshare-api-after.json`).
 3. `grep -c "files/61078393" src/ailsa/cli/database.py` must print 0.
+
+## Pre-gate 2 (after review fixes)
+
+Date: 2026-11-30. Code: `eb6e143` (master after the code-review fixes of `108-REVIEW-FIX.md` and the Task 1
+download code `5b701d8`; 26 commits on top of `63484a9`). No fix commit was needed in this run, so the code
+checked by every step below is `eb6e143`. Still not done: the real download, SUMMARY, STATE/ROADMAP.
+
+### Code to Sheldon
+
+Bundle `63484a9..master` as `/mnt/raid_drive/chris/ailsa-108/bundles/pregate2-review-eb6e143.bundle` (md5
+`c3399f63…` equal on both ends, `git bundle verify` ok), fetched and `merge --ff-only` in both checkouts
+(`/mnt/raid_drive/chris/lucy-ng`, `/mnt/raid_drive/chris/ailsa-106.1/repo`, the latter detached as before).
+Both heads `eb6e143` = vitus HEAD, status clean.
+
+### Gate (Sheldon, area checkout, LSD 3.5.3 on PATH, niced, detached)
+
+| Run | Code | pytest | ruff | mypy |
+|-----|------|--------|------|------|
+| `pregate2/` | `eb6e143` | 2920 passed, 27 skipped, 1 xfailed, 0 failed (200 s) | 267 | 121 errors in 33 files (168 source files checked; new `sanitise/decode.py`) |
+
+All limits met (0 failed, ruff 267 <= 268, mypy 121 in 33 files <= 121). Passed rose by 115 over pre-gate 3
+(2805), skipped unchanged at 27. Finding lists diffed against `pregate-3/` with line numbers stripped (mypy:
+path + message, ruff: path + rule code): identical, 121 = 121 and 267 = 267. So there is no new finding in any
+file, phase-touched or not, and no swap of one finding for another hides behind equal counts.
+
+### Whole-suite sweep with hosegen blocked
+
+`nohose2/` at `eb6e143`, same `sitecustomize.py` setup: probe printed `None` (block active), **0 failed**,
+2855 passed, 92 skipped, 1 xfailed (216 s). No `requires_hosegen` marker was missing. Both runs total 2948
+tests (2920 + 27 + 1 = 2855 + 92 + 1).
+
+### `ailsa check`
+
+The probe now executes LSD (banner must parse) and runs outlsd once without arguments; the outlsd detail
+says `(runs)`. Both executions succeeded on both hosts.
+
+- Sheldon, from `/tmp`, LSD 3.5.3 directory prepended to PATH inside the ssh command, no env vars (0
+  `LUCY_*`/`AILSA_*` variables in the ssh environment): exit 0. LSD 3.5.3, outlsd runs, reference DB
+  `~/.lucy/ailsa-derep.db` and fragment DB `~/.local/share/ailsa/ailsa-fragments.db` found via search.
+  `check-pregate2-sheldon-noenv.json`.
+- Sheldon, from `/tmp`, with `LUCY_DATABASE` and `LUCY_FRAGMENTS_DATABASE`: exit 0, both DBs found via the
+  variables. `check-pregate2-sheldon-env.json`.
+- vitus, from the repo through `~/.local/bin/ailsa` (pinned env, editable on this checkout): exit 0, LSD
+  3.5.3 (`~/.local/bin/LSD`), outlsd runs. `check-pregate2-vitus.json`.
+- Only warn on all three: nmrpipe (needed for NUS reconstruction only). Not re-tested: plain ssh without the
+  LSD directory on PATH, which fails LSD as recorded in 108-08.
+
+### Parity (no `--waive`)
+
+Same command as pre-gate 1 (incl. `--remote-fragments` and `--fragments`, local Claude Code 2.1.332), clean
+trees on both sides: exit 0, `fail: []`, `waived: []`, `probe_error: null`. Code `tree_hash` `b820c3c1…`
+equal on both sides, `dirty: false` on both. WARN only: `operation_checkpoint` table empty on both sides
+(allowed). Output `~/Dropbox/develop/data/nmrdata/foundation-108/parity-108-pregate2.json` (plus `.stdout`,
+`.stderr`, `.rc`).
+
+### Slips (harmless)
+
+1. The first Sheldon no-env check also printed the env-variable count, so the JSON file began with a line
+   `0`. Moved aside with `mv -n` to `check-pregate2-sheldon-noenv-envcount-prefixed.txt` and re-ran cleanly
+   (same result, exit 0).
+2. The launch ssh call stayed attached until the chain finished; the job itself ran under `setsid`/`nohup`
+   and wrote `chain.exit` 0.
+3. One wait command was duplicated (read-only).
+
+Logs: `/mnt/raid_drive/chris/ailsa-108/pregate2/` (gate, `head.txt`, `chain.*`) and `nohose2/`. Budget for
+the finishing executor is unchanged: ruff 267 of 268, mypy 121 of 121, so any new mypy error is over.
