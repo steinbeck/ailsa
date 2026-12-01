@@ -67,6 +67,11 @@ final commit + `parity-108-final.json`, plan 11 SUMMARY, re-verify, close the ph
   plan 11 (download via API, final Sheldon gate: full suite, ruff, mypy, hosegen-blocked sweep,
   `ailsa check` both hosts, final parity), then code review, verifier, phase close.
 - Open owner decisions: (1) figshare upload; (3) push after the final gate.
+  Upload file on the laptop since 2026-12-01: `~/Dropbox/temp/ailsa-figshare-v4-upload-2026-12-01/ailsa-derep.db.zip`
+  (md5 verified; fetched by the admin lane via scp from Sheldon because Dropbox on vitus hangs).
+  **When Dropbox on vitus syncs again:** add `CHECKSUMS.txt` + `VERSION-TEXT.md` to that subfolder and move the two
+  root folders `~/Dropbox/AILSA-figshare-v4{,-2026-11-29}` into `~/Dropbox/temp/` under named subfolders (owner rule:
+  nothing temporary in the Dropbox root). Do not touch them while the sync hangs.
   (2) RESOLVED 2026-12-01 (owner: yes): Sheldon `~/.bashrc` now exports the LSD 3.5.3 PATH above the
   non-interactive guard (backup `~/.bashrc.bak-2026-12-01`); plain `ssh sheldon 'ailsa check'` exits 0, so
   remote commands no longer need a PATH prefix.
