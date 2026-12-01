@@ -66,9 +66,10 @@ final commit + `parity-108-final.json`, plan 11 SUMMARY, re-verify, close the ph
   continuation executor for plan 10 (verify md5 via the public API, write 108-10-SUMMARY.md), then
   plan 11 (download via API, final Sheldon gate: full suite, ruff, mypy, hosegen-blocked sweep,
   `ailsa check` both hosts, final parity), then code review, verifier, phase close.
-- Open owner decisions: (1) figshare upload; (2) Sheldon `~/.bashrc`: LSD/outlsd PATH line sits
-  after the non-interactive guard, so plain `ssh sheldon 'ailsa check'` reports them missing —
-  recommended: move that one line above the guard (backup first); (3) push after the final gate.
+- Open owner decisions: (1) figshare upload; (3) push after the final gate.
+  (2) RESOLVED 2026-12-01 (owner: yes): Sheldon `~/.bashrc` now exports the LSD 3.5.3 PATH above the
+  non-interactive guard (backup `~/.bashrc.bak-2026-12-01`); plain `ssh sheldon 'ailsa check'` exits 0, so
+  remote commands no longer need a PATH prefix.
 - Pitfalls: `sed -i` on macOS leaves `.bak` files (one moved to the scratchpad); no
   `PRAGMA integrity_check` on the 4 GB vitus DB (breaks the one-minute rule); the quick test set
   takes ~55 s on vitus.
