@@ -28,6 +28,14 @@ Phase: 108 (Foundation) — EXECUTING
 Plan: 10 of 11
 Status: Ready to execute
 
+**Host move 2026-12-01:** the lane now runs on vitus = Knecht-2024 (MacBook Air M2, arm64, home
+`/Users/steinbeck`); the MBP2019 is being switched off. Rebuilt here: `~/.venvs/ailsa-pinned` (uv, freeze
+identical to Sheldon), LSD 3.5.3 native at `~/opt/LSD-3.5.3`, `~/opt/ailsa-bin` first on PATH (`~/.zshrc`),
+skill installed; `ailsa check` exit 0; parity vs Sheldon exit 0, no waivers
+(`~/Dropbox/develop/data/nmrdata/foundation-108/parity-108-knecht2024.json`). Plan paths switched to
+`/Users/steinbeck`. On this host use `ailsa` from `~/opt/ailsa-bin` (not `~/.local/bin`, which is not on PATH,
+and not `/opt/miniconda3/bin/ailsa`). Private `~/case-eval` copied without `case-data/` (see memory).
+
 **Update 2026-11-30 midday — everything not blocked by the upload is done:**
 plan 11 docs (`e369213`) and download code (`5b701d8`, API lookup + md5; `DATABASE_URL`/`DATABASE_SIZE_MB`
 still old until publication; `DATABASE_MD5` pinned to the new zip, so the fallback fails loudly until then);
