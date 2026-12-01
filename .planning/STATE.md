@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: verifying
-last_updated: "2026-12-01T20:59:23.656Z"
+status: ready_to_plan
+last_updated: 2026-12-01T21:01:33.574Z
 last_activity: 2026-12-01
 progress:
   total_phases: 11
@@ -11,6 +11,7 @@ progress:
   total_plans: 84
   completed_plans: 84
   percent: 64
+stopped_at: Phase 108 complete (11/11) — ready to discuss Phase 109
 ---
 
 # lucy-ng State
@@ -20,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Phase 108 — Foundation
+**Current focus:** Phase 109 — rework the case workflow
 
 ## Current Position
 
-Phase: 108 (Foundation) — EXECUTING
-Plan: 11 of 11
-Status: Phase complete — ready for verification
+Phase: 109
+Plan: Not started
+Status: Ready to plan
 
 **Host move 2026-12-01:** the lane now runs on vitus = Knecht-2024 (MacBook Air M2, arm64, home
 `/Users/steinbeck`); the MBP2019 is being switched off. Rebuilt here: `~/.venvs/ailsa-pinned` (uv, freeze
@@ -1151,7 +1152,7 @@ file on a host where several people have root; a technical account is being cons
 
 **Velocity:**
 
-- Total plans completed: 265 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
+- Total plans completed: 276 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
   - v9.2: 3 phases (90-92), 10 plans, shipped 2026-07-07; tests: 1174 passing at close
   - v9.1: 4 phases (86-89), 9 plans, shipped 2026-06-29; tests: 1131 passing at close
   - v9.3: 4 phases (93-96), 16 plans, shipped 2026-07-12 (~107 commits, +16,988/-287 lines)
