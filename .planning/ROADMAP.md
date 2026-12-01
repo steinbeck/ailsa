@@ -226,7 +226,7 @@ prose: `docs/SKILLS.md`. Inserted as Phase 105.1. Background research:
 - [x] **Phase 106.1: Run record core (INSERTED 2026-11-24)** — every run writes a structured record (manifest, event log, typed results, declared result) in a workspace folder outside the data; release R0a of the web-interface specification; package, hooks and the lean skill (split 2026-11-24, see 106.2) (completed 2026-11-24)
 - [x] **Phase 106.2: Frontier skill writes the run record (INSERTED 2026-11-24)** — the renamed frontier skill writes the 106.1 record; team and headless runs proven; old web view removed; before Phases 109 and 110 (completed 2026-11-28)
 - [x] **Phase 107: Evaluation bench and team-mode spike** — fixed ~25-dataset evaluation sample, per-run mechanics report, Mac/compute-host parity check, and a decided route for running the agent team unattended (completed 2026-11-29)
-- [ ] **Phase 108: Foundation** — full reference DB on the compute host (figshare checked), silent `detect hhb` defect fixed, fragment DB decided, prerequisite checks cover every capability the skill relies on, devil's-advocate checks and sanitiser as scripts
+- [x] **Phase 108: Foundation** — full reference DB on the compute host (figshare checked), silent `detect hhb` defect fixed, fragment DB decided, prerequisite checks cover every capability the skill relies on, devil's-advocate checks and sanitiser as scripts (completed 2026-12-01)
 - [ ] **Phase 109: Rework the CASE workflow** — coordination along the route chosen in Phase 107, use of statistics/fragments per Phase 108, rules kept only with evidence
 - [ ] **Phase 110: Comparison run** — new skill vs the measured old configuration on the evaluation sample (ablations per open decision 2)
 - [ ] **Phase 111: Repository and hosts** — GitHub repo renamed with a redirect, local folder/LaunchAgent/remotes/compute-host checkout/auto-memory moved, planning documents speak the new name, a `v11.0` release tag; then the deferred PyPI upload
@@ -549,7 +549,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 108-11-PLAN.md — download via figshare API with md5 check, docs, final Sheldon gate, parity without waivers
+- [x] 108-11-PLAN.md — download via figshare API with md5 check, docs, final Sheldon gate, parity without waivers
 
 #### Phase 109: Rework the CASE workflow
 
@@ -599,7 +599,7 @@ Plans:
 | 106. Freeze, rename and restructure the skill | 15/15 | Complete | 2026-11-27 |
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
-| 108. Foundation | 10/11 | In Progress|  |
+| 108. Foundation | 11/11 | Complete   | 2026-12-01 |
 | 109. Rework the CASE workflow | 0/? | Not started | - |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
