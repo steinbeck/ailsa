@@ -20,14 +20,13 @@ from ailsa.database.finder import DatabaseFinder
 # HTTP 202 ("Accepted", body empty) while the file is staged, which
 # requests treats as success -> a 0-byte download.
 DATABASE_DOI = "10.6084/m9.figshare.31073554"
-DATABASE_URL = "https://ndownloader.figshare.com/files/61078393"
-DATABASE_SIZE_MB = 830  # Compressed size
+DATABASE_URL = "https://ndownloader.figshare.com/files/72112618"
+DATABASE_SIZE_MB = 1070  # Compressed size
 FIGSHARE_API_URL = "https://api.figshare.com/v2/articles/31073554"
 DATABASE_ARCHIVE_NAME = "ailsa-derep.db.zip"
 # md5 of the prepared current archive (ailsa-derep.db.zip). Used whenever the figshare API
-# gives no checksum, so nothing is ever extracted unverified. DATABASE_URL still names the
-# older public file until the new version is published; until then the fallback stops with
-# an md5 mismatch, which is intended.
+# gives no checksum, so nothing is ever extracted unverified. DATABASE_URL names the file of
+# figshare version 4, which this md5 belongs to.
 DATABASE_MD5 = "3761196282634119922ac6790dc6556c"
 # PKG-05: the default output/lookup path uses the new filename, but an
 # existing data/reference/lucy-ng-derep.db keeps resolving — see
