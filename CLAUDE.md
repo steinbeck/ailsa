@@ -23,7 +23,7 @@ hatch build               # build package
 Needed to run the full test suite and the dereplication/prediction paths locally:
 
 - **LSD solver** — `ailsa lsd check` must report both `LSD` and `outlsd` on PATH. Download from http://eos.univ-reims.fr/LSD/, extract, add the `bin/` directory to PATH.
-- **Reference database** — `ailsa database download` fetches the pre-built SQLite DB (~830 MB compressed → ~2.8 GB) to `data/reference/ailsa-derep.db`. Verify with `ailsa database info`. See *Database Reference* below.
+- **Reference database** — `ailsa database download` fetches the pre-built SQLite DB (~1.07 GB compressed → ~4.0 GB; figshare version 4, md5-verified) to `data/reference/ailsa-derep.db`. Verify with `ailsa database info`. See *Database Reference* below.
 - **NMRPipe + SMILE** — `ailsa nus check` must report the backend `available` (and the new platform section clear of critical issues). Install NMRPipe (native `mac11_arm64`/Linux build) **and** the separate SMILE companion plugin (`plugin.smile.tZ`) from https://www.ibbr.umd.edu/nmrpipe/install, source its environment script, add `bin/` to PATH. See `docs/NUS-PORTABILITY.md` for the full per-platform matrix (macOS-arm64-native / Linux-native / Windows-WSL2-gap).
 
 ### Project structure
@@ -98,7 +98,7 @@ The pre-built SQLite database powers **both** dereplication (formula-indexed com
 | **COCONUT shift source** | COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0 — predicted, not measured |
 | **HOSE Statistics** | 7.9M entries for 13C prediction |
 | **Formulas** | 111,493 unique |
-| **Size** | ~830 MB download, ~2.8 GB uncompressed |
+| **Size** | ~1.07 GB download, ~4.0 GB uncompressed (version 4, 2026-12-01: adds hybridisation/neighbour/ring counts per HOSE code and the bond-pair table) |
 
 Every text that describes this database (README, `docs/`, the deck, the figshare/Zenodo metadata in `scripts/`) carries this source credit — keep it when editing them.
 
