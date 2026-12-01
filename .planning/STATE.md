@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-11-29T21:42:11.446Z"
-last_activity: 2026-11-29
+last_updated: "2026-12-01T20:49:23.086Z"
+last_activity: 2026-12-01
 progress:
   total_phases: 11
   completed_phases: 6
   total_plans: 84
-  completed_plans: 82
+  completed_plans: 83
   percent: 55
 ---
 
@@ -25,7 +25,7 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108 (Foundation) — EXECUTING
-Plan: 10 of 11
+Plan: 11 of 11
 Status: Ready to execute
 
 **Host move 2026-12-01:** the lane now runs on vitus = Knecht-2024 (MacBook Air M2, arm64, home
@@ -49,6 +49,7 @@ tests 116/116 on Sheldon at `4fb99df`); FOUND-01 unchecked until publication (`4
 final commit + `parity-108-final.json`, plan 11 SUMMARY, re-verify, close the phase, then ask about the push.
 
 **Resume here (2026-11-30, Phase 108 paused at the owner's figshare upload):**
+
 - Done (local commits, NOT pushed — 31 ahead of origin, public repo, push needs the owner's OK):
   plans 01–09 with SUMMARYs. `detect hhb` honest no-data; `ailsa database generate-bond-pairs`;
   fragment guard (heavy atoms from SMILES < molecule, mandatory `--formula`, `heavy_atom_fraction`,
@@ -59,6 +60,7 @@ final commit + `parity-108-final.json`, plan 11 SUMMARY, re-verify, close the ph
   and vitus; fragment DB on Sheldon (`/mnt/raid_drive/chris/ailsa-db/ailsa-fragments.db`, md5 = vitus);
   vitus now `~/.venvs/ailsa-pinned` (Sheldon pins) + LSD 3.5.3; parity vitus↔Sheldon exit 0 with no
   waivers (evidence `~/Dropbox/develop/data/nmrdata/foundation-108/`, outside the repo).
+
 - Plan 10 stopped at its `checkpoint:human-action` (task 1 done, no SUMMARY yet): public figshare
   item 31073554 is still version 3 = old schema-3 file (md5 `7ee4108a…`, checked 2026-11-30).
   Package ready in `~/Dropbox/AILSA-figshare-v4-2026-11-29/` (zip md5 `3761196282634119922ac6790dc6556c`,
@@ -66,6 +68,7 @@ final commit + `parity-108-final.json`, plan 11 SUMMARY, re-verify, close the ph
   continuation executor for plan 10 (verify md5 via the public API, write 108-10-SUMMARY.md), then
   plan 11 (download via API, final Sheldon gate: full suite, ruff, mypy, hosegen-blocked sweep,
   `ailsa check` both hosts, final parity), then code review, verifier, phase close.
+
 - Open owner decisions: (1) figshare upload; (3) push after the final gate.
   Upload file on the laptop since 2026-12-01: `~/Dropbox/temp/ailsa-figshare-v4-upload-2026-12-01/ailsa-derep.db.zip`
   (md5 verified; fetched by the admin lane via scp from Sheldon because Dropbox on vitus hangs).
@@ -75,6 +78,7 @@ final commit + `parity-108-final.json`, plan 11 SUMMARY, re-verify, close the ph
   (2) RESOLVED 2026-12-01 (owner: yes): Sheldon `~/.bashrc` now exports the LSD 3.5.3 PATH above the
   non-interactive guard (backup `~/.bashrc.bak-2026-12-01`); plain `ssh sheldon 'ailsa check'` exits 0, so
   remote commands no longer need a PATH prefix.
+
 - Pitfalls: `sed -i` on macOS leaves `.bak` files (one moved to the scratchpad); no
   `PRAGMA integrity_check` on the 4 GB vitus DB (breaks the one-minute rule); the quick test set
   takes ~55 s on vitus.
@@ -84,7 +88,7 @@ Previous status notes:
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-11-29
+Last activity: 2026-12-01
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -1305,7 +1309,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-11-29T21:42:11.429Z
+Last session: 2026-12-01T20:49:23.078Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
