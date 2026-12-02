@@ -63,7 +63,7 @@ Nothing was pushed. `status: partial` only reflects the deliberate WR-01 skip.
 
   Untouched modules that import a changed API (case/build, case/checks, case/variants, cli/case,
   cli/check, cli/lsd, fragments/__init__, fragments/models) were compared against the pre-fix
-  tree (`git archive 812c09e`): unchanged (cli/lsd.py 7 → 7, the others 0 → 0).
+  tree (`git archive b88ba50`): unchanged (cli/lsd.py 7 → 7, the others 0 → 0).
 
 ## Fixed Issues
 
@@ -71,7 +71,7 @@ Nothing was pushed. `status: partial` only reflects the deliberate WR-01 skip.
 
 **Status:** fixed: requires human verification (scope of the PDF decoding, see below)
 **Files modified:** `src/ailsa/sanitise/decode.py` (new), `src/ailsa/sanitise/scan.py`, `src/ailsa/sanitise/redact.py`, `src/ailsa/cli/sanitise.py`, `src/ailsa/skills/ailsa/commands/sanitise.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`, `tests/test_sanitise.py`
-**Commit:** f376ec8
+**Commit:** 8aa2c61
 **Applied fix:** New stdlib-only module `ailsa.sanitise.decode` (new file, because it is a
 decoder of its own). For PDF it decodes streams with FlateDecode, ASCIIHexDecode and
 ASCII85Decode filters (chains too). It takes literal and hex strings from the decoded streams
@@ -100,7 +100,7 @@ test_startup_cost.py.
 
 **Status:** fixed: requires human verification (whole-number semantics, see below)
 **Files modified:** `src/ailsa/sanitise/tokens.py`, `src/ailsa/sanitise/scan.py`, `tests/test_sanitise.py`
-**Commits:** 28a2a32, follow-up 3f1184f
+**Commits:** 24fce3b, follow-up 5ab3fe4
 **Applied fix:** Between two digit groups a name keeps its own separator (`12-34-5` never matches
 `12345`). A name that starts or ends with a digit gets whole-number edges: no digit and no
 "digit + decimal mark" on the outer side, so `400.13…` is never touched. This applies in text
@@ -122,7 +122,7 @@ text patterns) could leave a date such as `2026-11-30` that the check then flags
 
 **Status:** fixed: requires human verification (which PROPs are listed, see below)
 **Files modified:** `src/ailsa/lsd/validate.py`, `src/ailsa/skills/ailsa/references/inventory-validation.md`, `src/ailsa/skills/ailsa/references/lsd-reference.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`, `tests/test_lsd_validate.py`
-**Commit:** 694e62d
+**Commit:** 5117310
 **Applied fix:** Checked against the LSD manual (`MANUAL_ENG.html`). The syntax is
 `PROP P1 P2 P3 [P4]`, where P3 must be an `Ln` list; a literal element symbol is not allowed.
 `lsd validate` now resolves every list command of the manual in file order: LIST, ELEM,
@@ -143,7 +143,7 @@ tests/test_cli_lsd.py, skill guard tests.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/case/model.py`, `src/ailsa/cli/fragment.py`, `src/ailsa/skills/ailsa/references/lsd-search.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`, `tests/test_cli_database.py`
-**Commit:** 96f9dc6
+**Commit:** 2be7ec4
 **Applied fix:** New `parse_formula_strict` with the 118 periodic-table symbols. It rejects
 unknown symbols, the isotope labels D and T (with a "write H" hint), zero or zero-padded counts
 and an empty formula. `fragment search` exits 2 with the reason. The JSON echoes `formula_parsed`
@@ -157,7 +157,7 @@ tests/test_case_workflow.py, skill guard tests.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/fragments/searcher.py`, `src/ailsa/cli/fragment.py`, `tests/test_fragment_searcher.py`
-**Commit:** 3532f99
+**Commit:** bccf89b
 **Applied fix:** The heavy-atom count from the SMILES is computed first. It is used for the size
 guard, the `--min-atoms` filter and the ranking `(-heavy_atoms, avg_deviation)`. Docstrings
 follow.
@@ -168,7 +168,7 @@ nor passes `--min-atoms`), tests/test_cli_database.py.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/lsd/validate.py`, `src/ailsa/skills/ailsa/references/inventory-validation.md`, `src/ailsa/skills/ailsa/agents/ailsa-devils-advocate.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`, `tests/test_lsd_validate.py`
-**Commit:** 890d307
+**Commit:** d91b579
 **Applied fix:** The 160–220 ppm exemption is removed. Every BOND to a heteroatom is listed, and
 its `details` entry carries each atom's element, H count, hybridisation and comment shift. No
 `in_160_220` flag was added, because that would put the rule back into the tool; the devil's
@@ -181,7 +181,7 @@ listed), skill guard tests.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/lsd/validate.py`, `src/ailsa/skills/ailsa/references/validation-checks.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`, `tests/test_lsd_validate.py`
-**Commit:** 58b8ed3
+**Commit:** c12729a
 **Applied fix:** Missing `DEFF F1`/`F2` is now a WARNING ("ring exclusion not active"), and the
 devil's advocate decides. CRITICAL stays for `DEFF NOT` (error 150), a second FEXP (error 402) and
 DEFF lines without an FEXP line. A file without any DEFF needs no FEXP. `validation-checks.md` is
@@ -193,7 +193,7 @@ severity CRITICAL in its output, so `PASS CRITICAL ring-exclusion` is unchanged.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/sanitise/tokens.py`, `tests/test_sanitise.py`
-**Commit:** 0aa294b
+**Commit:** 9e3c31f
 **Applied fix:** Overlapping matches merge into one region that carries all their token numbers
 (the mask prints `[token 1,2]`). A lookahead group also finds overlapping occurrences of the same
 name, so a self-overlapping occurrence is redacted whole and no character of a listed name
@@ -205,7 +205,7 @@ self-overlap).
 
 **Status:** fixed
 **Files modified:** `src/ailsa/sanitise/tokens.py`, `src/ailsa/sanitise/redact.py`, `tests/test_sanitise.py`
-**Commit:** 5cf71c1
+**Commit:** 6f154d3
 **Applied fix:** Between two name parts the matcher accepts up to 4 characters of whitespace (tab,
 CR/LF and no-break space included), dots, hyphens and underscores, or none. This holds in text
 and per byte encoding: two-byte forms for UTF-16, and the lone 0xA0 byte for ASCII names in
@@ -218,7 +218,7 @@ line-wise one.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/sanitise/scan.py`, `tests/test_sanitise.py`, then `src/ailsa/skills/ailsa/commands/sanitise.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`
-**Commits:** 956dcda, follow-up 970508d (skill text)
+**Commits:** 6a05570, follow-up 5669af9 (skill text)
 **Applied fix:** The check examines the root's name as given and as resolved, and every directory
 above it in both the given and the resolved absolute path (kind `ancestor-path`, path masked). The
 plan step of the skill now says the output folder's full path must not contain a listed name.
@@ -229,7 +229,7 @@ skill guard tests.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/sanitise/scan.py`, `src/ailsa/sanitise/redact.py`, `src/ailsa/skills/ailsa/commands/sanitise.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`, `tests/test_sanitise.py`
-**Commit:** efd248c
+**Commit:** f42e63f
 **Applied fix:** `STRUCTURE_SUFFIXES` now lives in scan.py and adds .sd, .cdxml, .mol2, .mrv, .smi,
 .smiles, .inchi, .xyz, .pdb, .rxn and .cif. The check reports files and archive members with such
 a suffix (kind `structure-file`) and structure content in any stream (kind `structure-content`):
@@ -242,7 +242,7 @@ leave-out), skill guard tests.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/skills/ailsa/commands/sanitise.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`
-**Commit:** 98e1f99
+**Commit:** a0a760b
 **Applied fix:** `resolve_findings` now tells the agent to pass the same `--min-prefix N` to every
 `ailsa sanitise check` call whenever `run` used it.
 **Tests:** tests/test_skill_files_unchanged.py, tests/test_skill_frontier.py.
@@ -251,7 +251,7 @@ leave-out), skill guard tests.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/cli/database.py`, `tests/test_cli_database.py`
-**Commit:** e166dd6
+**Commit:** 0be2499
 **Applied fix:** The new constant `DATABASE_MD5 = 3761196282634119922ac6790dc6556c` (the prepared
 new zip) is used whenever the API gives no checksum: on API failure with the fixed URL, and for an
 API entry without `computed_md5`. Nothing is extracted unverified, and no `--no-verify` option
@@ -268,7 +268,7 @@ fallback is refused, item without the named archive, CRC error keeps the existin
 
 **Status:** fixed
 **Files modified:** `src/ailsa/cli/database.py`, `src/ailsa/database/manager.py`, `src/ailsa/prediction/bond_pair_generator.py`, `tests/test_cli_bond_pairs.py`
-**Commit:** 3e63204
+**Commit:** 25230bc
 **Applied fix:** The records are built first, read-only (new `BondPairStatsGenerator.build_records`;
 `populate_database` uses it). Then the delete and all inserts run in one transaction:
 `insert_bond_pair_stats_batch(commit=False)`, committed once or rolled back. A build with no rows
@@ -280,7 +280,7 @@ part-way rolls back), tests/test_bond_pair_generator.py.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/readiness.py`, `tests/test_cli_check.py`
-**Commit:** 6b41933
+**Commit:** cec4b65
 **Applied fix:** LSD without a parsed banner now fails. The reason comes from one execution probe:
 cannot be executed, killed by a signal, no exit within 5 s, or ran without an LSD banner. outlsd
 is run once with no arguments and empty stdin in a temporary directory; on vitus it prints its
@@ -296,7 +296,7 @@ usage exit 1 is ok), tests/test_cli_main.py, tests/test_startup_cost.py.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/readiness.py`, `tests/test_cli_check.py`
-**Commit:** fa0af9c
+**Commit:** 218cf30
 **Applied fix:** The HOSE import sits in a helper. Its ImportError is reported as a missing
 capability (exit 1) with a fix line. Checked in a fresh interpreter with RDKit blocked: status
 fail, exit code 1.
@@ -306,7 +306,7 @@ fail, exit code 1.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/lsd/validate.py`, `tests/test_lsd_validate.py`
-**Commit:** a143cde
+**Commit:** e0d1284
 **Applied fix:** One helper serves filter-expression and the previous-file ring-block comparison
 (same defect there): `NOT Fn` as a whole word, or Fn inside a `NOT ( ... )` group that holds only
 OR. So `NOT (F1 OR F2)` is accepted and `NOT (F1 AND F2)` is not.
@@ -316,7 +316,7 @@ OR. So `NOT (F1 OR F2)` is accepted and `NOT (F1 AND F2)` is not.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/database/finder.py`, `src/ailsa/cli/fragment.py`, `src/ailsa/readiness.py`, `tests/test_database_finder.py`, `tests/test_cli_database.py`, `tests/test_cli_check.py`
-**Commit:** 4a7462a
+**Commit:** 282a8aa
 **Applied fix:** The finder, `fragment info`/`search` and the readiness probe test whether the
 variable exists. An empty value is "set, not an existing .db file", and the message shows the raw
 value. `LUCY_DATABASE` keeps its behaviour, which is outside this finding.
@@ -326,7 +326,7 @@ value. `LUCY_DATABASE` keeps its behaviour, which is outside this finding.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/cli/fragment.py`, `tests/test_cli_database.py`
-**Commit:** 00dcbc8
+**Commit:** b3a9e72
 **Applied fix:** `--top` is `click.IntRange(min=1)`; 0 or a negative value is a usage error
 (exit 2).
 **Tests:** tests/test_cli_database.py.
@@ -367,7 +367,7 @@ adds two fixed findings and no skipped ones.
 
 **Status:** fixed: requires human verification (matching scope and the trade-offs below)
 **Files modified:** `src/ailsa/sanitise/tokens.py`, `src/ailsa/sanitise/scan.py`, `src/ailsa/sanitise/redact.py`, `tests/test_sanitise.py`
-**Commit:** 7ff65be
+**Commit:** c0434af
 **Applied fix:**
 - Unicode normalisation: every name is normalised to NFC. Each accented letter then matches
   composed or decomposed, also mixed letter by letter. Where NFD reorders combining marks across
@@ -431,7 +431,7 @@ Also run: tests/test_startup_cost.py.
 
 **Status:** fixed
 **Files modified:** `src/ailsa/skills/ailsa/commands/status.md`, `src/ailsa/skills/ailsa/commands/case.md`, `src/ailsa/skills/ailsa/CHANGELOG.md`, `tests/skill_files.sha256`
-**Commit:** d388b4a
+**Commit:** 6a294d3
 **Applied fix:** on exit 2, both files now show the `detail` of every failed check from the JSON
 on stdout, and stderr only if no JSON was printed. Both files gained a branch for shell exit
 127 / `command not found`: the `ailsa` CLI itself is missing, so they stop and tell the user to

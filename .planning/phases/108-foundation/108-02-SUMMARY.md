@@ -30,9 +30,9 @@ completed: 2026-11-29
 Fragment search cannot return a fragment with as many heavy atoms as the molecule: the searcher takes a required keyword `max_heavy_atoms`, counts atoms from the SMILES (dummy atoms count), drops unparseable and too-large fragments (counted and reported), and raises if its post-condition is ever violated. The CLI makes `--formula` mandatory (exit 2 without it), re-asserts the guard, and reports `heavy_atoms` and `heavy_atom_fraction` per hit.
 
 ## Commits
-- 537782f: size guard in FragmentSearcher.search
-- 75d7961: mandatory --formula, size fields, LUCY_FRAGMENTS_DATABASE
-- 085685a: watchdog exports the fragment DB and passes it to parity
+- e378e0d: size guard in FragmentSearcher.search
+- 70587fb: mandatory --formula, size fields, LUCY_FRAGMENTS_DATABASE
+- 74789a0: watchdog exports the fragment DB and passes it to parity
 
 ## Deviations from Plan
 None. `fragment info` also gets the env-var error handling (same lookup path).

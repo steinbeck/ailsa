@@ -42,7 +42,7 @@ status: issues_found
 # Phase 108: Code Review Report
 
 **Reviewed:** 2026-11-30T09:12:19Z
-**Depth:** standard (diff `30e930d..HEAD`, with called helpers read where a finding depends on them)
+**Depth:** standard (diff `281eae1..HEAD`, with called helpers read where a finding depends on them)
 **Files Reviewed:** 27
 **Status:** issues_found
 

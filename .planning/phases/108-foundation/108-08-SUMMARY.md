@@ -28,7 +28,7 @@ Host state only (no repo file changes): bond-pair statistics built on Sheldon's 
 
 ## What was done
 
-- **Code to Sheldon:** git bundle from Sheldon's head (`8e3a768`, ancestor of local master) to local `e534f19`; both Sheldon checkouts (`/mnt/raid_drive/chris/lucy-ng`, `/mnt/raid_drive/chris/ailsa-106.1/repo`) fast-forwarded, heads equal vitus. Nothing pushed.
+- **Code to Sheldon:** git bundle from Sheldon's head (`8e3a768`, ancestor of local master) to local `8affa2e`; both Sheldon checkouts (`/mnt/raid_drive/chris/lucy-ng`, `/mnt/raid_drive/chris/ailsa-106.1/repo`) fast-forwarded, heads equal vitus. Nothing pushed.
 - **Build:** no watchdog or run active (checked before build and before swap); load about 24 of 80 cores. Copy + `ailsa database generate-bond-pairs` detached and niced: exit 0, 333 s total (329 s build), 37,506 rows, 895,099 compounds processed, 0 failed, 29,724 formulas, schema_version 7.
 - **Verification on the build copy:** `detect hhb` for C6H5N3O (N-N and N-O pairs) and C10H14O2 (O-O) have_data true; `detect hybridisation 130.5` and `detect neighbours 170.5` has_data true. After the swap `detect hhb` via LUCY_DATABASE from /tmp returns pairs.
 - **Swap (mv -n):** old file is `ailsa-derep-pre-bp-2026-11-29.db` (inode shared with `ailsa-derep-schema7.db`, unchanged); new file is `ailsa-derep.db` (new inode). The checkout's `data/reference/ailsa-derep.db` already resolved to the RAID file.

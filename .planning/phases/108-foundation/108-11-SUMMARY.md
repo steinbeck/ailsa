@@ -33,20 +33,20 @@ completed: 2026-12-01
 
 # Phase 108 Plan 11: Download via figshare API, docs, final gate Summary
 
-**`ailsa database download` now fetches figshare version 4 through the public API with md5 verification, and the final gate on commit `93e41c8` passes: 2934 tests, hosegen-blocked sweep 0 failed, real download md5 equal, `ailsa check` exit 0 everywhere, parity exit 0 without waivers.**
+**`ailsa database download` now fetches figshare version 4 through the public API with md5 verification, and the final gate on commit `624e7f0` passes: 2934 tests, hosegen-blocked sweep 0 failed, real download md5 equal, `ailsa check` exit 0 everywhere, parity exit 0 without waivers.**
 
 ## Commits (vitus master, nothing pushed)
 
 | Commit | Content |
 |--------|---------|
-| `e369213` | docs: README, INSTALLATION, SERVER_BOOTSTRAP, BENCHMARK (Task 2) |
-| `25dd2b6` | style: two ruff and two mypy findings introduced by phase work |
-| `63484a9` | test: `requires_hosegen` on `test_lsd_rank_end_to_end` |
-| `5b701d8` | feat: `FIGSHARE_API_URL`, `_resolve_download()`, md5 verification, tests |
+| `9a86693` | docs: README, INSTALLATION, SERVER_BOOTSTRAP, BENCHMARK (Task 2) |
+| `84709de` | style: two ruff and two mypy findings introduced by phase work |
+| `f776797` | test: `requires_hosegen` on `test_lsd_rank_end_to_end` |
+| `c9cfa18` | feat: `FIGSHARE_API_URL`, `_resolve_download()`, md5 verification, tests |
 | (review-fix commits) | see `108-REVIEW-FIX.md`; `DATABASE_MD5` pinned to the new zip |
-| `93e41c8` | feat: download points at figshare version 4 (`DATABASE_URL` = `files/72112618`, `DATABASE_SIZE_MB` = 1070); `grep -c files/61078393` = 0 |
+| `624e7f0` | feat: download points at figshare version 4 (`DATABASE_URL` = `files/72112618`, `DATABASE_SIZE_MB` = 1070); `grep -c files/61078393` = 0 |
 
-Pre-gates (before the upload) are recorded in `108-11-PREGATE.md`: gate at `63484a9` and again at `eb6e143` after the
+Pre-gates (before the upload) are recorded in `108-11-PREGATE.md`: gate at `f776797` and again at `2c84c9b` after the
 code-review fixes, both within limits.
 
 ## Task 1 verification
@@ -54,11 +54,11 @@ code-review fixes, both within limits.
 `figshare-api-after.json`: version 4, zip md5 `3761196282634119922ac6790dc6556c`, size 1,069,615,718. `tests/test_cli_database.py`,
 `test_cli_database_help.py`, `test_cli_bond_pairs.py`: 56 passed. ruff on the two files: 4 E501 findings, all pre-existing.
 
-## Final gate (Sheldon, code `93e41c8`)
+## Final gate (Sheldon, code `624e7f0`)
 
 Both Sheldon checkouts (`/mnt/raid_drive/chris/lucy-ng`, `/mnt/raid_drive/chris/ailsa-106.1/repo`) fast-forwarded from bundle
-`final-93e41c8.bundle` (md5 `fd82b46a...` equal both ends); heads equal vitus HEAD, status clean. (The main checkout was at
-`4fb99df`, the area checkout at `eb6e143`; both fast-forwarded.)
+`final-624e7f0.bundle` (md5 `fd82b46a...` equal both ends); heads equal vitus HEAD, status clean. (The main checkout was at
+`18f608f`, the area checkout at `2c84c9b`; both fast-forwarded.)
 
 | Check | Result |
 |-------|--------|
@@ -97,4 +97,4 @@ pre-gates) were fixed as listed above. Minor slip: the first Sheldon no-env chec
 
 ## Self-Check: PASSED
 
-Commit `93e41c8` exists; evidence files exist in the private folder; Sheldon heads equal vitus HEAD.
+Commit `624e7f0` exists; evidence files exist in the private folder; Sheldon heads equal vitus HEAD.

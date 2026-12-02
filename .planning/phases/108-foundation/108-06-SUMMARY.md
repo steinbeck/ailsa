@@ -56,7 +56,7 @@ None.
 
 ## Commits
 
-- 55550f7: readiness probes and library tests
-- 39f8fa3: `ailsa check` CLI, registry, toolrec exclusion, startup tests
+- f9b46e7: readiness probes and library tests
+- 4af6618: `ailsa check` CLI, registry, toolrec exclusion, startup tests
 
 ## Self-Check: PASSED

@@ -4,7 +4,7 @@
 **Files analyzed:** 27 (new and modified, source + tests + skill text)
 **Analogs found:** 25 / 27 (no analog: `ailsa.sanitise` scanner internals, `lsd/validate.py` text checks; partial analogs given)
 
-All excerpts are from the repo at HEAD (`67a080a`). Test fixtures use synthetic names only (public repo).
+All excerpts are from the repo at HEAD (`aa47d20`). Test fixtures use synthetic names only (public repo).
 
 ## File Classification
 

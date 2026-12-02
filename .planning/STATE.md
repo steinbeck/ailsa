@@ -37,13 +37,13 @@ skill installed; `ailsa check` exit 0; parity vs Sheldon exit 0, no waivers
 and not `/opt/miniconda3/bin/ailsa`). Private `~/case-eval` copied without `case-data/` (see memory).
 
 **Update 2026-11-30 midday — everything not blocked by the upload is done:**
-plan 11 docs (`e369213`) and download code (`5b701d8`, API lookup + md5; `DATABASE_URL`/`DATABASE_SIZE_MB`
+plan 11 docs (`9a86693`) and download code (`c9cfa18`, API lookup + md5; `DATABASE_URL`/`DATABASE_SIZE_MB`
 still old until publication; `DATABASE_MD5` pinned to the new zip, so the fallback fails loudly until then);
 code review `108-REVIEW.md` (4 critical, 13 warnings) fixed in `108-REVIEW-FIX.md` (WR-01 skipped by
-decision D-02); pre-gate 2 on Sheldon at `eb6e143` green (2920 passed / 0 failed, ruff 267, mypy 121,
+decision D-02); pre-gate 2 on Sheldon at `2c84c9b` green (2920 passed / 0 failed, ruff 267, mypy 121,
 hosegen-blocked 0 failed, `ailsa check` 0 on both hosts, parity exit 0 no waivers) — see `108-11-PREGATE.md`;
-pre-upload verification `108-VERIFICATION.md` (gaps IN-08/IN-02 since fixed in `7ff65be`/`d388b4a`; sanitise
-tests 116/116 on Sheldon at `4fb99df`); FOUND-01 unchecked until publication (`4fb99df`).
+pre-upload verification `108-VERIFICATION.md` (gaps IN-08/IN-02 since fixed in `c0434af`/`6a294d3`; sanitise
+tests 116/116 on Sheldon at `18f608f`); FOUND-01 unchecked until publication (`18f608f`).
 **After "published":** check the API (zip md5 `3761196282634119922ac6790dc6556c`), continuation for plan 10
 (SUMMARY), set `DATABASE_URL`/`DATABASE_SIZE_MB` from the API, real download on Sheldon, final gate on the
 final commit + `parity-108-final.json`, plan 11 SUMMARY, re-verify, close the phase, then ask about the push.

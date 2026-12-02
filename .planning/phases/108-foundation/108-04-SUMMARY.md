@@ -39,8 +39,8 @@ completed: 2026-11-29
 Output never contains a name: findings print the path with the name as `[token K]`, kind, offset, token number, encoding. Error messages carry exception class names only. The names file is refused inside the dataset or its copy. `sanitise` is in `toolrec.EXCLUDED` and the lazy registry; `sanitise --help` imports no heavy modules.
 
 ## Commits
-- 31d2e9a token matcher and tree scanner (30 tests)
-- 0be37df copy-and-redact, CLI, registry, toolrec exclusion (10 more tests)
+- daa2138 token matcher and tree scanner (30 tests)
+- 8b2f5a2 copy-and-redact, CLI, registry, toolrec exclusion (10 more tests)
 
 ## Deviations from Plan
 None in scope. One test flake fixed during the work: a binary fixture with random bytes sometimes has no NUL byte and is then (correctly, by the rule above) treated as text; the test now uses fixed NUL-bearing padding.

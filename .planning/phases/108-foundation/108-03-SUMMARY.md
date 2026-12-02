@@ -33,8 +33,8 @@ completed: 2026-11-29
 Exit codes: 0 no CRITICAL failure, 1 CRITICAL failure, 2 unreadable file, unreadable `--previous`, or no MULT line (JSON `{"file","error"}`). `ailsa lsd check` now exits 1 without outlsd.
 
 ## Commits
-- ade9171 library `src/ailsa/lsd/validate.py` + tests (29)
-- a5afac1 CLI command, `lsd check` fix, CLI tests (21 in test_cli_lsd, 8 new for validate/check)
+- 76076c1 library `src/ailsa/lsd/validate.py` + tests (29)
+- 27b9e6d CLI command, `lsd check` fix, CLI tests (21 in test_cli_lsd, 8 new for validate/check)
 
 ## Deviations from Plan
 - The diff and inventory checks (planned for Task 2) were written together with the Task 1 library, so the first commit already contains them and their library tests; Task 2's commit holds the CLI, the `lsd check` fix and CLI tests.
@@ -45,4 +45,4 @@ Exit codes: 0 no CRITICAL failure, 1 CRITICAL failure, 2 unreadable file, unread
 - Full-package mypy not run (one-minute rule); `mypy src/ailsa/lsd/validate.py` is clean.
 
 ## Self-Check: PASSED
-Files and commits ade9171, a5afac1 exist; 50 tests pass.
+Files and commits 76076c1, 27b9e6d exist; 50 tests pass.

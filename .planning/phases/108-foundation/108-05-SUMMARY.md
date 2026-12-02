@@ -52,7 +52,7 @@ None - plan executed as written. The empty-spectrum CLI test uses an all-zero sp
 
 ## Commits
 
-- f4f7549 fix(108-05): 2D picker reports zero peaks instead of IndexError
-- 814c145 test(108-05): skip hosegen-dependent tests cleanly when hosegen is missing
+- 0ea2b02 fix(108-05): 2D picker reports zero peaks instead of IndexError
+- 703746e test(108-05): skip hosegen-dependent tests cleanly when hosegen is missing
 
 ## Self-Check: PASSED

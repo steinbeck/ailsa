@@ -47,9 +47,9 @@ Skill text now gates on `ailsa check`, passes `--formula` to every fragment sear
 
 | Task | Commit | Content |
 |------|--------|---------|
-| 1 | eb52911 | status and coordinator use `ailsa check`; `--formula` on all fragment searches; `heavy_atoms` replaces `atom_count`; status todo closed (moved to completed with Resolution) |
-| 2 | cc8e1a9 | DA workflow calls `ailsa lsd validate`, keeps judgement checks; validation-checks.md and inventory-validation.md name check ids, no shell snippets of mechanical checks remain |
-| 3 | 60866e2 | sanitise.md rewritten around the CLI (names file outside dataset, final `ailsa sanitise check` exit 0 is the only proof); versions and changelogs; version test updated |
+| 1 | 9ee7560 | status and coordinator use `ailsa check`; `--formula` on all fragment searches; `heavy_atoms` replaces `atom_count`; status todo closed (moved to completed with Resolution) |
+| 2 | 64975d6 | DA workflow calls `ailsa lsd validate`, keeps judgement checks; validation-checks.md and inventory-validation.md name check ids, no shell snippets of mechanical checks remain |
+| 3 | ec26e8a | sanitise.md rewritten around the CLI (names file outside dataset, final `ailsa sanitise check` exit 0 is the only proof); versions and changelogs; version test updated |
 
 The manifest `tests/skill_files.sha256` was regenerated in each commit; all skill tests passed at each.
 
@@ -74,4 +74,4 @@ None.
 
 ## Self-Check: PASSED
 
-Commits eb52911, cc8e1a9, 60866e2 exist; todo present under `.planning/todos/completed/`.
+Commits 9ee7560, 64975d6, ec26e8a exist; todo present under `.planning/todos/completed/`.

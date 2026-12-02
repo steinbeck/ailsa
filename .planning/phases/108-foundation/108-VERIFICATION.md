@@ -7,8 +7,8 @@ overrides_applied: 0
 re_verification:
   previous_status: gaps_found
   gaps_closed:
-    - "FOUND-06: Unicode NFC/NFD, UTF-32, xattrs (7ff65be)"
-    - "FOUND-04: exit 2 detail source and exit 127 branch in status.md and case.md (d388b4a)"
+    - "FOUND-06: Unicode NFC/NFD, UTF-32, xattrs (c0434af)"
+    - "FOUND-04: exit 2 detail source and exit 127 branch in status.md and case.md (6a294d3)"
     - "FOUND-01: figshare version 4 published (human item resolved)"
   gaps_remaining: []
   regressions: []
@@ -41,7 +41,7 @@ REQUIREMENTS.md: all six IDs map to phase 108 and are ticked; no orphaned IDs. E
 | `pytest` on `test_sanitise`, `test_lsd_validate`, `test_cli_check`, `test_detection_hhb`, `test_cli_database`, `test_fragment_searcher` | 266 passed, 1 skipped |
 | Sheldon: `cd /tmp && ailsa check --format json` | exit 0 |
 | Local pinned `ailsa check --format json` | exit 0 |
-| Sheldon checkout head | `93e41c8`, the final-gate commit; local HEAD `b0bd2b7` differs only by docs (CLAUDE.md, AILSA-LITE.md, plan docs) |
+| Sheldon checkout head | `624e7f0`, the final-gate commit; local HEAD `c02f46f` differs only by docs (CLAUDE.md, AILSA-LITE.md, plan docs) |
 | `parity-108-final.json` | exit_code 0, `fail: []`, no waivers, DB schema hash and row counts equal; `parity-108-knecht2024.json` also exit 0 (local tree was dirty at that time; the final file has both trees clean) |
 | `figshare-api-after.json` | version 4, md5 matches `DATABASE_MD5` |
 | Plan 11 final gate (from SUMMARY, logs on Sheldon, not re-run: too long) | pytest 0 failed, hosegen-blocked 0 failed, ruff 267, mypy 121, real download md5 equal |

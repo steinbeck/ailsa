@@ -26,8 +26,8 @@ completed: 2026-11-29
 `detect hhb` now returns has_data false with a warning naming `ailsa database generate-bond-pairs` and `ailsa database download` when bond_pair_stats is missing or empty. The new `generate-bond-pairs --db X [--replace] [--format]` command fills the table from compounds, keeps schema_version, and fails loudly on an existing table or 0 rows.
 
 ## Commits
-- e2d43f2: fix(108-01) detect hhb no-data handling + schema-3 regression tests
-- 52623dc: feat(108-01) generate-bond-pairs command and tests
+- e4e4bb0: fix(108-01) detect hhb no-data handling + schema-3 regression tests
+- 815ccd9: feat(108-01) generate-bond-pairs command and tests
 
 ## Deviations from Plan
 None. The schema-3 hybridisation/neighbours tests passed without changes, so src/ailsa/database/manager.py and schema.py are unchanged.
