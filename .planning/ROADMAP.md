@@ -551,6 +551,16 @@ Plans:
 
 - [x] 108-11-PLAN.md — download via figshare API with md5 check, docs, final Sheldon gate, parity without waivers
 
+### Phase 108.1: Licence-clean 13C shifts with shiftpred (INSERTED)
+
+**Goal:** AILSA's 13C prediction no longer rests on commercially predicted values: candidate ranking uses shiftpred (the owner's licence-clean predictor, `~/Dropbox/develop/shiftprediction`, hand-over `docs/HANDOVER_AILSA.md`), and the reference DB's COCONUT shifts and HOSE statistics are rebuilt from the existing shiftpred COCONUT predictions (faulon-ng, Draco `/work/jo35caz/faulon-ng/srcdata/shiftpred_coconut.sdf.gz`) — each step measured against the current values on AILSA's own data (ranking, dereplication), including the known weaknesses (E/Z, diastereomers, environments 5–15 ppm off); then figshare version 5 with the version paragraph that v4 lacks. Inserted 2026-12-02 on the owner's decision.
+**Requirements**: TBD
+**Depends on:** Phase 108
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 108.1 to break down)
+
 #### Phase 109: Rework the CASE workflow
 
 **Goal**: The skill describes and runs the designed team workflow on the route chosen in Phase 107, using the toolchain as repaired in Phase 108.

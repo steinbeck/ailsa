@@ -2,16 +2,15 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: ready_to_plan
-last_updated: 2026-12-01T21:01:33.574Z
+status: planning
+last_updated: "2026-12-02T08:30:22.093Z"
 last_activity: 2026-12-01
 progress:
-  total_phases: 11
+  total_phases: 12
   completed_phases: 7
   total_plans: 84
   completed_plans: 84
-  percent: 64
-stopped_at: Phase 108 complete (11/11) — ready to discuss Phase 109
+  percent: 58
 ---
 
 # lucy-ng State
@@ -1167,6 +1166,7 @@ file on a host where several people have root; a technical account is being cons
 - v10.0 roadmap created (2026-07-12): phases 97-100, continuing numbering from the last shipped phase (96). Derived from 20 requirements (NUS-01..05, RECON-01..05, QC-01..03, PICK-01..03, PORT-01..02, VAL-01..02), following the research-converged build order (SUMMARY.md § Implications for Roadmap): backend+params/schedule → reconstruction+processing (highest-uncertainty) → peak-pick bridge+QC gate+CLI (crux-risk mitigation as its own deliverable) → cross-platform hardening+end-to-end validation. 20/20 requirements mapped, no orphans. Closed 2026-07-20 as PARTIAL (VAL-01/02 blocked by SMILE memory abort; see VALIDATION.md).
 - v10.1 roadmap created (2026-07-21): phases 101-103, continuing numbering from the last v10.0 phase (100). Derived from 8 requirements (JC-01..04, JCLI-01..02, JVAL-01..02) following the suggested three-stage shape from the milestone brief: reader (no external binary, highest-risk = ppm-axis correctness) → CLI/bridge/QC reuse (mechanically low-risk — reuses Phase-99 unchanged) → end-to-end validation on `C20H32O2-jcamp` (partly human-gated). 8/8 requirements mapped, no orphans. v10.0's Phase-100 PARTIAL section is preserved unchanged as historical record; v10.1 does not touch or supersede it.
 - Phase 106.1 inserted after Phase 106: Run record core: release R0a of the web-interface specification (structured run record, workspace per run); must land before Phases 109 and 110
+- Phase 108.1 inserted after Phase 108: Licence-clean 13C shifts with shiftpred (owner decision 2026-12-02)
 
 ### Key Decisions (2026-08, outside any milestone)
 
