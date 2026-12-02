@@ -8,7 +8,8 @@ database entry, and dereplication is forbidden. Everything below is measured tha
 > run on the current model, and the 102 datasets of the earlier model's arm have been run
 > on both. Figures here are regenerated from the run artefacts with the grader in this
 > repository, not transcribed. The regrade applies the rank rule below (only structures
-> with the answer's formula count); it moved four Opus-5 runs up and nothing else.
+> with the answer's formula count, tautomers match) and two corrected answer keys; it
+> moved six Opus-5 runs up and nothing else.
 
 ---
 
@@ -30,9 +31,10 @@ anywhere in the solution set". Across every arm, when the true structure appears
 it is almost always already within the top ten. The ranking is not the bottleneck; the
 generation is.
 
-**Matching is on the first InChIKey block** — constitution only. Stereochemistry is
-**not** tested: a candidate without E/Z or R/S assignment counts as correct if the
-skeleton and connectivity match. Read every figure below with that in mind.
+**Matching is on the first InChIKey block** — constitution only — **or on the canonical
+tautomer** (RDKit), so a keto/enol drawing of the answer counts as the answer.
+Stereochemistry is **not** tested: a candidate without E/Z or R/S assignment counts as
+correct if the skeleton and connectivity match. Read every figure below with that in mind.
 
 **The rank counts only structures with the answer's molecular formula.** The grader reads
 every structure in a run's final report, in order. Reports also name structures with
@@ -41,7 +43,15 @@ the analyst weighed and set aside — and counting those pushed the answer down.
 2026-12-02 the rank is the answer's position among the reported structures that have its
 formula (`answer_rank` in `tests/case-benchmark/grade_blind.py`). This moved four Opus-5
 runs: one from rank 2 to rank 1 (a salt whose free cation was listed first), and three
-within the top ten (3 → 2, 3 → 2, 8 → 2). Opus 4.8 and the repeat sample are unchanged.
+within the top ten (3 → 2, 3 → 2, 8 → 2).
+
+**Two answer keys were wrong and have been corrected** (2026-12-02; the grader applies a
+private corrections file next to the answer key, the reports are unchanged). For CASE180
+the structure deposited at nmrXiv contradicts the depositors' own compound name and the
+edited HSQC; the structure both point to is the run's first candidate. For CASE77 nmrXiv
+corrected the record after the benchmark — the run had been handed the record's former
+formula, replaced it, and put the corrected answer, drawn as its enol tautomer, at rank 1.
+Both now count at rank 1. Opus 4.8 and the repeat sample are unchanged by the regrade.
 
 ---
 
@@ -217,8 +227,8 @@ heavy atoms, range 8–39.
 
 | | Of all 256 datasets | Of the 231 runs that produced a report |
 |---|---:|---:|
-| Correct structure ranked **first** | **178 — 69.5 %** | **77.1 %** |
-| Correct structure **within the top 10** | **189 — 73.8 %** | **81.8 %** |
+| Correct structure ranked **first** | **180 — 70.3 %** | **77.9 %** |
+| Correct structure **within the top 10** | **191 — 74.6 %** | **82.7 %** |
 
 The 25 runs without a report all ended at the time limit: each `claude -p` call is capped
 at 3,600 s and no new call starts after 9,000 s, so these runs stopped at 10,800 s, three
@@ -233,8 +243,8 @@ Seven of the 256 datasets are **not blind**:
   were run.
 - The answer of CASE133 is the worked example in the agents' own instructions.
 
-Without them the figures are 173 / 249 = 69.5 % at rank 1 and 184 / 249 = 73.9 % in the
-top 10 (76.5 % of the 226 runs with a report). They do not move the result. One more
+Without them the figures are 175 / 249 = 70.3 % at rank 1 and 186 / 249 = 74.7 % in the
+top 10 (77.4 % of the 226 runs with a report). They do not move the result. One more
 dataset whose identity leaked, CASE265, has not been run.
 
 ### By molecule size
@@ -245,14 +255,14 @@ Rank 1 of all runs, timeouts counted as failures:
 |---|---:|---:|---:|
 | ≤ 15 | 40 | **40 — 100 %** | 0 |
 | 16–20 | 32 | **28 — 88 %** | 0 |
-| 21–25 | 70 | **49 — 70 %** | 5 |
+| 21–25 | 70 | **51 — 73 %** | 5 |
 | ≥ 26 | 114 | **61 — 54 %** | 20 |
 
 The decline above 25 heavy atoms is not uniform. The large molecules of the main
 campaign were solved at rank 1 in 77 % of the runs with a report; those of the
 re-run set in 40 %. On the 34 large datasets run on both models, 20 are solved by
-neither. And a failed run almost never had the truth further down its list: 190
-datasets have the true structure somewhere in the report, 189 of them in the top ten.
+neither. And a failed run almost never had the truth further down its list: 192
+datasets have the true structure somewhere in the report, 191 of them in the top ten.
 When the system fails, the right structure is not among the candidates it reports at
 all; ranking is not what limits it.
 
@@ -265,12 +275,12 @@ which molecules happened to land in which arm:
 
 | | Opus 4.8 | Opus 5 |
 |---|---:|---:|
-| Rank 1 | 39 / 101 (38.6 %) | **67 / 101 (66.3 %)** |
-| Won only by this model | 3 | **31** |
+| Rank 1 | 39 / 101 (38.6 %) | **68 / 101 (67.3 %)** |
+| Won only by this model | 3 | **32** |
 
-Exact two-sided McNemar over the 34 discordant pairs: **p = 7.7 · 10⁻⁷**. Runs without
+Exact two-sided McNemar over the 35 discordant pairs: **p = 4.2 · 10⁻⁷**. Runs without
 a report count as failures; restricted to the 92 datasets where both runs produced a
-report, it is 31 : 1, p = 1.5 · 10⁻⁸.
+report, it is 32 : 1, p = 7.9 · 10⁻⁹.
 
 ### The arms
 
@@ -279,8 +289,8 @@ arm separately (rank 1 and top 10 relative to the runs that produced a report):
 
 | Arm | Datasets | With report | Rank 1 | Top 10 |
 |---|---:|---:|---:|---:|
-| Opus 5 — main campaign | 154 | 138 | 110 (79.7 %) | 119 (86.2 %) |
-| Opus 5 — re-run of the 4.8 datasets | 102 | 93 | 68 (73.1 %) | 70 (75.3 %) |
+| Opus 5 — main campaign | 154 | 138 | 111 (80.4 %) | 120 (87.0 %) |
+| Opus 5 — re-run of the 4.8 datasets | 102 | 93 | 69 (74.2 %) | 71 (76.3 %) |
 | Opus 5 — earlier repeat sample | 15 | 12 | 8 (66.7 %) | 10 (83.3 %) |
 | Opus 4.8 — historical arm | 102 | 102 | 40 (39.2 %) | 44 (43.1 %) |
 
@@ -346,7 +356,7 @@ python scripts/build_benchmark_table.py \
   --out /dev/stdout --fragment
 ```
 
-_Opus 5: 256 datasets run · 178 at rank 1 · 11 elsewhere in the top 10 · 1 found below rank 10 · 41 missed · 25 no report._
+_Opus 5: 256 datasets run · 180 at rank 1 · 11 elsewhere in the top 10 · 1 found below rank 10 · 39 missed · 25 no report._
 
 _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 found below rank 10 · 58 missed · 1 no report._
 
@@ -422,7 +432,7 @@ _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 fo
 | CASE74 | C21H23F3O7 | 31 | 13C, 1H, COSY, HMBC, HSQC(ED) | **rank 1** | missed |
 | CASE75 | C25H32O7 | 32 | 13C, 1H, TOCSY, HSQC(ED), HMBC | **rank 1** | top 10 (rank 5) |
 | CASE76 | C12H16O4 | 16 | 13C, DEPT, 1H, TOCSY, HSQC(ED), HMBC | **rank 1** | **rank 1** |
-| CASE77 | C17H14O7 | 24 | 13C, 1H, HSQC(ED), HMBC | missed | missed |
+| CASE77 | C17H14O7 | 24 | 13C, 1H, HSQC(ED), HMBC | **rank 1** | missed |
 | CASE78 | C13H18O4 | 17 | 13C, 1H, HSQC(ED), HMBC | **rank 1** | **rank 1** |
 | CASE79 | C22H20O13 | 35 | 1H, APT/JMOD, COSY, NOESY, HSQC, HMBC | top 10 (rank 3) | missed |
 | CASE80 | C21H20O10 | 31 | 1H, HMBC, 13C, HSQC(ED) | **rank 1** | **rank 1** |
@@ -525,7 +535,7 @@ _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 fo
 | CASE177 | C23H28O4 | 27 | 1H, 13C, COSY, TOCSY, NOESY, HSQC(ED), HMBC | **rank 1** | — |
 | CASE178 | C17H14O7 | 24 | 1H, 13C, COSY, TOCSY, NOESY, HSQC(ED), HMBC | **rank 1** | — |
 | CASE179 | C23H22O7 | 30 | 1H, 13C, COSY, TOCSY, NOESY, HSQC(ED), HMBC | **rank 1** | — |
-| CASE180 | C17H12O6 | 23 | 1H, 13C, HSQC(ED), HMBC, NOESY, COSY | missed | — |
+| CASE180 | C17H12O6 | 23 | 1H, 13C, HSQC(ED), HMBC, NOESY, COSY | **rank 1** | — |
 | CASE181 | C21H20O6 | 27 | 1H, 13C, COSY, NOESY, HSQC(ED), HMBC | **rank 1** | — |
 | CASE182 | C24H28O4 | 28 | 1H, 13C, COSY, NOESY, HSQC(ED), HMBC | top 10 (rank 2) | — |
 | CASE183 | C7H14O6 | 13 | 1H, 13C, COSY, TOCSY, NOESY, HSQC(ED), HMBC | **rank 1** | — |

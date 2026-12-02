@@ -979,15 +979,19 @@ Published in `docs/BENCHMARK.md` and the README (2026-10-01).
 - **Paired, 102 datasets on both models:** rank 1 40 vs **67**, won only by Opus 5 **30**,
   only by 4.8 **3** (CASE93, CASE95: timeouts in the re-run; CASE101: wrong). Exact McNemar
   **p = 1.4·10⁻⁶** (no report = failure); on the 93 with a report on both, 30 : 1, p = 3·10⁻⁸.
-- **Regraded 2026-12-02 (owner decision via the paper lane):** the rank now counts only reported
-  structures with the answer's formula (`grade_blind.answer_rank`). Four Opus-5 runs move: CASE39 2→1
-  (free cation listed before the salt), CASE101 3→2, CASE104 3→2, CASE220 8→2. New: whole benchmark
-  **178/256 = 69.5 %** (77.1 % of reported), top 10 unchanged 189; re-run arm 68/102; blind-only 176/253;
-  without the 7 non-blind 173/249; ≥ 26 heavy atoms 61/114; large on both models solved by neither 20 of 34.
-  Paired comparison now on **101** datasets (CASE105 left out: its 4.8-arm run was an Opus-5 run):
-  39 vs 67, 31 : 3, **p = 7.7·10⁻⁷**; with a report on both (92) 31 : 1, p = 1.5·10⁻⁸. Identical to the
-  paper's `results_numbers.REGRADED`. New scorecards (private): `scorecard-isomer-2026-12-02.tsv` per arm
-  in the grading folder; the old `scorecard.tsv` files are untouched.
+- **Regraded 2026-12-02 (owner decisions via the paper lane), final:** the rank counts only reported
+  structures with the answer's formula, matched by first InChIKey block or canonical tautomer
+  (`grade_blind.answer_rank`), against the answer key with two corrections (private
+  `truth_corrections.tsv` next to `truth.tsv`, applied automatically): CASE180 (deposited structure
+  contradicts depositors' name and edited HSQC) and CASE77 (nmrXiv corrected the record after the
+  benchmark; run got the former formula). Six Opus-5 runs move: CASE39 2→1, CASE101 3→2, CASE104 3→2,
+  CASE220 8→2, CASE180 missed→1, CASE77 missed→1. Final: whole benchmark **180/256 = 70.3 %** (77.9 % of
+  reported), top 10 **191 = 74.6 %** (82.7 %); campaign 111/154, re-run arm 69/102; blind-only 178/253;
+  without the 7 non-blind 175/249; 21–25 heavy atoms 51/70, ≥ 26 61/114; large on both models solved by
+  neither 20 of 34. Paired comparison on **101** datasets (CASE105 left out: its 4.8-arm run was an Opus-5
+  run): 39 vs 68, 32 : 3, **p = 4.2·10⁻⁷**; with a report on both (92) 32 : 1, p = 7.9·10⁻⁹. Identical to the
+  paper's `results_numbers.REGRADED`. Scorecards (private): `scorecard-final-2026-12-02.tsv` per arm (an
+  intermediate `scorecard-isomer-…` without corrections/tautomers also exists); old `scorecard.tsv` untouched.
 
 - **By size, Opus 5 whole, timeouts as failures:** ≤15 40/40 · 16–20 28/32 · 21–25 49/70 ·
   ≥26 60/114 (53 %). The ≥26 band splits by set: campaign 49/64 = 77 %, re-run 11/30 = 37 % of

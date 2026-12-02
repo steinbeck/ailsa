@@ -435,7 +435,7 @@ h2 { font-family:var(--serif); font-weight:700; letter-spacing:-.01em; line-heig
   <!-- ============ SLIDE 6 · BENCHMARK ============ -->
   <section class="slide">
     <div class="eyebrow"><span class="bar"></span><span>Blind benchmark</span><span class="n">256 public datasets</span><span class="n">nmrXiv</span></div>
-    <h2>Blind on 256 public datasets: 69.5 % solved at rank 1</h2>
+    <h2>Blind on 256 public datasets: 70.3 % solved at rank 1</h2>
     <p class="config-note">Measured in a restricted configuration: without the agent team (unattended runs form none, so the specialists ran one at a time under the coordinator) and without statistical detection (outdated reference database on the compute host).</p>
     <div class="two" style="margin-top:14px;flex:1;min-height:0;">
       <div style="display:flex;flex-direction:column;gap:9px;">
@@ -456,16 +456,16 @@ h2 { font-family:var(--serif); font-weight:700; letter-spacing:-.01em; line-heig
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div class="bench-stats">
-          <div class="stat"><div class="v">178 / 256</div><div class="k">correct structure at rank 1</div><div class="s">69.5 %</div></div>
-          <div class="stat"><div class="v">189 / 256</div><div class="k">within the top 10</div><div class="s">73.8 %</div></div>
+          <div class="stat"><div class="v">180 / 256</div><div class="k">correct structure at rank 1</div><div class="s">70.3 %</div></div>
+          <div class="stat"><div class="v">191 / 256</div><div class="k">within the top 10</div><div class="s">74.6 %</div></div>
         </div>
         <div class="sizes">
           <div class="row"><span>&le; 15 heavy atoms</span><span>40 / 40</span><span>100 %</span></div>
           <div class="row"><span>16&ndash;20</span><span>28 / 32</span><span>88 %</span></div>
-          <div class="row"><span>21&ndash;25</span><span>49 / 70</span><span>70 %</span></div>
+          <div class="row"><span>21&ndash;25</span><span>51 / 70</span><span>73 %</span></div>
           <div class="row warn"><span>&ge; 26</span><span>61 / 114</span><span>54 %</span></div>
         </div>
-        <p class="pairline">Same 101 datasets, two model generations: Opus 5 67 / 101 vs Opus 4.8 39 / 101 at rank 1 — won 31, lost 3, exact McNemar p = 7.7 · 10⁻⁷</p>
+        <p class="pairline">Same 101 datasets, two model generations: Opus 5 68 / 101 vs Opus 4.8 39 / 101 at rank 1 — won 32, lost 3, exact McNemar p = 4.2 · 10⁻⁷</p>
       </div>
     </div>
     <div class="coord"><b>The limit is size.</b> Up to 15 heavy atoms every molecule was solved; from 26 upward about half. When a run fails, the right structure is almost never further down its list — generation, not ranking, is what limits it. 25 runs hit the three-hour limit and count as failures.</div>
@@ -1559,7 +1559,7 @@ L 273.7 64.0
       <div class="stat"><div class="v">2.4<span>M</span></div><div class="k">fragment SSCs</div><div class="s">DEFF goodlist search</div></div>
       <div class="stat"><div class="v">111<span>K</span></div><div class="k">unique formulas</div><div class="s">formula-indexed lookup</div></div>
       <div class="stat"><div class="v">1372</div><div class="k">passing tests</div><div class="s">pytest · mypy-strict · ruff</div></div>
-      <div class="stat"><div class="v">69.5<span>%</span></div><div class="k">rank 1 in the blind benchmark</div><div class="s">178 / 256 · restricted configuration, see slide 6</div></div>
+      <div class="stat"><div class="v">70.3<span>%</span></div><div class="k">rank 1 in the blind benchmark</div><div class="s">180 / 256 · restricted configuration, see slide 6</div></div>
       <div class="stat"><div class="v">16</div><div class="k">CLI command groups</div><div class="s">--format json on all analysis commands</div></div>
       <div class="stat"><div class="v">5</div><div class="k">agents in the team</div><div class="s">coordinator + 4 specialists</div></div>
     </div>

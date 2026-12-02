@@ -232,18 +232,20 @@ forbidden. Grading is done afterwards by an independent script that re-derives e
 candidate's InChIKey with RDKit — a run's own claim about its result is never used. The
 rank counts only reported structures that have the answer's molecular formula, so an
 alternative scaffold or the free cation of a salt listed first does not push the answer
-down.
+down; a structure drawn as another tautomer of the answer (keto/enol) counts as the
+answer. Two answer keys found wrong after the benchmark have been corrected (see
+docs/BENCHMARK.md).
 
 On all **256 runnable datasets from [nmrXiv](https://nmrxiv.org)** (8–39 heavy atoms,
 median 24), every one run on the current model:
 
 | | |
 |---|---|
-| Correct structure ranked **first** | **178 / 256 — 69.5 %** |
-| Correct structure **within the top 10** | **189 / 256 — 73.8 %** |
+| Correct structure ranked **first** | **180 / 256 — 70.3 %** |
+| Correct structure **within the top 10** | **191 / 256 — 74.6 %** |
 
 Runs that hit the time limit of about three hours without a report (25) count as failures here; of the
-231 runs that did report, 77.1 % have the correct structure first and 81.8 % in the top
+231 runs that did report, 77.9 % have the correct structure first and 82.7 % in the top
 10. Molecules up to 15 heavy atoms were all solved; above 25 heavy atoms it is about half.
 
 These figures were measured in a restricted configuration: without the agent team,
@@ -263,8 +265,8 @@ tested**.
 
 102 datasets have been run on two model generations; 101 enter the comparison (in one,
 the older model's run was in fact made with the current model). With each dataset as its
-own control, the current system solves 67 at rank 1 against 39, winning 31 and losing 3
-(exact McNemar, p = 7.7 · 10⁻⁷).
+own control, the current system solves 68 at rank 1 against 39, winning 32 and losing 3
+(exact McNemar, p = 4.2 · 10⁻⁷).
 
 The runs can be browsed in the
 **[benchmark explorer](https://steinbeck.github.io/ailsa-benchmark/)**.
