@@ -660,6 +660,41 @@ def test_grader_reads_rendered_final_results(tmp_path):
     assert table.rank_for(grader, case, second) == 2
 
 
+def test_grader_counts_only_structures_with_the_answers_formula(tmp_path):
+    """Rank rule since 2026-12-02: structures with another formula (an alternative
+    scaffold, the free cation of a salt) do not push the answer down."""
+    pytest.importorskip("rdkit")
+    grader = _load("grade_blind_f", "tests/case-benchmark/grade_blind.py")
+    table = _load("build_benchmark_table_f", "scripts/build_benchmark_table.py")
+    ik = lambda s: grader.inchikey_from_smiles(s).split("-")[0]  # noqa: E731
+
+    # Alternative scaffold (C6H6) before two C3H8O isomers; the answer is the second isomer.
+    cands = ["c1ccccc1", "CCCO", "CCOC"]
+    assert grader.answer_rank(cands, ik("CCOC"), "C3H8O")[0] == 2
+    assert grader.answer_rank(cands, ik("CCOC"), "")[0] == 3     # no formula: old count
+    assert grader.answer_rank(cands, ik("CCCO"), "C3H8O") == (1, ik("CCCO"))
+    assert grader.answer_rank(cands, ik("CC(C)O"), "C3H8O")[0] is None
+
+    # Free cation listed before the salt that is the answer.
+    salt, cation = "CC[NH3+].[Cl-]", "CC[NH3+]"
+    formula = grader.formula_from_smiles(salt)
+    assert grader.answer_rank([cation, salt], ik(salt), formula)[0] == 1
+
+    # grade_one takes the formula from the truth table, else from the run's meta.json.
+    case = tmp_path / "CASE1"
+    (case / "analysis").mkdir(parents=True)
+    (case / "analysis" / "final_results.md").write_text(
+        "| rank | SMILES |\n|---|---|\n| 1 | `c1ccccc1` |\n| 2 | `CCCO` |\n| 3 | `CCOC` |\n",
+        encoding="utf-8")
+    (case / "meta.json").write_text('{"case": "CASE1", "mf": "C3H8O"}', encoding="utf-8")
+    rec = grader.grade_one(case, {"CASE1": {"inchikey": grader.inchikey_from_smiles("CCOC"),
+                                            "name": "", "mf": ""}})
+    assert rec["matched_rank"] == 2 and rec["verdict"] == "CORRECT_RANK_2"
+    assert rec["top_ik"] == ik("CCCO")
+    assert table.rank_for(grader, case, ik("CCOC"), "C3H8O") == 2
+    assert table.rank_for(grader, case, ik("CCOC")) == 3
+
+
 def test_runner_copies_only_proposals():
     text = _read("tests/case-benchmark/blind_case_run.sh")
     assert 'case "$OUTCOME" in proposal|proposal_under_determined) PROPOSED=true;;' in text

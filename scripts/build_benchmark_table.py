@@ -72,18 +72,17 @@ def condense_experiments(s: str) -> str:
     return ", ".join(out) if out else "—"
 
 
-def rank_for(grader, case_dir: Path, true_ik: str):
-    """None = no report at all; 0 = report but truth absent from it; n = rank."""
+def rank_for(grader, case_dir: Path, true_ik: str, formula: str = ""):
+    """None = no report at all; 0 = report but truth absent from it; n = rank.
+    The rank counts only reported structures with the answer's formula (the grader's
+    rule, `grade_blind.answer_rank`); without a formula every structure counts."""
     fr = case_dir / "analysis" / "final_results.md"
     if not fr.exists():
         return None
     if not true_ik:
         return 0
-    for i, smi in enumerate(grader.extract_top_smiles(fr)[:25], 1):
-        ik = grader.inchikey_from_smiles(smi)
-        if ik and ik.split("-")[0] == true_ik:
-            return i
-    return 0
+    rank, _ = grader.answer_rank(grader.extract_top_smiles(fr), true_ik, formula)
+    return rank or 0
 
 
 def quality(rank):
@@ -150,7 +149,9 @@ def main() -> int:
             by_label[label] = {}
         for cd in sorted(root.glob("CASE*")):
             if (cd / "meta.json").exists() or (cd / "analysis").is_dir():
-                by_label[label][cd.name] = rank_for(grader, cd, truth.get(cd.name, ""))
+                by_label[label][cd.name] = rank_for(
+                    grader, cd, truth.get(cd.name, ""),
+                    col(index.get(cd.name, {}), "mf", "formula", "molecular_formula"))
 
     def num(c):
         return int(c[4:]) if c[4:].isdigit() else 0

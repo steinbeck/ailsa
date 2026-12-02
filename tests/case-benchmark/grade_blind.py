@@ -1,18 +1,25 @@
 """Grade blind CASE UAT results against a ground-truth table.
 
 Run AFTER a blind batch. For each results/<CASE>/analysis/final_results.md, the
-run's top-ranked structure is extracted, its InChIKey computed with RDKit, and
-its first block compared to the ground-truth InChIKey.
+reported structures are extracted in order, their InChIKeys computed with RDKit,
+and the first block compared to the ground-truth InChIKey.
+
+Rank rule (since 2026-12-02): only reported structures with the molecular
+formula of the answer count. Reports also name structures with another formula
+(the free cation next to a salt, alternative scaffolds the analyst discussed);
+counting those pushed the answer down. The answer's formula comes from the truth
+table (`mf`, else computed from `smiles`), else from the run's meta.json `mf`.
+Without any formula every reported structure counts, as before.
 
 Ground truth is supplied EXTERNALLY (never committed): a TSV given by
 $CASE_GROUNDTRUTH with a header containing at least a case column
-(`case` or `case_folder`) and an `inchikey` column; an optional `name` column is
-shown in the report. This keeps compound identities out of the repo.
+(`case` or `case_folder`) and an `inchikey` column; optional `mf`, `smiles` and
+`name` columns. This keeps compound identities out of the repo.
 
 Usage:
-  CASE_GROUNDTRUTH=/path/truth.tsv python grade_blind.py [--results DIR]
+  CASE_GROUNDTRUTH=/path/truth.tsv python grade_blind.py [--results DIR] [--out FILE]
 Deps: rdkit (pip install rdkit)  ->  used for canonicalisation + InChIKey.
-Output: scorecard on stdout + <results>/scorecard.tsv
+Output: scorecard on stdout + <results>/scorecard.tsv (or --out)
 """
 import argparse
 import os
@@ -34,6 +41,38 @@ def inchikey_from_smiles(smi):
         return Chem.MolToInchiKey(m) if m else None
     except Exception:
         return None
+
+
+def formula_from_smiles(smi):
+    """Molecular formula (RDKit Hill notation, all fragments), or None."""
+    try:
+        from rdkit import Chem, RDLogger
+        from rdkit.Chem import rdMolDescriptors
+        RDLogger.DisableLog("rdApp.*")
+        m = Chem.MolFromSmiles(smi)
+        return rdMolDescriptors.CalcMolFormula(m) if m else None
+    except Exception:
+        return None
+
+
+def answer_rank(cands, true_ik1, formula=None, limit=25):
+    """Position of the answer among the first `limit` reported structures that have
+    the answer's molecular formula (all of them when `formula` is falsy).
+    Returns (rank or None, first-block InChIKey of the first counted structure)."""
+    want = (formula or "").replace(" ", "")
+    rank, first = 0, ""
+    for smi in cands[:limit]:
+        ik = inchikey_from_smiles(smi)
+        if not ik:
+            continue
+        if want and formula_from_smiles(smi) != want:
+            continue
+        rank += 1
+        if not first:
+            first = ik.split("-")[0]
+        if true_ik1 and ik.split("-")[0] == true_ik1:
+            return rank, first
+    return None, first
 
 
 def _valid_smiles(tok):
@@ -91,14 +130,29 @@ def load_truth():
                 return hdr.index(n)
         return None
     ci, ii, ni = col("case", "case_folder"), col("inchikey", "inchi_key"), col("name")
+    fi, si = col("mf", "formula", "molecular_formula"), col("smiles")
     if ci is None or ii is None:
         return truth
+
+    def cell(p, i):
+        return p[i].strip() if i is not None and len(p) > i else ""
     for ln in lines[1:]:
         p = ln.split("\t")
         if len(p) > max(ci, ii) and p[ci].startswith("CASE"):
-            truth[p[ci]] = {"inchikey": p[ii],
-                            "name": p[ni] if ni is not None and len(p) > ni else ""}
+            mf = cell(p, fi)
+            if not mf and cell(p, si):
+                mf = formula_from_smiles(cell(p, si)) or ""
+            truth[p[ci]] = {"inchikey": p[ii], "name": cell(p, ni), "mf": mf}
     return truth
+
+
+def run_formula(case_dir):
+    """The molecular formula the run was given (meta.json `mf`), or ''."""
+    try:
+        import json
+        return (json.loads((case_dir / "meta.json").read_text()).get("mf") or "").strip()
+    except Exception:
+        return ""
 
 
 def grade_one(case_dir, truth):
@@ -111,17 +165,9 @@ def grade_one(case_dir, truth):
     if not fr.exists():
         return rec
     cands = extract_top_smiles(fr)
-    top_ik, rank = "", None
-    for i, smi in enumerate(cands[:25], 1):
-        ik = inchikey_from_smiles(smi)
-        if not ik:
-            continue
-        if not top_ik:
-            top_ik = ik
-        if true_ik and ik.split("-")[0] == true_ik:
-            rank = i
-            break
-    rec["top_ik"] = top_ik.split("-")[0] if top_ik else ""
+    formula = t.get("mf") or run_formula(case_dir)
+    rank, top_ik = answer_rank(cands, true_ik, formula)
+    rec["top_ik"] = top_ik
     if not true_ik:
         rec["verdict"] = "UNGRADED(no-truth)"
     elif rank == 1:
@@ -140,6 +186,8 @@ def main():
         Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
         / "ailsa-bench")
     ap.add_argument("--results", default=default)
+    ap.add_argument("--out", default=None,
+                    help="scorecard path (default: <results>/scorecard.tsv)")
     args = ap.parse_args()
     results = Path(args.results)
     truth = load_truth()
@@ -158,8 +206,9 @@ def main():
     out = [hdr] + ["\t".join(str(r[k]) for k in
                    ["case", "verdict", "matched_rank", "true_name", "true_ik", "top_ik"])
                    for r in recs]
-    (results / "scorecard.tsv").write_text("\n".join(out) + "\n")
-    print(f"\nWrote {results}/scorecard.tsv")
+    target = Path(args.out) if args.out else results / "scorecard.tsv"
+    target.write_text("\n".join(out) + "\n")
+    print(f"\nWrote {target}")
 
 
 if __name__ == "__main__":
