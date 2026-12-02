@@ -4,10 +4,11 @@ AILSA is evaluated **blind**. The system is handed nothing but a directory of
 Bruker spectra and a molecular formula; it never sees the compound's name, structure or
 database entry, and dereplication is forbidden. Everything below is measured that way.
 
-> **Status: complete (2026-09-29).** Every runnable dataset has been run on the current
-> model, and the 102 datasets of the earlier model's arm have been run on both. Figures
-> here are regenerated from the run artefacts with the grader in this repository, not
-> transcribed.
+> **Status: complete (2026-09-29), regraded 2026-12-02.** Every runnable dataset has been
+> run on the current model, and the 102 datasets of the earlier model's arm have been run
+> on both. Figures here are regenerated from the run artefacts with the grader in this
+> repository, not transcribed. The regrade applies the rank rule below (only structures
+> with the answer's formula count); it moved four Opus-5 runs up and nothing else.
 
 ---
 
@@ -32,6 +33,15 @@ generation is.
 **Matching is on the first InChIKey block** — constitution only. Stereochemistry is
 **not** tested: a candidate without E/Z or R/S assignment counts as correct if the
 skeleton and connectivity match. Read every figure below with that in mind.
+
+**The rank counts only structures with the answer's molecular formula.** The grader reads
+every structure in a run's final report, in order. Reports also name structures with
+another formula — the free cation next to the salt it belongs to, or alternative scaffolds
+the analyst weighed and set aside — and counting those pushed the answer down. Since
+2026-12-02 the rank is the answer's position among the reported structures that have its
+formula (`answer_rank` in `tests/case-benchmark/grade_blind.py`). This moved four Opus-5
+runs: one from rank 2 to rank 1 (a salt whose free cation was listed first), and three
+within the top ten (3 → 2, 3 → 2, 8 → 2). Opus 4.8 and the repeat sample are unchanged.
 
 ---
 
@@ -207,7 +217,7 @@ heavy atoms, range 8–39.
 
 | | Of all 256 datasets | Of the 231 runs that produced a report |
 |---|---:|---:|
-| Correct structure ranked **first** | **177 — 69.1 %** | **76.6 %** |
+| Correct structure ranked **first** | **178 — 69.5 %** | **77.1 %** |
 | Correct structure **within the top 10** | **189 — 73.8 %** | **81.8 %** |
 
 The 25 runs without a report all ended at the time limit: each `claude -p` call is capped
@@ -223,8 +233,8 @@ Seven of the 256 datasets are **not blind**:
   were run.
 - The answer of CASE133 is the worked example in the agents' own instructions.
 
-Without them the figures are 172 / 249 = 69.1 % at rank 1 and 184 / 249 = 73.9 % in the
-top 10 (76.1 % of the 226 runs with a report). They do not move the result. One more
+Without them the figures are 173 / 249 = 69.5 % at rank 1 and 184 / 249 = 73.9 % in the
+top 10 (76.5 % of the 226 runs with a report). They do not move the result. One more
 dataset whose identity leaked, CASE265, has not been run.
 
 ### By molecule size
@@ -236,11 +246,11 @@ Rank 1 of all runs, timeouts counted as failures:
 | ≤ 15 | 40 | **40 — 100 %** | 0 |
 | 16–20 | 32 | **28 — 88 %** | 0 |
 | 21–25 | 70 | **49 — 70 %** | 5 |
-| ≥ 26 | 114 | **60 — 53 %** | 20 |
+| ≥ 26 | 114 | **61 — 54 %** | 20 |
 
 The decline above 25 heavy atoms is not uniform. The large molecules of the main
 campaign were solved at rank 1 in 77 % of the runs with a report; those of the
-re-run set in 37 %. On the 34 large datasets run on both models, 21 are solved by
+re-run set in 40 %. On the 34 large datasets run on both models, 20 are solved by
 neither. And a failed run almost never had the truth further down its list: 190
 datasets have the true structure somewhere in the report, 189 of them in the top ten.
 When the system fails, the right structure is not among the candidates it reports at
@@ -248,18 +258,19 @@ all; ranking is not what limits it.
 
 ### The same molecules, both models
 
-102 datasets have been run on both Opus 4.8 and Opus 5. Each dataset is its own
-control, so this comparison is not confounded by which molecules happened to land in
-which arm:
+102 datasets have been run on both Opus 4.8 and Opus 5. One of them, CASE105, is left
+out of this comparison: its run in the Opus-4.8 arm was in fact made with Opus 5. On the
+remaining 101 each dataset is its own control, so the comparison is not confounded by
+which molecules happened to land in which arm:
 
 | | Opus 4.8 | Opus 5 |
 |---|---:|---:|
-| Rank 1 | 40 / 102 (39.2 %) | **67 / 102 (65.7 %)** |
-| Won only by this model | 3 | **30** |
+| Rank 1 | 39 / 101 (38.6 %) | **67 / 101 (66.3 %)** |
+| Won only by this model | 3 | **31** |
 
-Exact two-sided McNemar over the 33 discordant pairs: **p = 1.4 · 10⁻⁶**. Runs without
-a report count as failures; restricted to the 93 datasets where both runs produced a
-report, it is 30 : 1, p = 3 · 10⁻⁸.
+Exact two-sided McNemar over the 34 discordant pairs: **p = 7.7 · 10⁻⁷**. Runs without
+a report count as failures; restricted to the 92 datasets where both runs produced a
+report, it is 31 : 1, p = 1.5 · 10⁻⁸.
 
 ### The arms
 
@@ -269,7 +280,7 @@ arm separately (rank 1 and top 10 relative to the runs that produced a report):
 | Arm | Datasets | With report | Rank 1 | Top 10 |
 |---|---:|---:|---:|---:|
 | Opus 5 — main campaign | 154 | 138 | 110 (79.7 %) | 119 (86.2 %) |
-| Opus 5 — re-run of the 4.8 datasets | 102 | 93 | 67 (72.0 %) | 70 (75.3 %) |
+| Opus 5 — re-run of the 4.8 datasets | 102 | 93 | 68 (73.1 %) | 70 (75.3 %) |
 | Opus 5 — earlier repeat sample | 15 | 12 | 8 (66.7 %) | 10 (83.3 %) |
 | Opus 4.8 — historical arm | 102 | 102 | 40 (39.2 %) | 44 (43.1 %) |
 
@@ -335,7 +346,7 @@ python scripts/build_benchmark_table.py \
   --out /dev/stdout --fragment
 ```
 
-_Opus 5: 256 datasets run · 177 at rank 1 · 12 elsewhere in the top 10 · 1 found below rank 10 · 41 missed · 25 no report._
+_Opus 5: 256 datasets run · 178 at rank 1 · 11 elsewhere in the top 10 · 1 found below rank 10 · 41 missed · 25 no report._
 
 _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 found below rank 10 · 58 missed · 1 no report._
 
@@ -373,7 +384,7 @@ _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 fo
 | CASE36 | C28H35NO6 | 35 | 13C, 1H, COSY, DEPT, HMBC, HSQC | missed | missed |
 | CASE37 | C10H20O | 11 | 1H, 13C, HSQC(ED), COSY, HMBC, NOESY, APT/JMOD | **rank 1** | missed |
 | CASE38 | C11H22O6 | 17 | 1H, HSQC(ED), COSY, HMQC, HSQC, DEPTQ, HMBC | **rank 1** | **rank 1** |
-| CASE39 | C20H18ClNO4 | 26 | 1H, APT/JMOD, COSY, NOESY, HSQC(ED), HMBC | top 10 (rank 2) | missed |
+| CASE39 | C20H18ClNO4 | 26 | 1H, APT/JMOD, COSY, NOESY, HSQC(ED), HMBC | **rank 1** | missed |
 | CASE40 | C10H11NO3 | 14 | 1H, 13C, DEPT, COSY, HSQC(ED), HMBC, NOESY | **rank 1** | **rank 1** |
 | CASE41 | C6H10O2 | 8 | 1H, HSQC(ED), HMBC, NOESY, COSY, DEPTQ | **rank 1** | **rank 1** |
 | CASE42 | C29H46O5 | 34 | 1H, 13C, COSY, DEPT, HMBC, HSQC(ED), NOESY | missed | missed |
@@ -435,10 +446,10 @@ _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 fo
 | CASE98 | C15H10O8 | 23 | 1H, 13C, DEPT, NOESY, HSQC(ED), HMBC, COSY | **rank 1** | **rank 1** |
 | CASE99 | C15H10O5 | 20 | 1H, 13C, DEPT, HSQC(ED), HMBC | **rank 1** | **rank 1** |
 | CASE100 | C15H14O6 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC | **rank 1** | **rank 1** |
-| CASE101 | C15H12O6 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC | top 10 (rank 3) | **rank 1** |
+| CASE101 | C15H12O6 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC | top 10 (rank 2) | **rank 1** |
 | CASE102 | C15H10O5 | 20 | 1H, 13C, DEPT, HSQC(ED), HMBC | **rank 1** | **rank 1** |
 | CASE103 | C21H20O11 | 32 | 1H, 13C, DEPT, HSQC(ED), HMBC | no result | top 10 (rank 2) |
-| CASE104 | C15H10O6 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC | top 10 (rank 3) | — |
+| CASE104 | C15H10O6 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC | top 10 (rank 2) | — |
 | CASE105 | C26H32N6O7 | 39 | 1H, 13C, HSQC(ED), HMBC | **rank 1** | **rank 1** |
 | CASE106 | C15H14O | 16 | NOESY, APT/JMOD, COSY, HSQC(ED), HMBC, 1H, 13C | **rank 1** | — |
 | CASE107 | C15H24O2 | 17 | 13C, 1H, COSY, DEPT, HMBC, HSQC | top 10 (rank 7) | — |
@@ -554,7 +565,7 @@ _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 fo
 | CASE217 | C2H6 | 2 | 1H, 13C, HSQC(ED), HMBC, COSY, TOCSY, NOESY | — | no result |
 | CASE218 | C8H10N4O2 | 14 | 13C, HSQC(ED), HMBC, COSY, NOESY, 1H | **rank 1** | — |
 | CASE219 | C15H21N3O2 | 20 | 1H, 13C, DEPT, COSY, HSQC, HMBC, 2D-OTHER, TOCSY, NOESY, DEPTQ | **rank 1** | — |
-| CASE220 | C20H27FN2O3 | 26 | 1H, 13C, COSY, HSQC(ED), HMBC | top 10 (rank 8) | — |
+| CASE220 | C20H27FN2O3 | 26 | 1H, 13C, COSY, HSQC(ED), HMBC | top 10 (rank 2) | — |
 | CASE221 | C25H24N2O2 | 29 | 1H, 13C, COSY, HSQC(ED), HMBC | **rank 1** | — |
 | CASE222 | C21H30N2O | 24 | 1H, HMBC, 13C, COSY, HSQC(ED) | **rank 1** | — |
 | CASE223 | C22H24N4O | 27 | 13C, COSY, HSQC(ED), 1H, HMBC | **rank 1** | — |

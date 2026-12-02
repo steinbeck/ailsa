@@ -227,18 +227,21 @@ A Python API mirrors the CLI for custom workflows — see
 AILSA is measured **blind**: the coordinator gets a directory of Bruker spectra and a
 molecular formula, never the compound's name or structure, and dereplication is
 forbidden. Grading is done afterwards by an independent script that re-derives every
-candidate's InChIKey with RDKit — a run's own claim about its result is never used.
+candidate's InChIKey with RDKit — a run's own claim about its result is never used. The
+rank counts only reported structures that have the answer's molecular formula, so an
+alternative scaffold or the free cation of a salt listed first does not push the answer
+down.
 
 On all **256 runnable datasets from [nmrXiv](https://nmrxiv.org)** (8–39 heavy atoms,
 median 24), every one run on the current model:
 
 | | |
 |---|---|
-| Correct structure ranked **first** | **177 / 256 — 69.1 %** |
+| Correct structure ranked **first** | **178 / 256 — 69.5 %** |
 | Correct structure **within the top 10** | **189 / 256 — 73.8 %** |
 
 Runs that hit the time limit of about three hours without a report (25) count as failures here; of the
-231 runs that did report, 76.6 % have the correct structure first and 81.8 % in the top
+231 runs that did report, 77.1 % have the correct structure first and 81.8 % in the top
 10. Molecules up to 15 heavy atoms were all solved; above 25 heavy atoms it is about half.
 
 These figures were measured in a restricted configuration: without the agent team,
@@ -256,9 +259,10 @@ size a DP4/GIAO shift calculation is run on, so a result in that band is one a
 spectroscopist can finish. Matching is on constitution only — **stereochemistry is not
 tested**.
 
-102 datasets have been run on two model generations. With each dataset as its own
-control, the current system solves 67 at rank 1 against 40, winning 30 and losing 3
-(exact McNemar, p = 1.4 · 10⁻⁶).
+102 datasets have been run on two model generations; 101 enter the comparison (in one,
+the older model's run was in fact made with the current model). With each dataset as its
+own control, the current system solves 67 at rank 1 against 39, winning 31 and losing 3
+(exact McNemar, p = 7.7 · 10⁻⁷).
 
 **[docs/BENCHMARK.md](https://github.com/steinbeck/ailsa/blob/master/docs/BENCHMARK.md)**
 has the full picture: how blindness is enforced, what the audits found, results by size
