@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Ailsa</title>
+<meta name="description" content="Ailsa: language-model agents that set the constraints for the LSD structure generator, from raw NMR data to an explained structure.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:wght@500;600&display=swap">
+<style>
+/* Layout: a single reading column for the project page, with the benchmark as the one strong block.
+   Palette and type match the benchmark explorer. */
+:root {
+  --bg: #f4f6f9; --surface: #ffffff; --ink: #17212d; --muted: #586474; --line: #d8dde4; --soft: #eaeef3;
+  --accent: #1c5cab; --accent-ink: #ffffff; --o3: #eb6834;
+  --display: "Spectral", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e141b; --surface: #151d27; --ink: #e5eaf0; --muted: #9ba8b6; --line: #2a3542; --soft: #1c2632;
+  --accent: #79aef0; --accent-ink: #0e141b; --o3: #f08a5d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e141b; --surface: #151d27; --ink: #e5eaf0; --muted: #9ba8b6; --line: #2a3542; --soft: #1c2632;
+  --accent: #79aef0; --accent-ink: #0e141b; --o3: #f08a5d; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body) }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 72px; display: grid; gap: 44px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+h1, h2 { font-family: var(--display); font-weight: 600; margin: 0; line-height: 1.15; text-wrap: balance }
+h1 { font-size: clamp(2.6rem, 7vw, 3.6rem); letter-spacing: -.015em }
+h2 { font-size: 1.5rem }
+p { margin: 0; max-width: 68ch }
+a { color: var(--accent) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+section { display: grid; gap: 14px }
+.label { font-size: .74rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600 }
+.lede { font-size: 1.15rem; color: var(--muted) }
+.name small { font-family: var(--body); font-size: .9rem; color: var(--muted); font-weight: 500; letter-spacing: 0; display: block; margin-top: 6px }
+.bench { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 22px; display: grid; gap: 16px }
+.figs { display: flex; flex-wrap: wrap; gap: 14px 40px }
+.figs div { display: grid }
+.figs b { font: 600 2rem/1.1 var(--mono); font-variant-numeric: tabular-nums }
+.figs span { color: var(--muted); font-size: .9rem }
+.btn { justify-self: start; display: inline-flex; gap: 8px; align-items: center; background: var(--accent); color: var(--accent-ink);
+  text-decoration: none; font-weight: 600; padding: 10px 18px; border-radius: 6px }
+.btn:hover { filter: brightness(1.08) }
+ol.flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: s }
+ol.flow li { counter-increment: s; display: grid; grid-template-columns: 2.2rem 1fr; gap: 12px; align-items: baseline }
+ol.flow li::before { content: counter(s); font: 500 .9rem var(--mono); color: var(--accent); border: 1px solid var(--line);
+  border-radius: 50%; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; background: var(--surface) }
+.agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px }
+.agent { border-top: 2px solid var(--line); padding-top: 8px; display: grid; gap: 2px }
+.agent b { font-weight: 600 }
+.agent span { color: var(--muted); font-size: .92rem }
+pre { margin: 0; background: var(--soft); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 14px/1.5 var(--mono) }
+.cite { border-left: 3px solid var(--line); padding-left: 14px; color: var(--muted); font-size: .95rem }
+footer { color: var(--muted); font-size: .88rem; border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 6px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:14px">
+    <span class="label">Computer-assisted structure elucidation</span>
+    <h1 class="name">Ailsa<small>AI + LSD + agents</small></h1>
+    <p class="lede">Ailsa determines the structure of an organic compound from its raw NMR spectra. Language-model agents do the expert work of a spectroscopist: they pick and filter peaks, turn the spectra into constraints for Jean-Marc Nuzillard's structure generator LSD, revise those constraints when LSD finds no solution or too many, and rank the candidates by predicted 13C shifts.</p>
+  </header>
+
+  <section class="bench" aria-labelledby="bench-h">
+    <span class="label">Benchmark · Claude Opus 5 · 2026</span>
+    <h2 id="bench-h">256 blind runs on experimental data from nmrXiv</h2>
+    <div class="figs">
+      <div><b>178</b><span>correct structure ranked first (69.5%)</span></div>
+      <div><b>189</b><span>in the top ten (73.8%)</span></div>
+      <div><b>8 to 39</b><span>heavy atoms per compound</span></div>
+    </div>
+    <p>Every run started from Bruker 1D and 2D spectra and the molecular formula, without the name of the compound, and a separate script graded the reports against the answers. The explorer shows each dataset: the correct structure beside Ailsa's candidates, how well each candidate fits the 13C spectrum atom by atom, which correlation supports which bond, and how the run went.</p>
+    <a class="btn" href="https://steinbeck.github.io/ailsa-benchmark/">Open the benchmark explorer →</a>
+  </section>
+
+  <section aria-labelledby="how-h">
+    <h2 id="how-h">How a run works</h2>
+    <ol class="flow">
+      <li><p>Ailsa reads the processed Bruker data, typically 1H, 13C with DEPT or an edited HSQC, COSY and HMBC, together with the molecular formula.</p></li>
+      <li><p>The agents pick and filter peaks, assign multiplicities and hybridisation, and write the LSD input: one numbered atom per carbon signal, its attached hydrogens, and every HSQC, COSY and HMBC correlation as a constraint.</p></li>
+      <li><p>LSD returns every constitution that satisfies these constraints. When it finds none or too many, the agents revise the constraints and run it again.</p></li>
+      <li><p>The candidates are ranked by comparing predicted with observed 13C shifts, atom by atom.</p></li>
+      <li><p>Because LSD keeps the atom numbering of its input, the answer comes with an assignment of every observed signal and correlation to its atoms, so it can be checked against the spectra.</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="team-h">
+    <h2 id="team-h">The agents</h2>
+    <p>A coordinator runs the elucidation and calls specialists, each with its own instructions and tools:</p>
+    <div class="agents">
+      <div class="agent"><b>NMR chemist</b><span>Peak picking, multiplicities, hybridisation, spectral quality.</span></div>
+      <div class="agent"><b>LSD engineer</b><span>Writes the solver input, adds correlations, runs LSD.</span></div>
+      <div class="agent"><b>Devil's advocate</b><span>Checks every solver input before LSD runs.</span></div>
+      <div class="agent"><b>Solution analyst</b><span>Ranks the candidates and writes the final report.</span></div>
+      <div class="agent"><b>Diagnostic specialist</b><span>Called when a run is stuck with no solution or too many.</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="get-h">
+    <h2 id="get-h">Get started</h2>
+    <p>Ailsa is open source under the MIT licence. The command-line toolkit installs from PyPI; the agents run in Claude Code.</p>
+<pre>pip install ailsa
+ailsa skill install ailsa --target claude</pre>
+    <p>Source code, documentation and installation details: <a href="https://github.com/steinbeck/ailsa">github.com/steinbeck/ailsa</a>.</p>
+  </section>
+
+  <section aria-labelledby="cite-h">
+    <h2 id="cite-h">Built on LSD</h2>
+    <p>The structures are generated by LSD (Logic for Structure Determination), created and maintained by Jean-Marc Nuzillard. Work that uses Ailsa must cite LSD; see the <a href="https://nuzillard.github.io/LSD/">LSD website</a> for the preferred reference, for example:</p>
+    <p class="cite">B. Plainchont, V. P. Emerenciano, J.-M. Nuzillard. Recent advances in the structure elucidation of small organic molecules by the LSD software. Magn. Reson. Chem. 2013, 51, 447-453.</p>
+    <p>Ailsa also builds on RDKit, nmrglue and HOSE-code statistics from COCONUT and NMRShiftDB. A paper describing Ailsa and the benchmark is in preparation.</p>
+  </section>
+
+  <footer>
+    <p>Ailsa is developed in the group of Christoph Steinbeck, Analytical Chemistry, Cheminformatics and Chemometrics, Friedrich Schiller University Jena · <a href="https://cheminf.uni-jena.de">cheminf.uni-jena.de</a></p>
+  </footer>
+</div>
+</body>
+</html>
