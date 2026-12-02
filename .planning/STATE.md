@@ -20,13 +20,36 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Phase 109 — rework the case workflow
+**Current focus:** Phase 108.1 — licence-clean 13C shifts with shiftpred (inserted before 109)
 
 ## Current Position
 
-Phase: 109
+Phase: 108.1
 Plan: Not started
-Status: Ready to plan
+Status: Ready to discuss (`/gsd-discuss-phase 108.1`)
+
+**Resume here (2026-12-02 evening):**
+- **Phase 108 Foundation COMPLETE** (verification passed 6/6) and **pushed**: `26a1aa74..f5d0d445` after a
+  pre-push history clean-up (vendor name removed from unpushed history via filter-repo; local backup branch
+  `backup/master-pre-rewrite-2026-12-02`, never pushed), then `f5d0d445..f21b89cb`. Sheldon checkouts
+  (`/mnt/raid_drive/chris/lucy-ng`, `…/ailsa-106.1/repo`) at `f21b89cb`. figshare version 4 is live (file id
+  72112618, md5 `3761196282634119922ac6790dc6556c`); its description lacks the prepared v4 paragraph (add with v5).
+- **Phase 108.1 inserted** (owner decision 2026-12-02): shiftpred into ranking first, then rebuild reference-DB
+  COCONUT shifts + HOSE stats from the existing shiftpred predictions (faulon-ng, Draco
+  `/work/jo35caz/faulon-ng/srcdata/shiftpred_coconut.sdf.gz`), measured against the commercially predicted values on AILSA
+  data incl. known weaknesses (E/Z, diastereomers, environments 5–15 ppm off); then figshare v5. Hand-over in
+  `~/Dropbox/develop/shiftprediction/docs/HANDOVER_AILSA.md`. Next: `/gsd-discuss-phase 108.1`.
+- **Benchmark regraded and pushed (`f21b89cb`):** formula rule + tautomer match + two corrected answer keys
+  (see § 9 below): 180/256 = 70.3 % rank 1, top 10 191 = 74.6 %; paired 68 vs 39 on 101, p = 4.2·10⁻⁷. README,
+  docs/BENCHMARK.md, deck HTML updated; **deck PDF still old** (needs a browser export). Paper lane informed via
+  `~/Dropbox/develop/ailsa-paper/.planning/answers-from-lucy-ng-2026-12-02-regrading.md`.
+- **Hosts:** lane on vitus = Knecht-2024 (see "Host move" below). Sheldon: LSD PATH now set for non-interactive
+  shells (`~/.bashrc`, backup `.bak-2026-12-01`); world-write removed on 1466 home entries (list in
+  `/mnt/raid_drive/chris/ailsa-108/perms-2026-12-02/`). Nothing running anywhere for this lane.
+- **Pitfalls:** private grading (truth with identities) must run locally, never on Sheldon — the full regrade of
+  one arm takes 3–32 s with `tests/case-benchmark/grade_blind.py --out …`; vendor-name scan of the push range
+  before every push (`git log -p origin/master..HEAD | grep '^+' | grep -i -E 'a[c]d|35\.198\.'`); git on vitus
+  needs Xcode's licence accepted (workaround `DEVELOPER_DIR=/Library/Developer/CommandLineTools`).
 
 **Host move 2026-12-01:** the lane now runs on vitus = Knecht-2024 (MacBook Air M2, arm64, home
 `/Users/steinbeck`); the MBP2019 is being switched off. Rebuilt here: `~/.venvs/ailsa-pinned` (uv, freeze
