@@ -5,6 +5,8 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+**[Project page](https://steinbeck.github.io/ailsa/)** · **[Benchmark explorer](https://steinbeck.github.io/ailsa-benchmark/)**
+
 AILSA determines the structure of an unknown organic natural product from its NMR
 spectra. At its core is **[LSD](https://nuzillard.github.io/LSD/) — Jean-Marc
 Nuzillard's structure generator** — which enumerates every molecular graph consistent
@@ -264,6 +266,8 @@ the older model's run was in fact made with the current model). With each datase
 own control, the current system solves 67 at rank 1 against 39, winning 31 and losing 3
 (exact McNemar, p = 7.7 · 10⁻⁷).
 
+The runs can be browsed in the
+**[benchmark explorer](https://steinbeck.github.io/ailsa-benchmark/)**.
 **[docs/BENCHMARK.md](https://github.com/steinbeck/ailsa/blob/master/docs/BENCHMARK.md)**
 has the full picture: how blindness is enforced, what the audits found, results by size
 and by arm, what the numbers do *not* say, a measurement error that had flattered this
