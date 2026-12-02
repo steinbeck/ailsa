@@ -9,12 +9,17 @@ formula of the answer count. Reports also name structures with another formula
 (the free cation next to a salt, alternative scaffolds the analyst discussed);
 counting those pushed the answer down. The answer's formula comes from the truth
 table (`mf`, else computed from `smiles`), else from the run's meta.json `mf`.
-Without any formula every reported structure counts, as before.
+Without any formula every reported structure counts, as before. A structure is
+the answer when its first InChIKey block matches or, given the answer's SMILES,
+when RDKit's canonical tautomer matches (a keto/enol drawing is the same compound).
 
 Ground truth is supplied EXTERNALLY (never committed): a TSV given by
 $CASE_GROUNDTRUTH with a header containing at least a case column
 (`case` or `case_folder`) and an `inchikey` column; optional `mf`, `smiles` and
-`name` columns. This keeps compound identities out of the repo.
+`name` columns. This keeps compound identities out of the repo. Answer keys
+found wrong after a benchmark go into a corrections TSV with the same columns
+(plus `reason`): $CASE_GROUNDTRUTH_CORRECTIONS, or truth_corrections.tsv next to
+the truth table.
 
 Usage:
   CASE_GROUNDTRUTH=/path/truth.tsv python grade_blind.py [--results DIR] [--out FILE]
@@ -55,11 +60,39 @@ def formula_from_smiles(smi):
         return None
 
 
-def answer_rank(cands, true_ik1, formula=None, limit=25):
+_TAUTOMER_ENUMERATOR = None
+
+
+def tautomer_key(smi):
+    """First InChIKey block of RDKit's canonical tautomer of the largest fragment,
+    or None. Two structures with the same key are the same compound drawn as
+    different tautomers (e.g. keto and enol)."""
+    global _TAUTOMER_ENUMERATOR
+    try:
+        from rdkit import Chem, RDLogger
+        from rdkit.Chem.MolStandardize import rdMolStandardize
+        RDLogger.DisableLog("rdApp.*")
+        if _TAUTOMER_ENUMERATOR is None:
+            _TAUTOMER_ENUMERATOR = rdMolStandardize.TautomerEnumerator()
+            _TAUTOMER_ENUMERATOR.SetMaxTautomers(200)
+            _TAUTOMER_ENUMERATOR.SetMaxTransforms(200)
+        m = Chem.MolFromSmiles(smi)
+        if m is None:
+            return None
+        m = rdMolStandardize.LargestFragmentChooser().choose(m)
+        return Chem.MolToInchiKey(_TAUTOMER_ENUMERATOR.Canonicalize(m)).split("-")[0]
+    except Exception:
+        return None
+
+
+def answer_rank(cands, true_ik1, formula=None, limit=25, true_smiles=None):
     """Position of the answer among the first `limit` reported structures that have
-    the answer's molecular formula (all of them when `formula` is falsy).
+    the answer's molecular formula (all of them when `formula` is falsy). A structure
+    is the answer when its first InChIKey block matches, or — given `true_smiles` —
+    when its canonical tautomer matches the answer's.
     Returns (rank or None, first-block InChIKey of the first counted structure)."""
     want = (formula or "").replace(" ", "")
+    true_taut = None  # computed on first need
     rank, first = 0, ""
     for smi in cands[:limit]:
         ik = inchikey_from_smiles(smi)
@@ -72,6 +105,11 @@ def answer_rank(cands, true_ik1, formula=None, limit=25):
             first = ik.split("-")[0]
         if true_ik1 and ik.split("-")[0] == true_ik1:
             return rank, first
+        if true_smiles:
+            if true_taut is None:
+                true_taut = tautomer_key(true_smiles) or ""
+            if true_taut and tautomer_key(smi) == true_taut:
+                return rank, first
     return None, first
 
 
@@ -114,8 +152,8 @@ def extract_top_smiles(final_results_md):
     return out
 
 
-def load_truth():
-    path = os.environ.get("CASE_GROUNDTRUTH", "")
+def load_truth(path=None):
+    path = path or os.environ.get("CASE_GROUNDTRUTH", "")
     truth = {}
     if not path or not Path(path).exists():
         return truth
@@ -142,8 +180,40 @@ def load_truth():
             mf = cell(p, fi)
             if not mf and cell(p, si):
                 mf = formula_from_smiles(cell(p, si)) or ""
-            truth[p[ci]] = {"inchikey": p[ii], "name": cell(p, ni), "mf": mf}
+            truth[p[ci]] = {"inchikey": p[ii], "name": cell(p, ni), "mf": mf,
+                            "smiles": cell(p, si)}
+    _apply_corrections(truth, path)
     return truth
+
+
+def _apply_corrections(truth, truth_path):
+    """Answer keys found wrong after a benchmark: a TSV with the truth table's columns
+    (case, smiles, mf, inchikey, name, reason), given by $CASE_GROUNDTRUTH_CORRECTIONS
+    or found as truth_corrections.tsv next to the truth table. Rows replace the
+    corresponding fields; the run's report is never changed."""
+    corr = os.environ.get("CASE_GROUNDTRUTH_CORRECTIONS", "")
+    if not corr:
+        sibling = Path(truth_path).with_name("truth_corrections.tsv")
+        corr = str(sibling) if sibling.exists() else ""
+    if not corr or not Path(corr).exists():
+        return
+    lines = Path(corr).read_text().splitlines()
+    if not lines:
+        return
+    hdr = [h.strip().lower() for h in lines[0].split("\t")]
+    n = 0
+    for ln in lines[1:]:
+        vals = [x.strip() for x in ln.split("\t")]
+        row = {h: (vals[i] if i < len(vals) else "") for i, h in enumerate(hdr)}
+        c = row.get("case", "")
+        if c.startswith("CASE"):
+            rec = truth.setdefault(c, {"inchikey": "", "name": "", "mf": "", "smiles": ""})
+            for k in ("inchikey", "mf", "smiles", "name"):
+                if row.get(k):
+                    rec[k] = row[k]
+            n += 1
+    import sys
+    print(f"applied {n} answer-key correction(s) from {corr}", file=sys.stderr)
 
 
 def run_formula(case_dir):
@@ -166,7 +236,7 @@ def grade_one(case_dir, truth):
         return rec
     cands = extract_top_smiles(fr)
     formula = t.get("mf") or run_formula(case_dir)
-    rank, top_ik = answer_rank(cands, true_ik, formula)
+    rank, top_ik = answer_rank(cands, true_ik, formula, true_smiles=t.get("smiles"))
     rec["top_ik"] = top_ik
     if not true_ik:
         rec["verdict"] = "UNGRADED(no-truth)"

@@ -72,16 +72,17 @@ def condense_experiments(s: str) -> str:
     return ", ".join(out) if out else "—"
 
 
-def rank_for(grader, case_dir: Path, true_ik: str, formula: str = ""):
+def rank_for(grader, case_dir: Path, true_ik: str, formula: str = "", true_smiles: str = ""):
     """None = no report at all; 0 = report but truth absent from it; n = rank.
-    The rank counts only reported structures with the answer's formula (the grader's
-    rule, `grade_blind.answer_rank`); without a formula every structure counts."""
+    The rank counts only reported structures with the answer's formula, matched by
+    InChIKey or canonical tautomer (the grader's rule, `grade_blind.answer_rank`)."""
     fr = case_dir / "analysis" / "final_results.md"
     if not fr.exists():
         return None
     if not true_ik:
         return 0
-    rank, _ = grader.answer_rank(grader.extract_top_smiles(fr), true_ik, formula)
+    rank, _ = grader.answer_rank(grader.extract_top_smiles(fr), true_ik, formula,
+                                 true_smiles=true_smiles or None)
     return rank or 0
 
 
@@ -117,11 +118,11 @@ def main() -> int:
     a = ap.parse_args()
 
     grader = load_grader()
-    truth = {}
-    for r in read_tsv(a.truth):
-        c = col(r, "case", "case_folder").strip()
-        if c.startswith("CASE"):
-            truth[c] = grader.ik_first(col(r, "inchikey", "inchi_key"))
+    # The grader's loader: also reads smiles/mf and applies truth_corrections.tsv.
+    full = grader.load_truth(a.truth)
+    truth = {c: grader.ik_first(t.get("inchikey")) for c, t in full.items()}
+    smiles = {c: t.get("smiles", "") for c, t in full.items()}
+    formula = {c: t.get("mf", "") for c, t in full.items()}
 
     index = {}
     for r in read_tsv(a.index):
@@ -151,7 +152,9 @@ def main() -> int:
             if (cd / "meta.json").exists() or (cd / "analysis").is_dir():
                 by_label[label][cd.name] = rank_for(
                     grader, cd, truth.get(cd.name, ""),
-                    col(index.get(cd.name, {}), "mf", "formula", "molecular_formula"))
+                    formula.get(cd.name) or col(index.get(cd.name, {}), "mf", "formula",
+                                                "molecular_formula"),
+                    smiles.get(cd.name, ""))
 
     def num(c):
         return int(c[4:]) if c[4:].isdigit() else 0

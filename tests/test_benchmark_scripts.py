@@ -695,6 +695,34 @@ def test_grader_counts_only_structures_with_the_answers_formula(tmp_path):
     assert table.rank_for(grader, case, ik("CCOC")) == 3
 
 
+def test_grader_matches_tautomers_and_applies_answer_key_corrections(tmp_path, monkeypatch):
+    pytest.importorskip("rdkit")
+    grader = _load("grade_blind_tc", "tests/case-benchmark/grade_blind.py")
+    keto, enol = "CC(=O)CC(C)=O", "CC(O)=CC(C)=O"
+    ik = lambda s: grader.inchikey_from_smiles(s).split("-")[0]  # noqa: E731
+    assert ik(keto) != ik(enol)                      # InChIKey alone does not see it
+    assert grader.tautomer_key(keto) == grader.tautomer_key(enol)
+    formula = grader.formula_from_smiles(keto)
+    cands = ["c1ccccc1", "CCCCCO", enol]             # the enol drawing is reported third
+    assert grader.answer_rank(cands, ik(keto), formula)[0] is None
+    assert grader.answer_rank(cands, ik(keto), formula, true_smiles=keto)[0] == 1
+
+    truth = tmp_path / "truth.tsv"
+    truth.write_text("case\tsmiles\tmf\tinchikey\tname\n"
+                     f"CASE1\tCCCO\tC3H8O\t{grader.inchikey_from_smiles('CCCO')}\twrong key\n"
+                     f"CASE2\tCCOC\tC3H8O\t{grader.inchikey_from_smiles('CCOC')}\tkept\n")
+    (tmp_path / "truth_corrections.tsv").write_text(
+        "case\tsmiles\tmf\tinchikey\tname\treason\n"
+        f"CASE1\t{keto}\t{formula}\t{grader.inchikey_from_smiles(keto)}\tfixed\ttest\n")
+    monkeypatch.delenv("CASE_GROUNDTRUTH_CORRECTIONS", raising=False)
+    t = grader.load_truth(str(truth))
+    assert t["CASE1"]["smiles"] == keto and t["CASE1"]["mf"] == formula
+    assert t["CASE1"]["inchikey"] == grader.inchikey_from_smiles(keto)
+    assert t["CASE2"]["smiles"] == "CCOC"
+    monkeypatch.setenv("CASE_GROUNDTRUTH_CORRECTIONS", str(tmp_path / "missing.tsv"))
+    assert grader.load_truth(str(truth))["CASE1"]["smiles"] == "CCCO"
+
+
 def test_runner_copies_only_proposals():
     text = _read("tests/case-benchmark/blind_case_run.sh")
     assert 'case "$OUTCOME" in proposal|proposal_under_determined) PROPOSED=true;;' in text
