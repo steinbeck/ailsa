@@ -1,6 +1,8 @@
 """Pytest fixtures for ailsa tests."""
 
 
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -9,6 +11,12 @@ from ailsa.prediction.hose import HOSEGEN_AVAILABLE
 
 # Skip marker for tests that need the optional hosegen package.
 requires_hosegen = pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not installed")
+
+
+# Skip marker for tests that need the shiftpred package.
+requires_shiftpred = pytest.mark.skipif(
+    importlib.util.find_spec("shiftpred") is None, reason="shiftpred not installed"
+)
 
 
 @pytest.fixture

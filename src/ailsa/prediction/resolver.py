@@ -1,11 +1,20 @@
 """Shared 13C-predictor backend resolution.
 
-This module centralizes the backend-priority ladder that selects which HOSE
-lookup backend a :class:`~ailsa.prediction.predictor.C13Predictor` uses, so
-that both ``ailsa predict c13`` and ``ailsa lsd rank`` resolve the *same* backend
-through one code path (RANK-01: single prediction path, no divergent code).
+This module centralizes backend selection so that ``ailsa predict c13``, ``ailsa lsd rank`` (both
+modes) and ``ailsa lsd run`` resolve their predictor through one code path (RANK-01: single
+prediction path, no divergent code).
 
-Backend priority (mirrors ``cli/predict.py``'s 4-tier ladder):
+Backends (``BACKENDS``):
+
+- ``shiftpred-fast`` (default, D-02): shiftpred fast tier, licence-clean training data.
+- ``shiftpred-accurate``: shiftpred accurate tier (needs torch).
+- ``hose``: the HOSE-code ladder, only on explicit request (``backend="hose"``, or ``db``/``table``
+  given without a backend). It is never chosen automatically and never a fallback (D-03).
+
+If the requested shiftpred tier is unusable, :class:`ShiftpredUnavailable` propagates to the caller
+(loud failure, message with a ``Fix:`` line); the HOSE ladder is not reached.
+
+HOSE ladder (backend ``hose``):
 
 1. Explicit ``db`` path        -> :meth:`C13Predictor.from_database`
 2. Explicit ``table`` path     -> :meth:`C13Predictor.from_table_file`
@@ -35,10 +44,17 @@ exceptions and lets the CLIs translate them to ``SystemExit``.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ailsa.database.finder import DatabaseFinder
 
 from .predictor import C13Predictor
+
+if TYPE_CHECKING:
+    from .shiftpred_backend import ShiftpredPredictor
+
+BACKENDS = ("shiftpred-fast", "shiftpred-accurate", "hose")
+DEFAULT_BACKEND = "shiftpred-fast"
 
 
 def _shipped_table_candidates() -> list[Path]:
@@ -77,23 +93,35 @@ def resolve_c13_predictor(
     db: str | Path | None = None,
     table: str | Path | None = None,
     max_radius: int = 6,
-) -> C13Predictor:
-    """Resolve a :class:`C13Predictor` using the canonical backend ladder.
-
-    Applies the DB-first 4-tier priority shared by ``ailsa predict c13`` and
-    ``ailsa lsd rank``. See the module docstring for the full priority order.
+    backend: str | None = None,
+    solvent: str | None = None,
+) -> C13Predictor | ShiftpredPredictor:
+    """Resolve the 13C predictor.
 
     Args:
-        db: Explicit SQLite database path (priority 1).
-        table: Explicit JSON HOSE-table path (priority 2).
-        max_radius: Maximum HOSE radius for prediction (default 6).
-
-    Returns:
-        A configured :class:`C13Predictor` backed by the resolved lookup.
+        db: Explicit SQLite database path (HOSE backend, priority 1).
+        table: Explicit JSON HOSE-table path (HOSE backend, priority 2).
+        max_radius: Maximum HOSE radius for prediction (default 6, HOSE only).
+        backend: One of :data:`BACKENDS`. None means ``hose`` if ``db`` or ``table`` is given,
+            else :data:`DEFAULT_BACKEND`.
+        solvent: Solvent name for the accurate tier (None = unknown). Not valid for ``hose``.
 
     Raises:
-        RuntimeError: If no backend can be located.
+        ValueError: Unknown backend, or a solvent given with the HOSE backend.
+        ShiftpredUnavailable: The requested shiftpred tier cannot be used (no fallback).
+        RuntimeError: HOSE backend requested and none can be located.
     """
+    if backend is None:
+        backend = "hose" if (db or table) else DEFAULT_BACKEND
+    if backend not in BACKENDS:
+        raise ValueError(f"unknown backend {backend!r}; choose from {', '.join(BACKENDS)}")
+    if backend != "hose":
+        from .shiftpred_backend import ShiftpredPredictor
+
+        return ShiftpredPredictor(backend.removeprefix("shiftpred-"), solvent)
+    if solvent is not None:
+        raise ValueError("--solvent is not available with the hose backend")
+
     # Priority 1: explicit database path
     if db:
         return C13Predictor.from_database(Path(db), max_radius=max_radius)

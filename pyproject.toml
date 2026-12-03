@@ -95,6 +95,10 @@ warn_unused_ignores = true
 packages = ["ailsa"]
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+module = ["shiftpred", "shiftpred.*"]
+ignore_missing_imports = true
+
 [tool.ruff]
 target-version = "py310"
 line-length = 100

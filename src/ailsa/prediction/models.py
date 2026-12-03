@@ -35,15 +35,23 @@ class PredictedShift(BaseModel):
 
     atom_index: int = Field(description="Atom index in the molecule")
     shift: float = Field(description="Predicted chemical shift in ppm")
-    confidence: float = Field(
-        ge=0.0, le=1.0, description="Confidence score (0-1)"
+    confidence: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="Confidence score (0-1), HOSE backend only"
     )
-    hose_code: str = Field(description="HOSE code used for prediction")
-    radius_used: int = Field(description="HOSE radius at which match was found")
-    match_count: int = Field(description="Number of reference matches")
-    std_dev: float = Field(description="Standard deviation of matched shifts")
-    min_shift: float = Field(description="Minimum shift in matches")
-    max_shift: float = Field(description="Maximum shift in matches")
+    hose_code: str | None = Field(default=None, description="HOSE code used for prediction")
+    radius_used: int | None = Field(
+        default=None, description="HOSE radius at which match was found"
+    )
+    match_count: int | None = Field(default=None, description="Number of reference matches")
+    std_dev: float | None = Field(
+        default=None, description="Standard deviation of matched shifts"
+    )
+    min_shift: float | None = Field(default=None, description="Minimum shift in matches")
+    max_shift: float | None = Field(default=None, description="Maximum shift in matches")
+    # shiftpred backend
+    sigma: float | None = Field(default=None, description="Predicted uncertainty in ppm")
+    status: str | None = Field(default=None, description="shiftpred status flag")
+    support: int | None = Field(default=None, description="shiftpred support (radius / count)")
 
 
 class PredictionResult(BaseModel):
@@ -78,6 +86,9 @@ class PredictionResult(BaseModel):
             "-" * 50,
         ]
         for p in self.get_shifts_sorted():
+            if p.confidence is None or p.radius_used is None or p.match_count is None:
+                lines.append(f"C{p.atom_index:<4} {p.shift:>10.2f}  {'-':>10}  {'-':>6}  {'-':>7}")
+                continue
             lines.append(
                 f"C{p.atom_index:<4} {p.shift:>10.2f}  {p.confidence:>10.2f}  "
                 f"{p.radius_used:>6}  {p.match_count:>7}"
