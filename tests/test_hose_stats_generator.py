@@ -796,3 +796,135 @@ class TestIterCompoundsFrom:
 
             max_id = db.get_max_compound_id()
             assert max_id >= 3
+
+
+# ---------------------------------------------------------------------------
+# shiftpred source (derived SDF) and status filter
+# ---------------------------------------------------------------------------
+
+# (smiles, carbon atom numbers (1-based), shifts, statuses); one low-support carbon
+_SHIFTPRED_MOLS = [
+    ("CCO", [1, 2], [18.0, 58.0], ["ok", "ok"]),
+    ("CCCO", [1, 2, 3], [10.0, 23.0, 64.0], ["ok", "low support", "ok"]),
+    ("CCCCO", [1, 2, 3, 4], [14.0, 19.0, 35.0, 62.0], ["ok", "ok", "ok", "ok"]),
+]
+
+
+@pytest.fixture
+def derived_sdf(tmp_path):
+    from rdkit import Chem
+
+    path = tmp_path / "derived.sdf"
+    writer = Chem.SDWriter(str(path))
+    for i, (smiles, atoms, shifts, statuses) in enumerate(_SHIFTPRED_MOLS):
+        mol = Chem.MolFromSmiles(smiles)
+        mol.SetProp("_Name", f"TEST{i:04d}")
+        mol.SetProp("COCONUT_ID", f"TEST{i:04d}")
+        mol.SetProp("SHIFTPRED_ATOMS", ";".join(str(a) for a in atoms))
+        mol.SetProp("SHIFTPRED_SHIFTS", ";".join(f"{s:.2f}" for s in shifts))
+        mol.SetProp("SHIFTPRED_STATUS", ";".join(statuses))
+        writer.write(mol)
+    writer.close()
+    return path
+
+
+def _run_shiftpred(tmp_path, sdf, status_filter, name):
+    from ailsa.prediction import SDFHOSEStatsGenerator
+
+    db_path = tmp_path / f"{name}.db"
+    with DatabaseManager(db_path) as db:
+        db.create_tables()
+        gen = SDFHOSEStatsGenerator(
+            db, sdf, max_radius=2, shift_source="shiftpred", status_filter=status_filter
+        )
+        result = gen.run(chunk_size=10, fresh=True)
+        meta = dict(db.connection.execute("SELECT key, value FROM schema_meta").fetchall())
+        weighted = db.connection.execute(
+            "SELECT SUM(mean * count), SUM(count) FROM hose_stats WHERE radius = 1"
+        ).fetchone()
+    return result, meta, weighted
+
+
+@pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not available")
+class TestSDFShiftpredSource:
+    def test_all_vs_ok_variants(self, tmp_path, derived_sdf):
+        res_all, meta_all, w_all = _run_shiftpred(tmp_path, derived_sdf, "all", "all")
+        res_ok, meta_ok, w_ok = _run_shiftpred(tmp_path, derived_sdf, "ok", "ok")
+
+        n_all = sum(len(m[1]) for m in _SHIFTPRED_MOLS)
+        assert w_all[1] == n_all
+        assert w_ok[1] == n_all - 1
+        assert w_all[0] == pytest.approx(sum(s for m in _SHIFTPRED_MOLS for s in m[2]))
+        assert w_ok[0] == pytest.approx(
+            sum(s for m in _SHIFTPRED_MOLS for s in m[2]) - 23.0
+        )
+        assert res_all.shifts_processed > res_ok.shifts_processed
+
+        assert meta_all["hose_stats_source"] == "shiftpred"
+        assert meta_all["hose_stats_variant"] == "all"
+        assert meta_ok["hose_stats_variant"] == "supported"
+        assert meta_ok["hose_stats_built_utc"].endswith("Z")
+        assert meta_ok["schema_version"] == meta_all["schema_version"]
+
+    def test_cnmr_source_records_meta(self, derived_sdf, db_manager):
+        from ailsa.prediction import SDFHOSEStatsGenerator
+
+        gen = SDFHOSEStatsGenerator(db_manager, derived_sdf)
+        gen._write_source_meta()
+        meta = dict(db_manager.connection.execute("SELECT key, value FROM schema_meta"))
+        assert meta["hose_stats_source"] == "cnmr"
+        assert meta["hose_stats_variant"] == "all"
+
+
+def test_status_filter_ok_requires_shiftpred(derived_sdf, db_manager):
+    from ailsa.prediction import SDFHOSEStatsGenerator
+
+    sdf = derived_sdf
+    with pytest.raises(ValueError):
+        SDFHOSEStatsGenerator(db_manager, sdf, shift_source="cnmr", status_filter="ok")
+    with pytest.raises(ValueError):
+        SDFHOSEStatsGenerator(db_manager, sdf, shift_source="bogus")
+    with pytest.raises(ValueError):
+        SDFHOSEStatsGenerator(db_manager, sdf, shift_source="shiftpred", status_filter="x")
+
+
+def test_parse_cnmr_shifts_keeps_wrapped_entries(derived_sdf, db_manager):
+    from ailsa.prediction import SDFHOSEStatsGenerator
+
+    gen = SDFHOSEStatsGenerator(db_manager, derived_sdf)
+    got = gen._parse_cnmr_shifts("17:3\n2|171.75;33:62\n|40.00;49:83|\n63.02;65:101|127.8\n0")
+    assert [a for a, _ in got] == [31, 61, 82, 100]
+    assert [s for _, s in got] == [171.75, 40.0, 63.02, 127.8]
+
+
+@pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not available")
+def test_cli_shiftpred_status_filter(tmp_path, derived_sdf):
+    import sqlite3
+
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+
+    db_path = tmp_path / "cli.db"
+    with DatabaseManager(db_path) as db:
+        db.create_tables()
+        db.connection.execute("UPDATE schema_meta SET value = '7' WHERE key = 'schema_version'")
+        db.connection.commit()
+    res = CliRunner().invoke(
+        cli,
+        ["database", "generate-hose-stats", "--sdf", str(derived_sdf), "--db", str(db_path),
+         "--max-radius", "2", "--shift-source", "shiftpred", "--status-filter", "ok",
+         "--fresh"],
+    )
+    assert res.exit_code == 0, res.output
+    conn = sqlite3.connect(db_path)
+    meta = dict(conn.execute("SELECT key, value FROM schema_meta").fetchall())
+    conn.close()
+    assert meta["schema_version"] == "7"
+    assert meta["hose_stats_variant"] == "supported"
+
+    bad = CliRunner().invoke(
+        cli,
+        ["database", "generate-hose-stats", "--db", str(db_path), "--status-filter", "ok"],
+    )
+    assert bad.exit_code != 0

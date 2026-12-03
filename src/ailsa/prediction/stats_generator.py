@@ -8,7 +8,7 @@ import statistics
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from rdkit.Chem import HybridizationType
 from tqdm import tqdm
@@ -960,6 +960,9 @@ class SDFHOSEStatsGenerator:
         db_manager: DatabaseManager,
         sdf_path: Path | str,
         max_radius: int = 6,
+        *,
+        shift_source: str = "cnmr",
+        status_filter: str = "all",
     ) -> None:
         """Initialize the SDF-based generator.
 
@@ -967,8 +970,21 @@ class SDFHOSEStatsGenerator:
             db_manager: Database manager for stats storage
             sdf_path: Path to COCONUT SDF file
             max_radius: Maximum HOSE code radius (1-6)
+            shift_source: "cnmr" (CNMR_SHIFTS field) or "shiftpred" (derived SDF
+                with SHIFTPRED_ATOMS/SHIFTPRED_SHIFTS/SHIFTPRED_STATUS)
+            status_filter: "all" keeps every listed shift; "ok" keeps only
+                shifts whose status is exactly "ok" (shiftpred source only)
         """
         from rdkit import Chem
+
+        if shift_source not in ("cnmr", "shiftpred"):
+            raise ValueError(f"unknown shift_source: {shift_source!r}")
+        if status_filter not in ("all", "ok"):
+            raise ValueError(f"unknown status_filter: {status_filter!r}")
+        if status_filter == "ok" and shift_source != "shiftpred":
+            raise ValueError("status_filter 'ok' requires shift_source 'shiftpred'")
+        self.shift_source = shift_source
+        self.status_filter = status_filter
 
         self.db_manager = db_manager
         self.sdf_path = Path(sdf_path)
@@ -1061,6 +1077,8 @@ class SDFHOSEStatsGenerator:
             List of (atom_idx_0based, shift_ppm) tuples
         """
         shifts = []
+        # Hard-wrapped fields: join the pieces instead of dropping the entry
+        field = field.replace("\r", "").replace("\n", "")
         for part in field.split(";"):
             part = part.strip()
             if not part:
@@ -1083,6 +1101,36 @@ class SDFHOSEStatsGenerator:
                 continue
 
         return shifts
+
+    def _parse_shiftpred_shifts(self, mol: Any) -> list[tuple[int, float]] | None:
+        """Read the shiftpred shifts of a molecule, applying the status filter.
+
+        Returns:
+            List of (atom_idx_0based, shift_ppm), or None if the record has no
+            usable SHIFTPRED_* properties.
+        """
+        if not (mol.HasProp("SHIFTPRED_ATOMS") and mol.HasProp("SHIFTPRED_SHIFTS")):
+            return None
+        atoms = mol.GetProp("SHIFTPRED_ATOMS").split(";")
+        values = mol.GetProp("SHIFTPRED_SHIFTS").split(";")
+        statuses = (
+            mol.GetProp("SHIFTPRED_STATUS").split(";")
+            if mol.HasProp("SHIFTPRED_STATUS")
+            else []
+        )
+        if len(atoms) != len(values) or (statuses and len(statuses) != len(atoms)):
+            return None
+        if self.status_filter == "ok" and not statuses:
+            return None
+        out: list[tuple[int, float]] = []
+        for k, (atom, value) in enumerate(zip(atoms, values, strict=True)):
+            if self.status_filter == "ok" and statuses[k] != "ok":
+                continue
+            try:
+                out.append((int(atom) - 1, float(value)))  # 1-based -> 0-based
+            except ValueError:
+                continue
+        return out
 
     def _process_chunk(
         self,
@@ -1118,18 +1166,26 @@ class SDFHOSEStatsGenerator:
                 compounds_failed += 1
                 continue
 
-            # Check for CNMR_SHIFTS field
-            if not mol.HasProp("CNMR_SHIFTS"):
-                compounds_failed += 1
-                continue
+            if self.shift_source == "shiftpred":
+                parsed = self._parse_shiftpred_shifts(mol)
+                if parsed is None:
+                    compounds_failed += 1
+                    continue
+                compounds_processed += 1
+                shifts = parsed
+            else:
+                # Check for CNMR_SHIFTS field
+                if not mol.HasProp("CNMR_SHIFTS"):
+                    compounds_failed += 1
+                    continue
 
-            shifts_field = mol.GetProp("CNMR_SHIFTS")
-            if not shifts_field:
-                compounds_failed += 1
-                continue
+                shifts_field = mol.GetProp("CNMR_SHIFTS")
+                if not shifts_field:
+                    compounds_failed += 1
+                    continue
 
-            compounds_processed += 1
-            shifts = self._parse_cnmr_shifts(shifts_field)
+                compounds_processed += 1
+                shifts = self._parse_cnmr_shifts(shifts_field)
 
             # Process each carbon shift
             for atom_idx, shift_ppm in shifts:
@@ -1258,6 +1314,7 @@ class SDFHOSEStatsGenerator:
         self._clear_checkpoint()
 
         total_stats = self.db_manager.get_hose_stats_count()
+        self._write_source_meta()
 
         self._logger.info(
             f"Generation complete: compounds={self._compounds_processed}, "
@@ -1271,6 +1328,32 @@ class SDFHOSEStatsGenerator:
             shifts_processed=self._shifts_processed,
             total_stats=total_stats,
         )
+
+    def _write_source_meta(self) -> None:
+        """Record which shift source/variant the hose_stats were built from."""
+        from datetime import datetime, timezone
+
+        conn = self.db_manager.connection
+        try:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS schema_meta "
+                "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+            )
+            variant = "supported" if self.status_filter == "ok" else "all"
+            built = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for key, value in (
+                ("hose_stats_source", self.shift_source),
+                ("hose_stats_variant", variant),
+                ("hose_stats_built_utc", built),
+            ):
+                conn.execute(
+                    "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
+                    (key, value),
+                )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
 
     @property
     def compounds_processed(self) -> int:

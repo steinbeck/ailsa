@@ -549,6 +549,20 @@ def download(output: Path, force: bool) -> None:
     is_flag=True,
     help="Use legacy in-memory generator (not recommended for large DBs)",
 )
+@click.option(
+    "--shift-source",
+    type=click.Choice(["cnmr", "shiftpred"]),
+    default="cnmr",
+    help="SDF mode: shifts from the CNMR_SHIFTS field (default) or from the "
+    "derived shiftpred SDF (SHIFTPRED_* properties).",
+)
+@click.option(
+    "--status-filter",
+    type=click.Choice(["all", "ok"]),
+    default="all",
+    help="shiftpred source: use all values (default) or only well-supported "
+    "('ok') values.",
+)
 def generate_hose_stats(
     db: Path,
     sdf: Path | None,
@@ -558,6 +572,8 @@ def generate_hose_stats(
     resume: bool,
     fresh: bool,
     legacy: bool,
+    shift_source: str,
+    status_filter: str,
 ) -> None:
     """Generate HOSE code statistics from database compounds or SDF file.
 
@@ -609,6 +625,13 @@ def generate_hose_stats(
 
     from ailsa.prediction.hose import HOSEGEN_AVAILABLE
 
+    if shift_source == "shiftpred" and not sdf:
+        raise click.UsageError("--shift-source shiftpred needs --sdf (the derived SDF).")
+    if status_filter == "ok" and shift_source != "shiftpred":
+        raise click.UsageError("--status-filter ok needs --shift-source shiftpred.")
+    if legacy and (shift_source != "cnmr" or status_filter != "all"):
+        raise click.UsageError("--shift-source/--status-filter do not work with --legacy.")
+
     if not HOSEGEN_AVAILABLE:
         click.echo("Error: hosegen library not available.", err=True)
         click.echo("Install with: pip install git+https://github.com/Ratsemaat/HOSE_code_generator.git --no-deps", err=True)
@@ -637,10 +660,25 @@ def generate_hose_stats(
 
         # Create database if it doesn't exist
         with DatabaseManager(db) as db_manager:
+            # create_tables() rewrites schema_meta.schema_version; keep an
+            # existing label (the deployed database says 7).
+            version_before = db_manager.get_schema_version()
             db_manager.create_tables()
+            if version_before is not None and (
+                db_manager.get_schema_version() != version_before
+            ):
+                db_manager.connection.execute(
+                    "UPDATE schema_meta SET value = ? WHERE key = 'schema_version'",
+                    (str(version_before),),
+                )
+                db_manager.connection.commit()
 
             generator = SDFHOSEStatsGenerator(
-                db_manager, sdf, max_radius=max_radius
+                db_manager,
+                sdf,
+                max_radius=max_radius,
+                shift_source=shift_source,
+                status_filter=status_filter,
             )
 
             if not log_file:
