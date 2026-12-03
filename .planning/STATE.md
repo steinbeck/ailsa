@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-03T21:07:12.784Z"
-last_activity: 2026-12-03 -- Phase 108.1 planning complete
+last_updated: "2026-12-03T21:24:03.011Z"
+last_activity: 2026-12-03
 progress:
   total_phases: 12
   completed_phases: 7
   total_plans: 102
-  completed_plans: 84
+  completed_plans: 85
   percent: 58
 ---
 
@@ -20,12 +20,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Phase 108.1 — licence-clean 13C shifts with shiftpred (inserted before 109)
+**Current focus:** Phase 108.1 — licence-clean-13c-shifts-with-shiftpred
 
 ## Current Position
 
-Phase: 108.1
-Plan: Not started
+Phase: 108.1 (licence-clean-13c-shifts-with-shiftpred) — EXECUTING
+Plan: 2 of 18
 Status: Ready to execute
 
 **Resume here (2026-12-02 evening):**
@@ -116,7 +116,7 @@ Previous status notes:
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-12-03 -- Phase 108.1 planning complete
+Last activity: 2026-12-03
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -1343,6 +1343,7 @@ PROV-01 re-analysis: 37.86 ppm is a CH, so the gate was reporting a wrong input 
 | Phase 107 P02 | 25min | 3 tasks | 4 files |
 | Phase 107 P06 | 55min | 3 tasks | 4 files |
 | Phase 107 P08 | multi-session | 2 tasks | 4 files |
+| Phase 108.1 P02 | 75min | 2 tasks | 4 files |
 
 ### Strategic Reference
 
@@ -1352,7 +1353,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-03T19:35:09.484Z
+Last session: 2026-12-03T21:23:58.217Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
