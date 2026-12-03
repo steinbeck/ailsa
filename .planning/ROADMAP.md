@@ -554,8 +554,15 @@ Plans:
 ### Phase 108.1: Licence-clean 13C shifts with shiftpred (INSERTED)
 
 **Goal:** AILSA's 13C prediction no longer rests on commercially predicted values: candidate ranking uses shiftpred (the owner's licence-clean predictor, `~/Dropbox/develop/shiftprediction`, hand-over `docs/HANDOVER_AILSA.md`), and the reference DB's COCONUT shifts and HOSE statistics are rebuilt from the existing shiftpred COCONUT predictions (faulon-ng, Draco `/work/jo35caz/faulon-ng/srcdata/shiftpred_coconut.sdf.gz`) — each step measured against the current values on AILSA's own data (ranking, dereplication), including the known weaknesses (E/Z, diastereomers, environments 5–15 ppm off); then figshare version 5 with the version paragraph that v4 lacks. Inserted 2026-12-02 on the owner's decision.
-**Requirements**: TBD
+**Requirements**: SHIFT-01, SHIFT-02, SHIFT-03, SHIFT-04, SHIFT-05
 **Depends on:** Phase 108
+**Success Criteria** (what must be TRUE):
+
+  1. `ailsa lsd rank` and `ailsa predict c13` use shiftpred 1.2.0 by default (fast tier; accurate tier and the HOSE path by option); without shiftpred they stop with a clear message, and `ailsa check` and the parity check report it.
+  2. The ranking output orders by shiftpred's posterior, keeps the MAE, shows per-carbon sigma and status, and the skill text says so; the MAE distribution with shiftpred is recorded for Phase 109.
+  3. The reference DB on the compute host carries shiftpred COCONUT shifts with sigma, status and recorded provenance, and detection statistics rebuilt from them (variant chosen by measurement).
+  4. A measurement report compares old and new on the benchmark candidate sets, the 142-set cross-check and dereplication, including stereo ties and the known weaknesses; regressions have follow-up todos.
+  5. Upload packages with record texts are ready for figshare version 5 and the standalone Zenodo shift dataset; docs and source credits are updated; only the owner's uploads and the push remain.
 **Plans:** 0 plans
 
 Plans:
