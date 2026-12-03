@@ -28,6 +28,18 @@ Phase: 108.1 (licence-clean-13c-shifts-with-shiftpred) — EXECUTING
 Plan: 12 of 18
 Status: Ready to execute
 
+**Resume here (2026-12-03, ~23:40 local) — Phase 108.1 executing, BLOCKED on Sheldon:**
+- Done (local commits, not pushed): plans 01–09, 11, 12 with SUMMARYs; outside-face check fixed (`18defa5f`).
+  Draco recomputation finished (`MERGE exit=0`), output copied to Sheldon, imported into the DB copy
+  `/mnt/raid_drive/chris/ailsa-db/…1081-shifts.db` (see `108.1-07-SUMMARY.md`); Zenodo export built on Sheldon.
+- **Sheldon went down at ~23:35 local** (I/O error on `/mnt/raid_drive`, then every SSH connection closed by the
+  remote side). Draco/Ponder/caffeine are reached through Sheldon, so all compute is cut off from vitus.
+- On return: (1) check `/mnt/raid_drive/chris/ailsa-1081/STATUS.md` and the two `hose-*/hose-*.exit` files; a
+  build that died is resumed with its `run.sh` without `--fresh` (all-values variant ~15 h, supported ~5 h);
+  (2) re-run plan 10 from Task 1 (`venv-accurate` is corrupt — build `venv-accurate2`, see
+  `~/Dropbox/develop/data/nmrdata/shiftpred-1081/rerank/PLAN10-STATUS.md`); then plans 13–18 in order.
+  Owner actions (figshare v5 + Zenodo uploads, push) stay in the final wave.
+
 **Resume here (2026-12-02 evening):**
 
 - **Phase 108 Foundation COMPLETE** (verification passed 6/6) and **pushed**: `26a1aa74..f5d0d445` after a
