@@ -31,6 +31,15 @@ class ShiftAssignment(BaseModel):
         default=None,
         description="Prediction confidence score (0-1)",
     )
+    sigma: float | None = Field(
+        default=None, description="Model sigma of the predicted shift in ppm (shiftpred)"
+    )
+    status: str | None = Field(
+        default=None, description="shiftpred status flag of this carbon (never drops a candidate)"
+    )
+    support: int | None = Field(
+        default=None, description="shiftpred support of the carbon environment"
+    )
 
     @property
     def is_matched(self) -> bool:
@@ -65,6 +74,12 @@ class RankedSolution(BaseModel):
             "False when chemical plausibility pre-filter (D-09) rejected this solution. "
             "Implausible solutions are appended after plausible ones in the ranked list."
         ),
+    )
+    posterior: float | None = Field(
+        default=None, description="shiftpred posterior over the ranked solutions (0-1)"
+    )
+    log_evidence: float | None = Field(
+        default=None, description="shiftpred log evidence of this solution"
     )
 
     @property
@@ -178,6 +193,10 @@ class RankingResult(BaseModel):
     warnings: list[str] = Field(
         default_factory=list,
         description="Sanity-check warnings about the ranking results",
+    )
+    order_by: str = Field(
+        default="mae",
+        description="Order basis: 'posterior' (shiftpred backend) or 'mae' (HOSE backend)",
     )
 
     def get_top(self, n: int) -> list[RankedSolution]:

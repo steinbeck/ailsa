@@ -212,3 +212,140 @@ def test_real_fast_tier_prefers_matching_isomer(
     assert ranking.order_by == "posterior"
     assert ranking.candidates[0].smiles == Chem.MolToSmiles(Chem.MolFromSmiles("CC(=O)CC"))
     assert ranking.candidates[0].posterior > 0.5
+
+
+# ------------------------------------------------------------------ nearest-line ranker
+
+
+def _solutions(smiles: list[str]) -> list[Any]:
+    from ailsa.lsd.parser import LSDSolution
+
+    return [LSDSolution(index=i, smiles=s) for i, s in enumerate(smiles, start=1)]
+
+
+BUTANONE_SHIFTS = [29.4, 209.3, 36.9, 7.9]
+
+
+@requires_shiftpred
+def test_nearest_line_orders_by_posterior() -> None:
+    from ailsa.prediction.shiftpred_backend import ShiftpredPredictor
+    from ailsa.ranking.ranker import SolutionRanker
+
+    ranker = SolutionRanker(ShiftpredPredictor("fast"))
+    result = ranker.rank(_solutions(["CCCC=O", "CC(=O)CC"]), BUTANONE_SHIFTS)
+    assert result.order_by == "posterior"
+    top = result.solutions[0]
+    assert top.smiles == "CC(=O)CC" and top.posterior is not None and top.posterior > 0.5
+    assert top.log_evidence is not None
+    assert all(a.sigma is not None and a.status for a in top.assignments)
+    assert top.mae >= 0 and top.matched_count >= 0
+
+
+@requires_shiftpred
+def test_nearest_line_plausible_first() -> None:
+    from ailsa.prediction.shiftpred_backend import ShiftpredPredictor
+    from ailsa.ranking.ranker import SolutionRanker
+
+    ranker = SolutionRanker(ShiftpredPredictor("fast"))
+    # the formula of butanone makes benzene implausible by DBE
+    result = ranker.rank(_solutions(["c1ccccc1", "CC(=O)CC"]), BUTANONE_SHIFTS, formula="C4H8O")
+    assert [s.is_plausible for s in result.solutions] == [True, False]
+
+
+def test_nearest_line_hose_keeps_old_order() -> None:
+    from unittest.mock import MagicMock
+
+    from ailsa.prediction import C13Predictor
+    from ailsa.ranking.ranker import SolutionRanker
+
+    predictor = MagicMock(spec=C13Predictor)
+
+    def predict(smiles: str) -> PredictionResult:
+        shift = 30.0 if smiles == "CC" else 100.0
+        p = PredictedShift(atom_index=0, shift=shift, confidence=1.0, hose_code="", radius_used=1,
+                           match_count=1, std_dev=0.0, min_shift=0.0, max_shift=0.0)
+        return PredictionResult(smiles=smiles, predictions=[p], carbon_count=1, success_count=1)
+
+    predictor.predict_from_smiles.side_effect = predict
+    result = SolutionRanker(predictor).rank(_solutions(["CCC", "CC"]), [30.0])
+    assert result.order_by == "mae"
+    assert [s.smiles for s in result.solutions] == ["CC", "CCC"]
+    assert result.solutions[0].posterior is None
+
+
+@requires_shiftpred
+def test_nearest_line_unavailable_propagates() -> None:
+    from ailsa.prediction.shiftpred_backend import ShiftpredUnavailable
+    from ailsa.ranking.ranker import SolutionRanker
+
+    class Broken:
+        scoring_path = fast_scoring_path()
+
+        def predict_from_smiles(self, smiles: str) -> PredictionResult:
+            raise ShiftpredUnavailable("gone.\nFix: reinstall")
+
+    with pytest.raises(ShiftpredUnavailable):
+        SolutionRanker(Broken()).rank(_solutions(["CC"]), [30.0])  # type: ignore[arg-type]
+
+
+# ------------------------------------------------------------------ case rank
+
+
+def _butanone_problem() -> Any:
+    from ailsa.case.model import Atom, Problem, RunRecord
+
+    atoms = [
+        Atom(id=1, element="C", shift=29.4, hydrogens=3),
+        Atom(id=2, element="C", shift=209.3, hydrogens=0),
+        Atom(id=3, element="O"),
+        Atom(id=4, element="C", shift=36.9, hydrogens=2),
+        Atom(id=5, element="C", shift=7.9, hydrogens=3),
+    ]
+    run = RunRecord(number=1, directory="run1", elim=0, solutions=2, max_solutions=10)
+    return Problem(formula="C4H8O", dataset="t", atoms=atoms, runs=[run])
+
+
+@pytest.mark.parametrize("backend", ["shiftpred", "hose"])
+def test_case_rank_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str
+) -> None:
+    from ailsa.case import rank as case_rank
+
+    if backend == "shiftpred":
+        pytest.importorskip("shiftpred")
+        from ailsa.prediction.shiftpred_backend import ShiftpredPredictor
+
+        predictor: Any = ShiftpredPredictor("fast")
+    else:
+
+        class Hose:
+            def predict_from_smiles(self, smiles: str) -> PredictionResult:
+                mol = Chem.MolFromSmiles(smiles)
+                table = {0: 209.3, 1: 200.0, 2: 36.9, 3: 18.0}
+                preds = [
+                    PredictedShift(atom_index=a.GetIdx(), shift=table[a.GetTotalNumHs()],
+                                   confidence=1.0, hose_code="", radius_used=1, match_count=1,
+                                   std_dev=0.0, min_shift=0.0, max_shift=0.0)
+                    for a in mol.GetAtoms() if a.GetSymbol() == "C"
+                ]
+                return PredictionResult(smiles=smiles, predictions=preds,
+                                        carbon_count=len(preds), success_count=len(preds))
+
+        predictor = Hose()
+
+    (tmp_path / "run1").mkdir()
+    (tmp_path / "run1" / "compound.sol").write_text("")
+    graphs = [graph_from_smiles(s, i) for i, s in enumerate(["CCCC=O", "CC(=O)CC"], start=1)]
+    monkeypatch.setattr(LSDSolutionAnalyzer, "parse_sol_file", staticmethod(lambda _p: graphs))
+    monkeypatch.setattr(case_rank, "resolve_c13_predictor", lambda: predictor)
+    monkeypatch.setattr(case_rank, "derive_identity", lambda _s: None)
+    result = case_rank.rank_problem(_butanone_problem(), tmp_path)
+    assert result.distinct == 2
+    best = result.candidates[0]
+    assert best.smiles == "CCC(C)=O"
+    assert best.mae >= 0 and best.max_error >= 0
+    if backend == "shiftpred":
+        assert result.order_by == "posterior" and best.posterior is not None
+        assert best.posterior > result.candidates[1].posterior
+    else:
+        assert result.order_by == "mae" and best.posterior is None

@@ -1,6 +1,6 @@
 """Solution ranking by 13C spectrum prediction."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from rdkit import Chem
 
@@ -9,7 +9,9 @@ if TYPE_CHECKING:
 
 from ailsa.lsd.parser import LSDSolution
 from ailsa.prediction import C13Predictor, PredictedShift
+from ailsa.prediction.shiftpred_backend import ShiftpredUnavailable
 
+from . import posterior as _posterior
 from .models import RankedSolution, RankingResult, ShiftAssignment
 
 
@@ -133,6 +135,9 @@ class SolutionRanker:
         """
         ranked: list[RankedSolution] = []
         skipped = 0
+        use_posterior = _posterior.is_shiftpred(self.predictor)
+        params = _posterior.load_params(self.predictor) if use_posterior else {}
+        terms: list[list[_posterior.CarbonTerm] | None] = []
 
         for solution in solutions:
             # Skip solutions without SMILES
@@ -143,6 +148,8 @@ class SolutionRanker:
             # Predict shifts for this structure
             try:
                 prediction = self.predictor.predict_from_smiles(solution.smiles)
+            except ShiftpredUnavailable:
+                raise
             except Exception:
                 skipped += 1
                 continue
@@ -180,17 +187,35 @@ class SolutionRanker:
                 has_aromatic_ring=has_aromatic,
             )
             ranked.append(ranked_solution)
+            if use_posterior:
+                terms.append(self._carbon_terms(mol, prediction.predictions, params))
 
         # Chemical plausibility pre-filter (D-09): partition before MAE sort.
         # Plausible solutions are sorted by the ranking contract (matched_count desc,
         # MAE asc); implausible solutions are appended after with is_plausible=False.
-        plausible = [
-            r for r in ranked if _is_chemically_plausible(r, experimental_shifts, formula)
-        ]
-        implausible = [
-            r for r in ranked if not _is_chemically_plausible(r, experimental_shifts, formula)
-        ]
-        plausible.sort(key=lambda r: (-r.matched_count, r.mae))
+        order_by = "mae"
+        if use_posterior and ranked:
+            # shiftpred: one posterior over all candidates; order within the groups by it
+            peaks = [(s, None) for s in experimental_shifts]
+            post, loge = _posterior.score(peaks, terms, params)
+            ranked = [
+                r.model_copy(update={"posterior": round(p, 6), "log_evidence": round(le, 3)})
+                for r, p, le in zip(ranked, post, loge, strict=True)
+            ]
+            order_by = "posterior"
+        flags = [_is_chemically_plausible(r, experimental_shifts, formula) for r in ranked]
+        plausible = [r for r, ok in zip(ranked, flags, strict=True) if ok]
+        implausible = [r for r, ok in zip(ranked, flags, strict=True) if not ok]
+        if order_by == "posterior":
+            for group in (plausible, implausible):
+                idx = _posterior.order_indices(
+                    [r.posterior or 0.0 for r in group],
+                    [r.mae for r in group],
+                    [r.smiles for r in group],
+                )
+                group[:] = [group[i] for i in idx]
+        else:
+            plausible.sort(key=lambda r: (-r.matched_count, r.mae))
         ranked = plausible + [
             r.model_copy(update={"is_plausible": False}) for r in implausible
         ]
@@ -229,7 +254,21 @@ class SolutionRanker:
             skipped_count=skipped,
             tolerance=self.tolerance,
             warnings=warnings,
+            order_by=order_by,
         )
+
+    @staticmethod
+    def _carbon_terms(
+        mol: "Chem.Mol | None", predictions: list[PredictedShift], params: dict[str, Any]
+    ) -> "list[_posterior.CarbonTerm] | None":
+        """Scoring terms of one solution (None if a carbon has no prediction)."""
+        if mol is None:
+            return None
+        by_index = {
+            p.atom_index: {"shift": p.shift, "sigma": p.sigma if p.sigma is not None else 0.0}
+            for p in predictions
+        }
+        return _posterior.carbon_terms(mol, by_index, params)
 
     def _match_shifts(
         self,
@@ -290,6 +329,9 @@ class SolutionRanker:
                 closest_experimental=closest_shift,
                 radius_used=pred.radius_used,
                 confidence=pred.confidence,
+                sigma=pred.sigma,
+                status=pred.status,
+                support=pred.support,
             )
 
             assignments.append(assignment)

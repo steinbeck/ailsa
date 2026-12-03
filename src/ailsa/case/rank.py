@@ -20,6 +20,7 @@ from ailsa.identity import derive_identity
 from ailsa.lsd.analyzer import LSDSolutionAnalyzer, SolutionGraph
 from ailsa.prediction.models import PredictionResult
 from ailsa.prediction.resolver import resolve_c13_predictor
+from ailsa.ranking import posterior as _posterior
 
 RANKING_FILE = "ranking.json"
 
@@ -41,6 +42,8 @@ class Candidate:
     run: int = 0
     elim: int = 0
     identity: dict[str, object] | None = None
+    posterior: float | None = None
+    log_evidence: float | None = None
 
 
 @dataclass
@@ -52,6 +55,7 @@ class RankResult:
     candidates: list[Candidate]
     distinct: int = 0
     skipped: int = 0
+    order_by: str = "mae"
 
 
 def _latest_batch(problem: Problem) -> list[int]:
@@ -147,7 +151,34 @@ def rank_problem(problem: Problem, analysis_dir: Path, top: int = 10) -> RankRes
             old = best.get(key)
             if old is None or (cand.mae, len(cand.violated)) < (old.mae, len(old.violated)):
                 best[key] = cand
-    ranked = sorted(best.values(), key=lambda c: (c.mae, len(c.violated), c.max_error))
+    order_by = "mae"
+    if _posterior.is_shiftpred(predictor) and best:
+        # shiftpred: posterior over the distinct structures with the tier's own scoring
+        params = _posterior.load_params(predictor)
+        keys = list(best)
+        terms = []
+        for k in keys:
+            mol = Chem.MolFromSmiles(best[k].smiles)
+            by_index = {
+                p.atom_index: {"shift": p.shift, "sigma": p.sigma or 0.0}
+                for p in predicted[best[k].smiles].predictions
+            }
+            terms.append(_posterior.carbon_terms(mol, by_index, params) if mol else None)
+        peaks = [
+            (a.shift, a.hydrogens)
+            for a in atom_of.values()
+            if a.element == "C" and a.shift is not None
+        ]
+        post, loge = _posterior.score(peaks, terms, params)
+        for k, p_, le in zip(keys, post, loge, strict=True):
+            best[k].posterior = round(p_, 6)
+            best[k].log_evidence = round(le, 3)
+        idx = _posterior.order_indices([best[k].posterior or 0.0 for k in keys],
+                                       [best[k].mae for k in keys], keys)
+        ranked = [best[keys[i]] for i in idx]
+        order_by = "posterior"
+    else:
+        ranked = sorted(best.values(), key=lambda c: (c.mae, len(c.violated), c.max_error))
     for i, cand in enumerate(ranked, start=1):
         cand.rank = i
     for cand in ranked[:3]:
@@ -158,12 +189,14 @@ def rank_problem(problem: Problem, analysis_dir: Path, top: int = 10) -> RankRes
         candidates=ranked[:top],
         distinct=len(ranked),
         skipped=skipped,
+        order_by=order_by,
     )
     payload = {
         "runs": run_numbers,
         "total_solutions": total,
         "distinct_structures": len(ranked),
         "skipped": skipped,
+        "order_by": order_by,
         "candidates": [asdict(c) for c in ranked[: max(top, 50)]],
     }
     (analysis_dir / RANKING_FILE).write_text(json.dumps(payload, indent=1) + "\n")
