@@ -476,7 +476,15 @@ for f in "${D17_FILES[@]}"; do
   c="$(grep -c -F '10.5281/zenodo.6561449' "$f" 2>/dev/null || true)"
   [ "${c:-0}" -ge 1 ] || M="$M $f"
 done
-if [ -n "$M" ]; then fail "12 shift-source DOI 10.5281/zenodo.6561449 missing in:$M"; else pass "12 shift-source DOI 10.5281/zenodo.6561449 in all ${#D17_FILES[@]} files that describe the reference DB"; fi
+if [ -n "$M" ]; then fail "12 COCONUT structure-source DOI 10.5281/zenodo.6561449 missing in:$M"; else pass "12 COCONUT structure-source DOI 10.5281/zenodo.6561449 in all ${#D17_FILES[@]} files that describe the reference DB"; fi
+
+# 12b. every file that describes the reference DB names shiftpred (source of the COCONUT shifts).
+M=""
+for f in "${D17_FILES[@]}"; do
+  c="$(grep -c -F 'shiftpred' "$f" 2>/dev/null || true)"
+  [ "${c:-0}" -ge 1 ] || M="$M $f"
+done
+if [ -n "$M" ]; then fail "12b shiftpred not named in:$M"; else pass "12b shiftpred named in all ${#D17_FILES[@]} files that describe the reference DB"; fi
 
 echo "== $FAILS failing check(s)"
 [ "$FAILS" -eq 0 ]

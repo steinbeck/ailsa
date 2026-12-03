@@ -26,7 +26,7 @@ METADATA = {
 
 One file serves both dereplication and 13C prediction.
 
-**Data source:** COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0.
+**Data source:** COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 **Usage:**
 ```bash

@@ -20,11 +20,14 @@ METADATA = {
 
 Contents: 928,443 compounds (COCONUT: 895,099 natural products with predicted 13C shifts; NMRShiftDB: 33,344 compounds with experimental 13C shifts), 111,493 unique molecular formulas, 7.9 million HOSE-code statistics. One file serves both dereplication and 13C prediction.
 
-Data source: the 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (https://doi.org/10.5281/zenodo.6561449).
+Data source: the 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (https://doi.org/10.5281/zenodo.6561449). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 Usage: install AILSA (https://github.com/steinbeck/ailsa), run "ailsa database download" - it fetches this file and installs it as data/reference/ailsa-derep.db - and check it with "ailsa database info". Source code and documentation: https://github.com/steinbeck/ailsa.
 """,
-    "references": ["https://doi.org/10.5281/zenodo.6561449"],
+    "references": [
+        "https://doi.org/10.5281/zenodo.6561449",
+        "https://github.com/steinbeck/shiftpred",
+    ],
     "keywords": [
         "NMR spectroscopy",
         "natural products",

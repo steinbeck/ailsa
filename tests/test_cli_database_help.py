@@ -18,3 +18,4 @@ def test_download_help_carries_credit() -> None:
     assert "zenodo.6561449" in out
     assert "predicted" in out
     assert "CC BY 4.0" in out
+    assert "shiftpred" in out
