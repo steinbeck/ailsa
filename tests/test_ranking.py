@@ -1538,3 +1538,65 @@ class TestRankRealDBOrderingFix:
             assert correct_sol.mae < wrong_sol.mae
 
 
+
+
+def test_nearest_line_json_and_text_shape(monkeypatch, tmp_path) -> None:
+    """Nearest-line output: order basis, posterior and per-assignment flags; old keys kept."""
+    import json as _json
+
+    from click.testing import CliRunner
+
+    import ailsa.cli.lsd as cli
+    from ailsa.ranking.models import RankedSolution, RankingResult, ShiftAssignment
+
+    class FakePred:
+        scoring_path = "x"
+        backend = "shiftpred-fast"
+        version = "1.2.0"
+        tier = "fast"
+        model_sha256 = "m"
+        scoring_sha256 = "s"
+        solvent = None
+
+    def sol(i: int, post: float | None):
+        return RankedSolution(
+            solution_index=i, smiles="CC", mae=1.0, matched_count=1, total_carbons=1,
+            prediction_rate=1.0, posterior=post, log_evidence=-2.0 if post is not None else None,
+            assignments=[ShiftAssignment(
+                atom_index=0, predicted_shift=10.0, experimental_shift=10.5, error=0.5,
+                sigma=1.0 if post is not None else None,
+                status="low_support" if post is not None else None,
+                support=1 if post is not None else None)],
+        )
+
+    for shiftpred in (True, False):
+        res = RankingResult(
+            solutions=[sol(1, 0.9 if shiftpred else None)], total_solutions=1, ranked_count=1,
+            skipped_count=0, experimental_shifts=[10.0], tolerance=3.0,
+            order_by="posterior" if shiftpred else "mae",
+        )
+
+        class FakeRanker:
+            def __init__(self, *a, **k) -> None: ...
+            def rank(self, *a, **k):
+                return res
+
+        monkeypatch.setattr(cli, "SolutionRanker", FakeRanker)
+        monkeypatch.setattr(cli, "resolve_c13_predictor",
+                            lambda **kw: FakePred() if shiftpred else object())
+        monkeypatch.setattr(cli.LSDOutputParser, "parse_smiles_file", lambda p: [object()])
+        f = tmp_path / "s.smi"
+        f.write_text("CC\n")
+        args = ["rank", str(f), "--shifts", "10.0"]
+        j = _json.loads(CliRunner().invoke(cli.lsd, args + ["--format", "json"]).output)
+        s0 = j["solutions"][0]
+        for k in ("rank", "mae", "quality", "deviations", "within_3ppm", "matched_count"):
+            assert k in s0
+        if shiftpred:
+            assert j["order_by"] == "posterior" and s0["posterior"] == 0.9
+            assert s0["assignments"][0]["status"] == "low_support"
+            txt = CliRunner().invoke(cli.lsd, args).output
+            assert "ordered by shiftpred posterior (fast tier)" in txt
+            assert "1 low support" in txt and "posterior=0.900" in txt
+        else:
+            assert j["order_by"] == "mae" and "posterior" not in s0 and "assignments" not in s0

@@ -545,6 +545,65 @@ def _record_nearest_line(
     return ranking_id
 
 
+_NEW_CANDIDATE_KEYS = ("posterior", "log_evidence")
+_NEW_ATOM_KEYS = ("sigma", "status", "support")
+
+
+def _is_shiftpred(predictor: object) -> bool:
+    return hasattr(predictor, "scoring_path")
+
+
+def _predictor_top_level(predictor: object, order_by: str) -> dict[str, object]:
+    """Top-level provenance keys of a ranking JSON: order basis and (shiftpred) predictor."""
+    out: dict[str, object] = {"order_by": order_by}
+    if _is_shiftpred(predictor):
+        from ailsa.prediction.shiftpred_backend import backend_info
+
+        info = backend_info(predictor)  # type: ignore[arg-type]
+        out["backend"] = info["backend"]
+        out["tier"] = info["tier"]
+        out["shiftpred_version"] = info["version"]
+    return out
+
+
+def _candidate_dict(c: object) -> dict[str, object]:
+    """asdict of an assigned candidate; shiftpred-only keys are kept only when set so the
+    HOSE output keeps exactly the keys it always had."""
+    from dataclasses import asdict
+
+    d = asdict(c)  # type: ignore[call-overload]
+    for k in _NEW_CANDIDATE_KEYS:
+        if d.get(k) is None:
+            d.pop(k, None)
+    for a in d.get("atoms", []):
+        for k in _NEW_ATOM_KEYS:
+            if a.get(k) is None:
+                a.pop(k, None)
+    return d
+
+
+def _flag_summary(atoms: list) -> str:
+    """Counts of carbons per status, e.g. '12 ok, 2 low support'; empty without flags."""
+    counts: dict[str, int] = {}
+    for a in atoms:
+        st = getattr(a, "status", None)
+        if st is None:
+            continue
+        label = "ok" if st == "ok" else str(st).replace("_", " ")
+        counts[label] = counts.get(label, 0) + 1
+    if not counts:
+        return ""
+    ordered = sorted(counts.items(), key=lambda kv: (kv[0] != "ok", kv[0]))
+    return ", ".join(f"{n} {label}" for label, n in ordered)
+
+
+def _order_line(predictor: object, order_by: str) -> str:
+    if order_by == "posterior" and _is_shiftpred(predictor):
+        return f"ordered by shiftpred posterior ({getattr(predictor, 'tier', '?')} tier)"
+    return "ordered by MAE (HOSE backend)"
+
+
+
 def _perform_ranking(
     smiles_file: str | Path,
     experimental_shifts: list[float],
@@ -635,6 +694,7 @@ def _perform_ranking(
     # Output results
     if output_format == "json":
         data = {
+            **_predictor_top_level(predictor, result.order_by),
             "total_solutions": result.total_solutions,
             "ranked_count": result.ranked_count,
             "skipped_count": result.skipped_count,
@@ -656,6 +716,25 @@ def _perform_ranking(
                     # Keep matched_count for backward compatibility
                     "matched_count": sol.matched_count,
                     "has_aromatic_ring": sol.has_aromatic_ring,
+                    **(
+                        {"posterior": sol.posterior, "log_evidence": sol.log_evidence}
+                        if sol.posterior is not None
+                        else {}
+                    ),
+                    **(
+                        {
+                            "assignments": [
+                                {
+                                    "sigma": a.sigma,
+                                    "status": a.status,
+                                    "support": a.support,
+                                }
+                                for a in sol.assignments
+                            ]
+                        }
+                        if any(a.status is not None for a in sol.assignments)
+                        else {}
+                    ),
                 }
                 for i, sol in enumerate(result.solutions)
             ],
@@ -667,6 +746,7 @@ def _perform_ranking(
             click.echo(json.dumps(data, indent=2))
         return data
     else:
+        click.echo(_order_line(predictor, result.order_by))
         click.echo(f"Ranking {result.total_solutions} LSD solutions")
         click.echo(f"  Successfully ranked: {result.ranked_count}")
         click.echo(f"  Skipped (no SMILES): {result.skipped_count}")
@@ -682,7 +762,12 @@ def _perform_ranking(
                     f"{i+1:3}. Solution {sol.solution_index}: "
                     f"Matched={sol.matched_count}/{sol.total_carbons} "
                     f"MAE={sol.mae:.2f} ppm ({sol.quality_label})"
+                    + (f" posterior={sol.posterior:.3f}" if sol.posterior is not None else "")
                 )
+                if i < 5:
+                    flags = _flag_summary(sol.assignments)
+                    if flags:
+                        click.echo(f"     carbons: {flags}")
                 # SMILES on second line
                 click.echo(f"     {sol.smiles}")
                 # Tolerance summary on third line
@@ -975,8 +1060,6 @@ def _rank_assigned_cli(
     solvent: str | None = None,
 ) -> None:
     """Atom-by-atom ranking for ``ailsa lsd rank --assigned``."""
-    from dataclasses import asdict
-
     from ailsa.ranking.assigned import rank_assigned
 
     try:
@@ -991,13 +1074,14 @@ def _rank_assigned_cli(
     if output_format == "json":
         data: dict[str, object] = {
             "mode": "assigned",
+            **_predictor_top_level(predictor, result.order_by),
             "total_solutions": result.total,
             "distinct_structures": result.distinct,
             "skipped": result.skipped,
             "tolerance": tolerance,
             "observed_shifts": result.observed,
             "warnings": result.warnings,
-            "candidates": [asdict(c) for c in result.candidates[:top]],
+            "candidates": [_candidate_dict(c) for c in result.candidates[:top]],
         }
         if ranking_id is not None:
             data["ranking_id"] = ranking_id
@@ -1007,14 +1091,22 @@ def _rank_assigned_cli(
         f"Atom-by-atom ranking: {result.total} solutions, {result.distinct} distinct structures"
         f" ({result.skipped} skipped); observed shifts for {len(result.observed)} carbons"
     )
+    click.echo(_order_line(predictor, result.order_by))
     for w in result.warnings:
         click.echo(f"  Warning: {w}")
-    click.echo(f"\nRank   MAE   within {tolerance:g} ppm  max error (LSD atom)  SMILES")
+    click.echo(
+        f"\nRank  posterior   MAE   within {tolerance:g} ppm  max error (LSD atom)  SMILES"
+    )
     for c in result.candidates[:top]:
+        post = f"{c.posterior:9.4f}" if c.posterior is not None else "        -"
         click.echo(
-            f"{c.rank:4d} {c.mae:6.2f}   {c.within_tolerance:3d}/{c.compared:<3d}        "
+            f"{c.rank:4d} {post} {c.mae:6.2f}   {c.within_tolerance:3d}/{c.compared:<3d}        "
             f"{c.max_error:5.1f} (C{c.worst_atom})       {c.smiles}"
         )
+    for c in result.candidates[:5]:
+        flags = _flag_summary(c.atoms)
+        if flags:
+            click.echo(f"  rank {c.rank} carbons: {flags}")
 
 
 @lsd.command("rank")

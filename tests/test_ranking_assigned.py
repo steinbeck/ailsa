@@ -97,3 +97,93 @@ def test_cli_needs_smiles_file_or_assigned() -> None:
     out = CliRunner().invoke(lsd, ["rank", "--shifts", "1,2"])
     assert out.exit_code == 1
     assert "--assigned" in out.output
+
+
+# --- output shaping: posterior, flags and order basis (shiftpred vs HOSE) ----------------------
+
+
+def _fake_assigned(shiftpred: bool):
+    from ailsa.ranking.assigned import AssignedCandidate, AssignedRanking, AtomError
+
+    def atoms(flag: str | None):
+        return [
+            AtomError(1, 10.0, 10.5, 0.5, sigma=1.2 if shiftpred else None,
+                      status="ok" if shiftpred else None, support=40 if shiftpred else None),
+            AtomError(2, 20.0, 25.0, 5.0, sigma=2.0 if shiftpred else None,
+                      status=flag, support=1 if shiftpred else None),
+        ]
+
+    cands = [
+        AssignedCandidate(
+            rank=i, smiles=s, inchikey=f"K{i}", mae=m, within_tolerance=1, compared=2,
+            carbons=2, max_error=5.0, worst_atom=2, source="a.lsd", solution=i,
+            atoms=atoms("unknown_environment" if i == 2 else "ok" if not shiftpred else "low_support"),
+            posterior=p, log_evidence=le,
+        )
+        for i, s, m, p, le in [(1, "CC", 1.0, 0.8, -3.0), (2, "CCC", 0.5, 0.2, -4.5)]
+    ]
+    if not shiftpred:
+        for c in cands:
+            c.posterior = None
+            c.log_evidence = None
+    return AssignedRanking(
+        total=2, distinct=2, skipped=0, observed={1: 10.0, 2: 20.0}, candidates=cands,
+        order_by="posterior" if shiftpred else "mae",
+    )
+
+
+class _FakeShiftpred:
+    scoring_path = "x"
+    backend = "shiftpred-fast"
+    version = "1.2.0"
+    tier = "fast"
+    model_sha256 = "m"
+    scoring_sha256 = "s"
+    solvent = None
+
+
+def _run_assigned(monkeypatch, tmp_path: Path, shiftpred: bool, fmt: str):
+    import ailsa.cli.lsd as cli
+    import ailsa.ranking.assigned as ra
+
+    predictor = _FakeShiftpred() if shiftpred else object()
+    monkeypatch.setattr(cli, "resolve_c13_predictor", lambda **kw: predictor)
+    monkeypatch.setattr(ra, "rank_assigned", lambda *a, **kw: _fake_assigned(shiftpred))
+    monkeypatch.setattr(cli, "_record_assigned", lambda *a, **kw: None)
+    f = tmp_path / "x.lsd"
+    f.write_text("MULT 1 C 3 3\n")
+    return CliRunner().invoke(lsd, ["rank", "--assigned", str(f), "--format", fmt])
+
+
+def test_assigned_json_shiftpred_fields(monkeypatch, tmp_path: Path) -> None:
+    out = _run_assigned(monkeypatch, tmp_path, True, "json")
+    assert out.exit_code == 0, out.output
+    d = json.loads(out.output)
+    assert d["order_by"] == "posterior" and d["backend"] == "shiftpred-fast"
+    assert d["tier"] == "fast" and d["shiftpred_version"] == "1.2.0"
+    assert d["candidates"][0]["posterior"] == 0.8 and d["candidates"][0]["log_evidence"] == -3.0
+    atom = d["candidates"][0]["atoms"][0]
+    assert {"sigma", "status", "support", "lsd_atom", "observed", "predicted", "error"} <= set(atom)
+    assert len(d["candidates"]) == 2  # a flagged candidate is never hidden
+    for k in ("mode", "total_solutions", "distinct_structures", "skipped", "tolerance",
+              "observed_shifts", "warnings"):
+        assert k in d
+
+
+def test_assigned_json_hose_keeps_old_keys(monkeypatch, tmp_path: Path) -> None:
+    out = _run_assigned(monkeypatch, tmp_path, False, "json")
+    d = json.loads(out.output)
+    assert d["order_by"] == "mae" and "shiftpred_version" not in d and "backend" not in d
+    c = d["candidates"][0]
+    assert "posterior" not in c and "log_evidence" not in c
+    assert set(c["atoms"][0]) == {"lsd_atom", "observed", "predicted", "error"}
+
+
+def test_assigned_text_order_basis_and_flags(monkeypatch, tmp_path: Path) -> None:
+    out = _run_assigned(monkeypatch, tmp_path, True, "text")
+    assert out.exit_code == 0, out.output
+    assert "ordered by shiftpred posterior (fast tier)" in out.output
+    assert "posterior" in out.output and "1 ok, 1 low support" in out.output
+    assert "CCC" in out.output
+    out = _run_assigned(monkeypatch, tmp_path, False, "text")
+    assert "ordered by MAE (HOSE backend)" in out.output
