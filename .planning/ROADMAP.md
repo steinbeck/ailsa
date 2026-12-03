@@ -553,7 +553,7 @@ Plans:
 
 ### Phase 108.1: Licence-clean 13C shifts with shiftpred (INSERTED)
 
-**Goal:** AILSA's 13C prediction no longer rests on commercially predicted values: candidate ranking uses shiftpred (the owner's licence-clean predictor, `~/Dropbox/develop/shiftprediction`, hand-over `docs/HANDOVER_AILSA.md`), and the reference DB's COCONUT shifts and HOSE statistics are rebuilt from the existing shiftpred COCONUT predictions (faulon-ng, Draco `/work/jo35caz/faulon-ng/srcdata/shiftpred_coconut.sdf.gz`) — each step measured against the current values on AILSA's own data (ranking, dereplication), including the known weaknesses (E/Z, diastereomers, environments 5–15 ppm off); then figshare version 5 with the version paragraph that v4 lacks. Inserted 2026-12-02 on the owner's decision.
+**Goal:** AILSA's 13C prediction no longer rests on commercially predicted values: candidate ranking uses shiftpred (the owner's licence-clean predictor, `~/Dropbox/develop/shiftprediction`, hand-over `docs/HANDOVER_AILSA.md`), and the reference DB's COCONUT shifts and HOSE statistics are rebuilt from shiftpred predictions recomputed over all COCONUT structures on Draco (shiftpred 1.2.0, accurate tier, with per-carbon uncertainty; the earlier faulon-ng file `draco:/work/jo35caz/faulon-ng/srcdata/shiftpred_coconut.sdf.gz` serves only as a cross-check — CONTEXT D-08) — each step measured against the current values on AILSA's own data (ranking, dereplication), including the known weaknesses (E/Z, diastereomers, environments 5–15 ppm off); then figshare version 5 with the version paragraph that v4 lacks. Inserted 2026-12-02 on the owner's decision.
 **Requirements**: SHIFT-01, SHIFT-02, SHIFT-03, SHIFT-04, SHIFT-05
 **Depends on:** Phase 108
 **Success Criteria** (what must be TRUE):
@@ -563,10 +563,56 @@ Plans:
   3. The reference DB on the compute host carries shiftpred COCONUT shifts with sigma, status and recorded provenance, and detection statistics rebuilt from them (variant chosen by measurement).
   4. A measurement report compares old and new on the benchmark candidate sets, the 142-set cross-check and dereplication, including stereo ties and the known weaknesses; regressions have follow-up todos.
   5. Upload packages with record texts are ready for figshare version 5 and the standalone Zenodo shift dataset; docs and source credits are updated; only the owner's uploads and the push remain.
-**Plans:** 0 plans
+**Plans:** 18 plans in 10 waves (planned 2026-12-03)
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 108.1 to break down)
+**Wave 1**
+
+- [ ] 108.1-01-PLAN.md — shiftpred 1.2.0 installed on both hosts and pinned; backend module; resolver default shiftpred fast, HOSE only by option, no fallback; `--backend`/`--solvent` on predict c13 and lsd rank
+- [ ] 108.1-02-PLAN.md — Draco: merge script and Slurm jobs; env from tag v1.2.0; smoke run with cross-check; full accurate-tier COCONUT array + merge submitted
+- [ ] 108.1-03-PLAN.md — dereplication: deterministic stereo ties, tie groups, compounds without shifts counted; run inventory helper and dereplication measurement script
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 108.1-04-PLAN.md — derived-SDF consumers: shift import with sigma/status/support and provenance on a DB copy, hose_stats variants (all / well-supported), Zenodo export script
+- [ ] 108.1-05-PLAN.md — ranking ordered by shiftpred's posterior (assigned, nearest-line, case rank); MAE and old fields kept
+- [ ] 108.1-06-PLAN.md — `ailsa check` and parity report shiftpred (version, tier, model checksums)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 108.1-07-PLAN.md — Sheldon: Draco output transferred, new shifts on a DB copy, both hose_stats builds and the dataset export started
+- [ ] 108.1-08-PLAN.md — ranking CLI output (posterior, sigma, status, order basis) and run-record schema
+- [ ] 108.1-09-PLAN.md — measurement harness: re-rank driver (compute host), local grader with statistics and MAE distribution, 142-set anonymiser, DB measurement script
+- [ ] 108.1-12-PLAN.md — docs and metadata: new source credit, shiftpred install and readiness docs, benchmark statement, deck, outside-face check
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 108.1-10-PLAN.md — re-ranking of all 256 benchmark runs (old, fast, accurate, solvent arm) and the 142-set cross-check on Sheldon, after a positive control
+- [ ] 108.1-11-PLAN.md — skill text: posterior order and new fields (thresholds untouched), credit, manifest
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 108.1-13-PLAN.md — DB-dependent measurements on Sheldon: detection variants, moved environments, HOSE error, stereo families, dereplication old vs new, new-HOSE ranking arms
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 108.1-14-PLAN.md — local grading, measurement report, variant decision, Phase 109 MAE artefact, regression todos, BENCHMARK.md section, paper-lane file
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 108.1-15-PLAN.md — version-5 DB live on Sheldon (old kept) and on vitus; figshare zip staged
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 108.1-16-PLAN.md — Zenodo and figshare packages with record texts, md5 pin, DB numbers in the docs
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 108.1-17-PLAN.md — phase gate: suite/ruff/mypy, hosegen- and shiftpred-blocked sweeps, `ailsa check` both hosts, parity without waivers, push-range dry run
+
+**Wave 10** *(final: owner actions)*
+
+- [ ] 108.1-18-PLAN.md — owner uploads Zenodo dataset and figshare version 5 (human action); API checks, download pin, DOI into docs, real download, final gate and parity, push range ready
 
 #### Phase 109: Rework the CASE workflow
 
