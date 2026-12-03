@@ -221,6 +221,97 @@ def test_real_fast_tier_prefers_matching_isomer(
     assert ranking.candidates[0].posterior > 0.5
 
 
+# Same shifts as BUTANONE_LSD, but atoms 1 and 4 swap their H counts (another family's run)
+BUTANONE_LSD_SWAPPED_H = """\
+MULT 1 C 3 2 ; 29.4 CH2
+MULT 2 C 2 0 ; 209.3 C=O
+MULT 3 O 2 0 ; carbonyl O
+MULT 4 C 3 3 ; 36.9 CH3
+MULT 5 C 3 3 ; 7.9 CH3
+"""
+
+
+def setup_two_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, smiles: list[str]
+) -> tuple[Path, Path]:
+    """Two LSD inputs that differ only in H counts; both runs yield the same structures."""
+    first, second = tmp_path / "family_a.lsd", tmp_path / "family_b.lsd"
+    first.write_text(BUTANONE_LSD)
+    second.write_text(BUTANONE_LSD_SWAPPED_H)
+    for f in (first, second):
+        f.with_suffix(".sol").write_text("")
+    graphs = [graph_from_smiles(s, i) for i, s in enumerate(smiles, start=1)]
+    monkeypatch.setattr(
+        LSDSolutionAnalyzer, "parse_sol_file", staticmethod(lambda _p: graphs)
+    )
+    return first, second
+
+
+@requires_shiftpred
+def test_assigned_multi_file_posterior_independent_of_file_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = setup_two_runs(tmp_path, monkeypatch, ["CC(=O)CC", "CCCC=O", "CC(C)C=O"])
+    pred = StubGraphPredictor(fast_scoring_path())
+    ab = rank_assigned([first, second], pred)
+    ba = rank_assigned([second, first], pred)
+    assert ab.order_by == ba.order_by == "posterior"
+    assert [c.smiles for c in ab.candidates] == [c.smiles for c in ba.candidates]
+    assert [c.posterior for c in ab.candidates] == [c.posterior for c in ba.candidates]
+    assert [c.log_evidence for c in ab.candidates] == [c.log_evidence for c in ba.candidates]
+    assert ab.observed == ba.observed == {1: 29.4, 2: 209.3, 4: 36.9, 5: 7.9}
+
+
+@requires_shiftpred
+def test_assigned_disputed_h_count_gives_no_h(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = setup_two_runs(tmp_path, monkeypatch, ["CC(=O)CC", "CCCC=O"])
+    seen: list[list[tuple[float, int | None]]] = []
+    real_score = posterior.score
+
+    def spy(peaks: Any, cands: Any, params: Any) -> tuple[list[float], list[float]]:
+        seen.append(list(peaks))
+        return real_score(peaks, cands, params)
+
+    import ailsa.ranking.assigned as assigned_mod
+
+    monkeypatch.setattr(assigned_mod, "score", spy)
+    rank_assigned([first, second], StubGraphPredictor(fast_scoring_path()))
+    # atoms 1 and 4 disagree between the files; atoms 2 and 5 agree
+    assert seen == [[(29.4, None), (209.3, 0), (36.9, None), (7.9, 3)]]
+
+
+@requires_shiftpred
+def test_assigned_disputed_shift_is_averaged_and_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = setup_two_runs(tmp_path, monkeypatch, ["CC(=O)CC", "CCCC=O"])
+    second.write_text(BUTANONE_LSD.replace("29.4 CH3", "29.6 CH3"))
+    pred = StubGraphPredictor(fast_scoring_path())
+    ab = rank_assigned([first, second], pred)
+    ba = rank_assigned([second, first], pred)
+    assert ab.observed[1] == ba.observed[1] == pytest.approx(29.5)
+    assert any("LSD atom 1" in w and "29.4" in w and "29.6" in w for w in ab.warnings)
+    assert [c.log_evidence for c in ab.candidates] == [c.log_evidence for c in ba.candidates]
+
+
+@requires_shiftpred
+def test_assigned_non_carbon_shix_is_no_peak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lsd_file = setup_run(tmp_path, monkeypatch, ["CC(=O)CC", "CCCC=O"])
+    plain = rank_assigned([lsd_file], StubGraphPredictor(fast_scoring_path()))
+    shix = "".join(f"SHIX {n} {s}\n" for n, s in plain.observed.items()) + "SHIX 3 120.0\n"
+    lsd_file.write_text(BUTANONE_LSD + shix)
+    with_o = rank_assigned([lsd_file], StubGraphPredictor(fast_scoring_path()))
+    assert 3 not in with_o.observed
+    assert with_o.observed == plain.observed
+    assert [c.log_evidence for c in with_o.candidates] == [
+        c.log_evidence for c in plain.candidates
+    ]
+
+
 # ------------------------------------------------------------------ nearest-line ranker
 
 

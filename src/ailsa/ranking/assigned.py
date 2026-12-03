@@ -149,6 +149,10 @@ def rank_assigned(
 ) -> AssignedRanking:
     """Rank the solutions of one or more LSD runs; each run's ``.sol`` lies next to its input.
 
+    With several inputs (per-family runs) the posterior uses one peak list of the carbons of
+    all inputs, independent of their order: a peak keeps its H count only when every input
+    agrees on it, and a shift the inputs disagree on is averaged (with a warning).
+
     Raises ValueError when an input names no observed shifts, FileNotFoundError when a
     ``.sol`` file is missing.
     """
@@ -160,13 +164,21 @@ def rank_assigned(
     predicted: dict[str, PredictionResult] = {}
     by_position: dict[str, dict[int, dict[str, Any]]] = {}
     terms: dict[str, list[CarbonTerm] | None] = {}
-    observed_all: dict[int, float] = {}
-    peak_h: dict[int, int | None] = {}
+    # Observed carbons over all inputs, collected as sets so that the merged peak list does
+    # not depend on the order of the files: per-family runs differ exactly in the H counts.
+    shifts_seen: dict[int, set[float]] = {}
+    peak_h_seen: dict[int, set[int | None]] = {}
     warnings: list[str] = []
     total = skipped = 0
     for lsd_file in lsd_files:
         text = lsd_file.read_text(errors="replace")
-        observed = observed_shifts(text)
+        mult = _mult_atoms(text)
+        # a SHIX line of another element is not a 13C peak
+        observed = {
+            n: s
+            for n, s in observed_shifts(text).items()
+            if mult.get(n, ("C", None))[0].upper() == "C"
+        }
         if not observed:
             raise ValueError(
                 f"{lsd_file}: no observed 13C shifts (write SHIX lines, or the shift first in "
@@ -177,10 +189,9 @@ def rank_assigned(
                 f"{lsd_file.name}: no DUPL 1, so LSD kept only one atom assignment per structure; "
                 "add DUPL 1 to compare every assignment"
             )
-        observed_all.update(observed)
-        mult = _mult_atoms(text)
-        for n in observed:
-            peak_h[n] = mult[n][1] if n in mult else None
+        for n, shift in observed.items():
+            shifts_seen.setdefault(n, set()).add(shift)
+            peak_h_seen.setdefault(n, set()).add(mult[n][1] if n in mult else None)
         sol = lsd_file.with_suffix(".sol")
         if not sol.exists():
             raise FileNotFoundError(f"{sol} not found (run LSD on {lsd_file.name} first)")
@@ -280,9 +291,27 @@ def rank_assigned(
                     "mapping_status": status,
                     "basis": basis,
                 }
+    observed_all: dict[int, float] = {}
+    peak_h: dict[int, int | None] = {}
+    for n in sorted(shifts_seen):
+        shifts = shifts_seen[n]
+        hs = peak_h_seen[n]
+        if len(shifts) > 1:
+            warnings.append(
+                f"LSD atom {n}: the inputs give different observed shifts "
+                f"({', '.join(f'{s:g}' for s in sorted(shifts))}); the posterior uses their mean "
+                "and no H count for this peak"
+            )
+        observed_all[n] = (
+            next(iter(shifts)) if len(shifts) == 1 else round(sum(shifts) / len(shifts), 4)
+        )
+        # One H count only where every input agrees on it (and on the shift); otherwise None,
+        # which sends every candidate through the same assignment instead of favouring the
+        # family whose file happened to come last.
+        peak_h[n] = next(iter(hs)) if len(hs) == 1 and len(shifts) == 1 else None
     if use_graph and best:
         keys = list(best)
-        peaks = [(observed_all[n], peak_h.get(n)) for n in sorted(observed_all)]
+        peaks = [(observed_all[n], peak_h[n]) for n in sorted(observed_all)]
         post, loge = score(peaks, [terms[k] for k in keys], params)
         for k, p_, le in zip(keys, post, loge, strict=True):
             best[k].posterior = round(p_, 6)
