@@ -25,7 +25,7 @@ A single SQLite database (~2.8 GB uncompressed, ~830 MB compressed, DOI 10.6084/
 integrates 928,443 compounds from COCONUT and NMRShiftDB with 13C chemical shift assignments and
 7.9 million precomputed HOSE-code shift statistics used for structure ranking.
 The 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts.
-COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0.
+COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 Generated data
 For each CASE run, AILSA produces machine-readable peak lists, statistically derived structural

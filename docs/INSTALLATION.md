@@ -136,6 +136,28 @@ pip install git+https://github.com/Ratsemaat/HOSE_code_generator.git --no-deps
 
 The `--no-deps` flag skips the broken `xmlrunner` dependency, which is only needed for running hosegen's own tests, not for HOSE code generation. The prediction features work correctly without it.
 
+### shiftpred (shift predictor)
+
+Prediction and ranking use shiftpred 1.2.0, installed from its git tag. The fast tier
+(default, numpy only):
+
+```bash
+uv pip install "shiftpred[rdkit] @ git+https://github.com/steinbeck/shiftpred@v1.2.0"
+# or: pip install "shiftpred[rdkit] @ git+https://github.com/steinbeck/shiftpred@v1.2.0"
+```
+
+The optional accurate tier needs torch; on Linux use the CPU index:
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+`ailsa predict c13 --backend shiftpred-fast|shiftpred-accurate|hose` selects the predictor
+(`--solvent` sets the solvent); fast is the default and HOSE is used only on request.
+There is no silent fallback: without shiftpred the command stops with a message and a fix
+line. `ailsa check` has two items for it, `shiftpred` (required) and `shiftpred-accurate`
+(optional, WARN only). shiftpred was trained on open measured data (nmrshiftdb2 and NMRexp).
+
 ### Checking Availability
 
 You can check if HOSE code prediction is available:
@@ -237,14 +259,16 @@ ailsa check                              # overall readiness, must exit 0
 ```
 
 The download resolves the latest file through the public figshare API and verifies the
-archive's md5 against figshare's checksum before extracting. COCONUT 13C shifts: from
+archive's md5 against figshare's checksum before extracting. COCONUT structures: from
 J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449),
-CC BY 4.0 — predicted, not measured.
+CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier,
+https://github.com/steinbeck/shiftpred), not measured.
 
-`ailsa check` reports every prerequisite (LSD and outlsd, rdkit, hosegen, reference DB and its
-detection data, fragment DB, installed skill) as OK, WARN or FAIL and exits non-zero on any
-FAIL. Prediction still falls back to a small bundled HOSE table when no reference DB is found,
-but `ailsa check` then fails. See [SERVER_BOOTSTRAP.md](SERVER_BOOTSTRAP.md) for what each
+`ailsa check` reports every prerequisite (LSD and outlsd, rdkit, hosegen, shiftpred and its
+optional accurate tier, reference DB and its detection data, fragment DB, installed skill)
+as OK, WARN or FAIL and exits non-zero on any FAIL. Prediction and ranking use shiftpred;
+without it they stop with a message and a fix line. The HOSE tables (reference DB or the
+bundled JSON) are used only with `--backend hose`. See [SERVER_BOOTSTRAP.md](SERVER_BOOTSTRAP.md) for what each
 item means, the fragment database (no public download; `LUCY_FRAGMENTS_DATABASE`) and
 `ailsa database generate-bond-pairs --db <file>` for DB copies with empty bond-pair statistics.
 
@@ -253,7 +277,7 @@ item means, the fragment database (no public download; `LUCY_FRAGMENTS_DATABASE`
 | Source | Figshare, DOI [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
 | Default path | `data/reference/ailsa-derep.db` |
 | Contents | 928,443 compounds (COCONUT: 895,099 with predicted 13C shifts; NMRShiftDB: 33,344 with experimental 13C shifts), 7.9M HOSE statistics |
-| COCONUT shift source | COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0 — predicted, not measured |
+| COCONUT sources | COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier), not measured |
 
 Statistical detection (`ailsa detect …`, used by the NMR-chemist agent) needs the
 full reference database with the **current schema**: with a database file on an

@@ -58,6 +58,27 @@ uv pip install "git+https://github.com/Ratsemaat/HOSE_code_generator.git" --no-d
 # (or: pip install ... --no-deps  in a plain venv)
 ```
 
+### Shift predictor: shiftpred (required for prediction and ranking)
+
+Prediction and ranking use shiftpred 1.2.0, pinned to its git tag. The default fast tier
+needs only numpy:
+
+```bash
+uv pip install "shiftpred[rdkit] @ git+https://github.com/steinbeck/shiftpred@v1.2.0"
+# (or the same requirement with pip in a plain venv)
+```
+
+The optional accurate tier needs torch; on Linux take the CPU build:
+
+```bash
+uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+`--backend shiftpred-fast` (default), `--backend shiftpred-accurate` and `--backend hose`
+select the predictor. There is no silent fallback: if shiftpred is missing, the command
+stops with a message and a fix line. `ailsa check` reports two items: `shiftpred`
+(required) and `shiftpred-accurate` (optional, WARN only).
+
 ### Expose `ailsa` on PATH (required for CASE runs)
 
 A CASE run starts from an NMR **data dir outside this repo**, with the venv **not
@@ -116,7 +137,7 @@ The download resolves the latest file through the public figshare API and checks
 archive's md5 against figshare's checksum before extracting; a mismatch aborts without
 extracting anything.
 
-The 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0.
+The 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 Statistical detection (`ailsa detect …`) needs the full reference database with the
 **current schema**. Check the "Schema version" line of `ailsa database info` on the
@@ -126,9 +147,10 @@ data, even though prediction and ranking still work from the same file.
 `DatabaseFinder` only finds `data/reference/ailsa-derep.db` when the CWD is the repo.
 A CASE run starts from a data dir, so link the DB into `~/.local/share/ailsa/`, which
 `DatabaseFinder` searches from any working directory. **Without this, CASE silently
-uses a tiny bundled HOSE table (~11 matches) instead of the full 928k-compound DB.**
-Prediction still falls back to that bundled table, but `ailsa check` fails when no
-reference DB is found, so the gap no longer goes unnoticed:
+has no reference DB for dereplication and detection data.** Prediction and ranking use
+shiftpred (section 1, "Shift predictor"); without it they stop with a message and a fix line, never a silent
+fallback. The HOSE tables (reference DB or the bundled JSON) are used only with
+`--backend hose`. `ailsa check` fails when no reference DB is found, so the gap does not go unnoticed:
 
 ```bash
 mkdir -p ~/.local/share/ailsa
@@ -209,7 +231,8 @@ ailsa check            # add --format json for machine-readable output
 ```
 
 Each line is OK, WARN or FAIL; only FAIL changes the exit code. A FAIL names its fix:
-`lsd`/`outlsd` missing means PATH (§2); `rdkit`/`hosegen` means the environment (§1);
+`lsd`/`outlsd` missing means PATH (§2); `rdkit`/`hosegen`/`shiftpred` means the environment (§1);
+`shiftpred-accurate` is only a WARN (optional torch tier);
 `reference-db` means §3 (download, link into `~/.local/share/ailsa/`); a failing
 `detection-*-data` line means an old-schema DB (re-download) or an empty `bond_pair_stats`
 (`generate-bond-pairs`, §3); `fragment-db` means the fragment database section in §3;
@@ -218,7 +241,7 @@ Each line is OK, WARN or FAIL; only FAIL changes the exit code. A FAIL names its
 
 Then confirm they also work **from outside the repo** — a CASE run never starts in the
 repo, so this is what actually exercises the `~/.local/bin` and `~/.local/share/ailsa`
-symlinks from §1–§3 (`predict` here must report the full DB, not a ~11-match fallback):
+symlinks from §1–§3:
 
 ```bash
 ( cd /tmp && ailsa --version && ailsa lsd check && ailsa predict c13 "CCO" --format json >/dev/null && echo "OK: discoverable from any dir" )

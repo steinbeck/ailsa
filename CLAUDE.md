@@ -95,12 +95,13 @@ The pre-built SQLite database powers **both** dereplication (formula-indexed com
 |----------|-------|
 | **DOI** | [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
 | **Compounds** | 928,443 (COCONUT 895,099 with predicted 13C shifts + NMRShiftDB 33,344 with experimental 13C shifts) |
-| **COCONUT shift source** | COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0 — predicted, not measured |
-| **HOSE Statistics** | 7.9M entries for 13C prediction |
+| **COCONUT sources** | COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured |
+| **HOSE Statistics** | rebuilt from the shiftpred values (shipped variant, all values or well-supported only, is recorded in schema_meta `hose_stats_variant`; counts follow with figshare version 5) |
+| **Standalone shift dataset** | doi:ZENODO_SHIFT_DOI (CC BY 4.0) |
 | **Formulas** | 111,493 unique |
 | **Size** | ~1.07 GB download, ~4.0 GB uncompressed (version 4, 2026-12-01: adds hybridisation/neighbour/ring counts per HOSE code and the bond-pair table) |
 
-Every text that describes this database (README, `docs/`, the deck, the figshare/Zenodo metadata in `scripts/`) carries this source credit — keep it when editing them.
+Every text that describes this database (README, `docs/`, the deck, the figshare/Zenodo metadata in `scripts/`) carries this source credit (COCONUT structures from Nuzillard's Zenodo dataset, CC BY 4.0; COCONUT 13C shifts predicted with shiftpred 1.2.0, not measured) — keep it when editing them.
 
 ---
 
