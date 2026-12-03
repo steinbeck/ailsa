@@ -1014,7 +1014,7 @@ class TestResolveC13Predictor:
         monkeypatch.setattr(
             DatabaseFinder, "find_hose_database", staticmethod(lambda: temp_db)
         )
-        predictor = resolve_c13_predictor()
+        predictor = resolve_c13_predictor(backend="hose")
 
         assert isinstance(predictor.lookup, DatabaseHOSELookup)
 
@@ -1036,7 +1036,7 @@ class TestResolveC13Predictor:
         )
 
         with pytest.raises(Exception, match="ailsa database download"):
-            resolve_c13_predictor()
+            resolve_c13_predictor(backend="hose")
 
     @requires_hosegen
     def test_resolve_propagates_max_radius(self, temp_db):
@@ -1093,6 +1093,7 @@ class TestRankCLIBackendWiring:
                 "lsd", "rank", str(smiles_file),
                 "--shifts", "60.0,15.0",
                 "--db", str(temp_db),
+                "--backend", "hose",
                 "--format", "json",
             ],
         )
@@ -1119,6 +1120,7 @@ class TestRankCLIBackendWiring:
                 "lsd", "rank", str(smiles_file),
                 "--shifts", "60.0,15.0",
                 "--table", str(table_path),
+                "--backend", "hose",
                 "--format", "json",
             ],
         )
@@ -1142,6 +1144,7 @@ class TestRankCLIBackendWiring:
             [
                 "lsd", "rank", str(smiles_file),
                 "--shifts", "60.0,15.0",
+                "--backend", "hose",
                 "--format", "json",
             ],
         )
@@ -1160,6 +1163,7 @@ class TestRankCLIBackendWiring:
                 "lsd", "rank", str(smiles_file),
                 "--shifts", "60.0,15.0",
                 "--db", str(temp_db),
+                "--backend", "hose",
                 "--max-radius", "4",
                 "--format", "json",
             ],
@@ -1184,7 +1188,7 @@ class TestRankCLIBackendWiring:
 
         result = cli_runner.invoke(
             cli,
-            ["predict", "c13", "CCO", "--db", str(temp_db), "--format", "json"],
+            ["predict", "c13", "CCO", "--db", str(temp_db), "--backend", "hose", "--format", "json"],
         )
         assert result.exit_code == 0, result.output
         data = json.loads(result.output)

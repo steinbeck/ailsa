@@ -138,3 +138,114 @@ def test_backend_info_fields() -> None:
     info = sb.backend_info(ShiftpredPredictor("fast"))
     assert info["backend"] == "shiftpred-fast" and info["version"] == "1.2.0"
     assert info["model_sha256"] == sb.MODEL_SHA256["fast/table.spft"]
+
+
+# ---------------------------------------------------------------------------- CLI
+
+BUTANONE_LSD = """\
+MULT 1 C 3 3 ; 29.4 CH3
+MULT 2 C 2 0 ; 209.3 C=O
+MULT 3 C 3 2 ; 36.9 CH2
+MULT 4 C 3 3 ; 7.9 CH3
+MULT 5 O 2 0 ; carbonyl O
+HSQC 1 1
+HSQC 3 3
+HSQC 4 4
+BOND 2 5
+DUPL 1
+"""
+
+
+def _invoke(group: Any, args: list[str]) -> Any:
+    from click.testing import CliRunner
+
+    return CliRunner().invoke(group, args)
+
+
+@requires_shiftpred
+def test_cli_predict_default_is_shiftpred_fast() -> None:
+    import json
+
+    from ailsa.cli import cli
+
+    out = _invoke(cli, ["predict", "c13", BUTANONE, "--format", "json"])
+    assert out.exit_code == 0, out.output
+    data = json.loads(out.stdout)
+    assert data["backend"] == "shiftpred-fast" and data["tier"] == "fast"
+    assert data["shiftpred_version"] == "1.2.0"
+    for p in data["predictions"]:
+        assert {"atom_index", "shift", "sigma", "status", "support"} <= set(p)
+
+
+@requires_shiftpred
+def test_cli_predict_text_has_sigma_status_and_summary() -> None:
+    from ailsa.cli import cli
+
+    out = _invoke(cli, ["predict", "c13", BUTANONE])
+    assert out.exit_code == 0, out.output
+    assert "Sigma" in out.stdout and "Status" in out.stdout
+    assert out.stdout.strip().splitlines()[-1].split()[0] == "4"
+
+
+def test_cli_predict_hose_keeps_keys_and_announces_db_table() -> None:
+    import json
+
+    from ailsa.cli import cli
+
+    table = _shipped_table()
+    if table is None:
+        pytest.skip("shipped HOSE table not present")
+    out = _invoke(cli, ["predict", "c13", BUTANONE, "--table", str(table), "--format", "json"])
+    assert out.exit_code == 0, out.output
+    assert out.stderr.count("HOSE backend") == 1
+    first = json.loads(out.stdout)["predictions"][0]
+    assert {"atom_index", "shift", "confidence", "radius_used", "match_count", "std_dev"} <= set(
+        first
+    )
+    explicit = _invoke(
+        cli,
+        ["predict", "c13", BUTANONE, "--backend", "hose", "--table", str(table), "--format",
+         "json"],
+    )
+    assert explicit.exit_code == 0 and "HOSE backend" not in explicit.stderr
+
+
+def test_cli_blocked_shiftpred_exits_1_with_fix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from ailsa.cli import cli
+    from ailsa.cli.lsd import lsd
+
+    monkeypatch.setitem(sys.modules, "shiftpred", None)
+    out = _invoke(cli, ["predict", "c13", "CCO"])
+    assert out.exit_code == 1 and "Fix:" in out.stderr
+    lsd_file = tmp_path / "compound.lsd"
+    lsd_file.write_text(BUTANONE_LSD)
+    out = _invoke(lsd, ["rank", "--assigned", str(lsd_file)])
+    assert out.exit_code == 1 and "Fix:" in out.stderr
+
+
+@requires_shiftpred
+def test_single_path_predict_equals_rank(tmp_path: Path) -> None:
+    """predict c13 and lsd rank --assigned report identical per-carbon shifts."""
+    import json
+
+    from ailsa.cli import cli
+    from ailsa.cli.lsd import lsd
+    from ailsa.lsd import LSDRunner
+
+    if not LSDRunner.is_available():
+        pytest.skip("LSD not installed")
+    lsd_file = tmp_path / "compound.lsd"
+    lsd_file.write_text(BUTANONE_LSD)
+    run = LSDRunner().run_file(lsd_file, output_dir=tmp_path)
+    assert run.solution_count >= 1, run.stderr
+
+    ranked = _invoke(lsd, ["rank", "--assigned", str(lsd_file), "--format", "json"])
+    assert ranked.exit_code == 0, ranked.output
+    cand = json.loads(ranked.stdout)["candidates"][0]
+    pred = _invoke(cli, ["predict", "c13", cand["smiles"], "--format", "json"])
+    assert pred.exit_code == 0, pred.output
+    from_predict = sorted(round(p["shift"], 2) for p in json.loads(pred.stdout)["predictions"])
+    from_rank = sorted(round(a["predicted"], 2) for a in cand["atoms"])
+    assert from_predict == from_rank

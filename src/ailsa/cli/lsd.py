@@ -556,6 +556,8 @@ def _perform_ranking(
     db: str | Path | None = None,
     max_radius: int = 6,
     _record: bool = False,
+    backend: str | None = None,
+    solvent: str | None = None,
 ) -> dict | None:
     """Rank LSD solutions by 13C spectrum similarity.
 
@@ -613,7 +615,9 @@ def _perform_ranking(
     # table -> auto-detect DB -> auto-detect JSON table) lives only in
     # resolve_c13_predictor, so this path is identical to predict c13.
     try:
-        predictor = resolve_c13_predictor(db=db, table=table, max_radius=max_radius)
+        predictor = resolve_c13_predictor(
+            db=db, table=table, max_radius=max_radius, backend=backend, solvent=solvent
+        )
     except Exception as e:
         click.echo(f"Error: {e}", err=True)
         raise SystemExit(1)
@@ -967,6 +971,8 @@ def _rank_assigned_cli(
     table: str | None,
     max_radius: int,
     output_format: str,
+    backend: str | None = None,
+    solvent: str | None = None,
 ) -> None:
     """Atom-by-atom ranking for ``ailsa lsd rank --assigned``."""
     from dataclasses import asdict
@@ -974,9 +980,11 @@ def _rank_assigned_cli(
     from ailsa.ranking.assigned import rank_assigned
 
     try:
-        predictor = resolve_c13_predictor(db=db, table=table, max_radius=max_radius)
+        predictor = resolve_c13_predictor(
+            db=db, table=table, max_radius=max_radius, backend=backend, solvent=solvent
+        )
         result = rank_assigned([Path(f) for f in lsd_files], predictor, tolerance=tolerance)
-    except (ValueError, FileNotFoundError) as e:
+    except (ValueError, FileNotFoundError, RuntimeError) as e:
         click.echo(f"Error: {e}", err=True)
         raise SystemExit(1) from None
     ranking_id = _record_assigned(lsd_files, result, tolerance, predictor)
@@ -1063,7 +1071,20 @@ def _rank_assigned_cli(
     type=int,
     default=6,
     help="Maximum HOSE radius (default 6; must match predict c13 for "
-    "identical predictions).",
+    "identical predictions). HOSE backend only.",
+)
+@click.option(
+    "--backend",
+    type=click.Choice(["shiftpred-fast", "shiftpred-accurate", "hose"]),
+    default=None,
+    help="Shift predictor: default shiftpred-fast; hose is for comparisons and is "
+    "never chosen automatically (--db/--table alone select it, announced on stderr).",
+)
+@click.option(
+    "--solvent",
+    type=str,
+    default=None,
+    help="Solvent for the accurate tier (default: unknown).",
 )
 @click.option(
     "--format",
@@ -1082,6 +1103,8 @@ def lsd_rank(
     db: str | None,
     table: str | None,
     max_radius: int,
+    backend: str | None,
+    solvent: str | None,
     output_format: str,
 ) -> None:
     """Rank LSD solutions by 13C spectrum similarity.
@@ -1092,9 +1115,10 @@ def lsd_rank(
     Provide experimental shifts via --spectrum (Bruker 13C directory) or
     --shifts (comma-separated ppm values).
 
-    Backend priority mirrors ``ailsa predict c13`` (RANK-01): explicit --db,
-    then explicit --table, then auto-detect the SQLite DB, then auto-detect
-    the shipped JSON table.
+    The predictor is resolved exactly as for ``ailsa predict c13`` (RANK-01):
+    shiftpred fast tier by default, --backend shiftpred-accurate for the accurate
+    tier, --backend hose (or --db/--table alone) for the HOSE ladder. If the
+    chosen shiftpred tier is unusable the command stops; it never falls back.
 
     Examples:
 
@@ -1111,8 +1135,16 @@ def lsd_rank(
 
       ailsa lsd rank --assigned iteration_05/compound.lsd
     """
+    if backend is None and (db or table):
+        click.echo(
+            "Note: using the HOSE backend because --db/--table was given "
+            "(add --backend to choose explicitly).",
+            err=True,
+        )
     if assigned:
-        _rank_assigned_cli(assigned, top, tolerance, db, table, max_radius, output_format)
+        _rank_assigned_cli(
+            assigned, top, tolerance, db, table, max_radius, output_format, backend, solvent
+        )
         return
     if smiles_file is None:
         click.echo("Error: Provide SMILES_FILE (or --assigned LSD_FILE)", err=True)
@@ -1162,6 +1194,8 @@ def lsd_rank(
         db=db,
         max_radius=max_radius,
         _record=True,
+        backend=backend,
+        solvent=solvent,
     )
 
 

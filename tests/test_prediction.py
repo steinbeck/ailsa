@@ -713,7 +713,7 @@ class TestCLIPredictWithDatabase:
         from ailsa.cli import cli
 
         result = cli_runner.invoke(
-            cli, ["predict", "c13", "CC", "--db", str(temp_db_for_cli)]
+            cli, ["predict", "c13", "CC", "--db", str(temp_db_for_cli), "--backend", "hose"]
         )
         # May not find matches but should not error
         assert result.exit_code == 0
@@ -726,7 +726,7 @@ class TestCLIPredictWithDatabase:
         import json as json_module
 
         result = cli_runner.invoke(
-            cli, ["predict", "c13", "CC", "--db", str(temp_db_for_cli), "--format", "json"]
+            cli, ["predict", "c13", "CC", "--db", str(temp_db_for_cli), "--backend", "hose", "--format", "json"]
         )
         assert result.exit_code == 0
 

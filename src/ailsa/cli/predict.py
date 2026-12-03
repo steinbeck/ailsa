@@ -2,11 +2,14 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import click
 
 from ailsa.database import DatabaseFinder
 from ailsa.prediction import HOSELookupTable
+from ailsa.prediction.models import PredictionResult
+from ailsa.prediction.predictor import C13Predictor
 from ailsa.prediction.resolver import resolve_c13_predictor
 
 
@@ -40,6 +43,19 @@ def predict() -> None:
     help="Maximum HOSE radius (default: 6).",
 )
 @click.option(
+    "--backend",
+    type=click.Choice(["shiftpred-fast", "shiftpred-accurate", "hose"]),
+    default=None,
+    help="Shift predictor: default shiftpred-fast; hose is for comparisons and is "
+    "never chosen automatically.",
+)
+@click.option(
+    "--solvent",
+    type=str,
+    default=None,
+    help="Solvent for the accurate tier (default: unknown; see shiftpred D-004 conventions).",
+)
+@click.option(
     "--format",
     "output_format",
     type=click.Choice(["text", "json"]),
@@ -51,36 +67,49 @@ def predict_c13(
     db: str | None,
     table: str | None,
     max_radius: int,
+    backend: str | None,
+    solvent: str | None,
     output_format: str,
 ) -> None:
     """Predict 13C NMR chemical shifts for a molecule.
 
     SMILES is the molecular structure in SMILES format.
 
-    Predicts chemical shifts using HOSE code lookup against a reference database.
-    Falls back to shorter HOSE radii when exact matches aren't found.
-
-    Backend priority:
-    1. Explicit --db option
-    2. Explicit --table option
-    3. Auto-detect database in default locations
-    4. Auto-detect JSON table in default locations
+    Uses shiftpred (fast tier) by default; --backend shiftpred-accurate selects the
+    accurate tier, --backend hose the HOSE-code lookup (also selected by --db/--table
+    alone, announced on stderr). If shiftpred is unusable the command stops with a
+    Fix line; it never falls back to another predictor.
 
     Example:
 
         ailsa predict c13 "CC(C)Cc1ccc(cc1)C(C)C(=O)O"
     """
-    # Resolve the predictor through the SHARED backend ladder (RANK-01) so
-    # `ailsa predict c13` and `ailsa lsd rank` use literally the same code path
-    # (explicit --db -> explicit --table -> auto-detect DB -> auto-detect JSON).
+    # Resolve the predictor through the SHARED resolver (RANK-01) so
+    # `ailsa predict c13` and `ailsa lsd rank` use literally the same code path.
+    if backend is None and (db or table):
+        click.echo(
+            "Note: using the HOSE backend because --db/--table was given "
+            "(add --backend to choose explicitly).",
+            err=True,
+        )
     try:
-        predictor = resolve_c13_predictor(db=db, table=table, max_radius=max_radius)
+        predictor = resolve_c13_predictor(
+            db=db, table=table, max_radius=max_radius, backend=backend, solvent=solvent
+        )
     except Exception as e:
         click.echo(f"Error: {e}", err=True)
         raise SystemExit(1)
 
     # Predict
-    result = predictor.predict_from_smiles(smiles)
+    try:
+        result = predictor.predict_from_smiles(smiles)
+    except ValueError as e:
+        click.echo(f"Error: {e}", err=True)
+        raise SystemExit(1)
+
+    if not isinstance(predictor, C13Predictor):
+        _echo_shiftpred(predictor, result, output_format)
+        return
 
     if output_format == "json":
         data = {
@@ -95,7 +124,7 @@ def predict_c13(
                     "confidence": p.confidence,
                     "radius_used": p.radius_used,
                     "match_count": p.match_count,
-                    "std_dev": round(p.std_dev, 2),
+                    "std_dev": round(p.std_dev, 2) if p.std_dev is not None else None,
                     "min_shift": p.min_shift,
                     "max_shift": p.max_shift,
                     "hose_code": p.hose_code,
@@ -106,6 +135,52 @@ def predict_c13(
         click.echo(json.dumps(data, indent=2))
     else:
         click.echo(result.summary())
+
+
+def _echo_shiftpred(predictor: Any, result: PredictionResult, output_format: str) -> None:
+    """Print a shiftpred result: sigma, status and support per carbon (no invented confidence)."""
+    from ailsa.prediction.shiftpred_backend import backend_info
+
+    info = backend_info(predictor)
+    preds = result.get_shifts_sorted()
+    if output_format == "json":
+        data = {
+            "smiles": result.smiles,
+            "backend": info["backend"],
+            "tier": info["tier"],
+            "shiftpred_version": info["version"],
+            "solvent": info["solvent"],
+            "carbon_count": result.carbon_count,
+            "success_count": result.success_count,
+            "success_rate": result.success_rate,
+            "predictions": [
+                {
+                    "atom_index": p.atom_index,
+                    "shift": p.shift,
+                    "sigma": p.sigma,
+                    "status": p.status,
+                    "support": p.support,
+                }
+                for p in preds
+            ],
+        }
+        click.echo(json.dumps(data, indent=2))
+        return
+    click.echo(f"13C shift predictions for: {result.smiles}")
+    click.echo(f"Backend: {info['backend']} (shiftpred {info['version']})")
+    click.echo("")
+    click.echo("Atom  Shift (ppm)  Sigma (ppm)  Support  Status")
+    click.echo("-" * 55)
+    counts: dict[str, int] = {}
+    for p in preds:
+        status = p.status or "unknown"
+        counts[status] = counts.get(status, 0) + 1
+        click.echo(
+            f"C{p.atom_index:<4} {p.shift:>10.2f}  {p.sigma or 0.0:>11.2f}  "
+            f"{p.support if p.support is not None else '-':>7}  {status}"
+        )
+    click.echo("")
+    click.echo(", ".join(f"{n} {k}" for k, n in sorted(counts.items(), key=lambda kv: -kv[1])))
 
 
 @predict.command("build-table")
