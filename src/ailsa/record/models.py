@@ -468,6 +468,10 @@ class AtomBasis(BaseModel):
     min_shift: float | None = None
     max_shift: float | None = None
     confidence: str | None = None
+    # shiftpred basis (instead of the HOSE fields)
+    sigma: float | None = None
+    status: str | None = None
+    support: int | None = None
 
 
 class CandidateAtom(BaseModel):
@@ -512,6 +516,8 @@ class Candidate(BaseModel):
     carbons: int | None = None
     max_error: float | None = None
     worst_atom: int | None = None
+    posterior: float | None = None
+    log_evidence: float | None = None
     solutions: list[str] = Field(default_factory=list)
     mapping_status: Literal["ok", "unavailable", "not_applicable"]
     atom_map: list[AtomMapEntry] = Field(default_factory=list)
@@ -535,6 +541,12 @@ class PredictorInfo(BaseModel):
     backend: str
     database_sha256: str | None = None
     max_radius: int | None = None
+    # shiftpred provenance
+    version: str | None = None
+    tier: str | None = None
+    model_sha256: str | None = None
+    scoring_sha256: str | None = None
+    solvent: str | None = None
 
 
 class Ranking(_Artefact):
@@ -542,6 +554,7 @@ class Ranking(_Artefact):
     schema_version: Literal["1"] = "1"
     ranking_id: str = Field(pattern=ID_PATTERNS["ranking"])
     method: Literal["assigned", "nearest-line"]
+    order_by: Literal["posterior", "mae"] | None = None
     tolerance: float
     inputs: list[RankingInput] = Field(default_factory=list)
     predictor: PredictorInfo

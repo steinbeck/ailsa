@@ -193,3 +193,69 @@ def test_nearest_line_uses_the_same_schema(run_env, tmp_path) -> None:
     cand = model.candidates[0]
     assert cand.mapping_status == "not_applicable" and cand.atom_map == []
     assert cand.correlations is None and cand.solutions == ["sol:it01:1"]
+
+
+class StubShiftpred(StubPredictor):
+    """Graph-style predictor stand-in: only the provenance attributes matter here."""
+
+    scoring_path = "scoring.json"
+    backend = "shiftpred-fast"
+    version = "1.2.0"
+    tier = "fast"
+    model_sha256 = "a" * 64
+    scoring_sha256 = "b" * 64
+    solvent = None
+
+
+def test_predictor_info_shiftpred_provenance() -> None:
+    from ailsa.record.rankrec import predictor_info
+
+    info = predictor_info(StubShiftpred())
+    assert info["backend"] == "shiftpred-fast" and info["version"] == "1.2.0"
+    assert info["tier"] == "fast" and info["scoring_sha256"] == "b" * 64
+    assert info["model_sha256"] == "a" * 64 and info["database_sha256"] is None
+    Ranking.model_validate(
+        {
+            "ranking_id": "rk01", "method": "assigned", "tolerance": 3.0,
+            "predictor": info, "total_solutions": 0, "distinct_structures": 0,
+        }
+    )
+
+
+def test_hose_predictor_info_unchanged() -> None:
+    from ailsa.record.rankrec import predictor_info
+
+    info = predictor_info(StubPredictor())
+    assert info["backend"] == "StubPredictor" and info["max_radius"] == 4
+    assert "tier" not in info
+
+
+def test_shiftpred_ranking_fields_validate(tmp_path: Path) -> None:
+    from ailsa.record.rankrec import build_ranking_artefact, predictor_info
+
+    folder = _folder(tmp_path)
+    result = rank_assigned([folder / "compound.lsd"], StubPredictor())
+    cand = result.candidates[0]
+    cand.posterior, cand.log_evidence = 0.75, -2.5
+    result.order_by = "posterior"
+    det = result.details[cand.inchikey]
+    det["basis"] = {a: {"sigma": 1.5, "status": "ok", "support": 12} for a in det["basis"]}
+    art = build_ranking_artefact(
+        result, ranking_id="rk01", method="assigned", tolerance=3.0, inputs=[],
+        predictor_info=predictor_info(StubShiftpred()), correlations_by_candidate={}, cap=5,
+    )
+    model = Ranking.model_validate(art)
+    assert model.order_by == "posterior" and model.predictor.tier == "fast"
+    c0 = model.candidates[0]
+    assert c0.posterior == 0.75 and c0.log_evidence == -2.5
+    basis = next(a.basis for a in c0.atoms if a.basis)
+    assert basis.sigma == 1.5 and basis.status == "ok" and basis.support == 12
+
+
+def test_ranking_models_still_forbid_extras() -> None:
+    from pydantic import ValidationError
+
+    from ailsa.record.models import PredictorInfo
+
+    with pytest.raises(ValidationError):
+        PredictorInfo.model_validate({"backend": "x", "surprise": 1})

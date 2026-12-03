@@ -193,6 +193,10 @@ def _iteration_by_smiles_sha(run_dir: Path, events: list[dict[str, Any]], sha: s
 
 def predictor_info(predictor: Any) -> dict[str, Any]:
     """Backend, HOSE radius and (cached) database hash of a resolved predictor."""
+    if hasattr(predictor, "scoring_path"):
+        from ailsa.prediction.shiftpred_backend import backend_info
+
+        return {**backend_info(predictor), "database_sha256": None, "max_radius": None}
     lookup = getattr(predictor, "_lookup", None)
     backend = type(lookup).__name__ if lookup is not None else type(predictor).__name__
     info: dict[str, Any] = {
@@ -271,6 +275,8 @@ def build_ranking_artefact(
                 "carbons": c.carbons,
                 "max_error": c.max_error,
                 "worst_atom": c.worst_atom,
+                "posterior": c.posterior,
+                "log_evidence": c.log_evidence,
                 "solutions": [solution_id(iteration, c.solution)] if iteration else [],
                 "mapping_status": det.get("mapping_status", "unavailable"),
                 "atom_map": det.get("atom_map", []),
@@ -290,6 +296,7 @@ def build_ranking_artefact(
     return {
         "ranking_id": ranking_id,
         "method": method,
+        "order_by": getattr(result, "order_by", None),
         "tolerance": tolerance,
         "inputs": inputs,
         "predictor": predictor_info,
@@ -471,6 +478,8 @@ def record_nearest_line(
                     "compared": len(sol.assignments) or sol.total_carbons,
                     "carbons": sol.total_carbons,
                     "max_error": round(sol.max_deviation, 2),
+                    "posterior": sol.posterior,
+                    "log_evidence": sol.log_evidence,
                     "solutions": (
                         [solution_id(iteration, sol.solution_index)] if iteration else []
                     ),
@@ -483,6 +492,7 @@ def record_nearest_line(
         return {
             "ranking_id": rk,
             "method": "nearest-line",
+            "order_by": getattr(ranker_result, "order_by", None),
             "tolerance": tolerance,
             "inputs": inputs,
             "predictor": predictor_info or {"backend": "unknown"},

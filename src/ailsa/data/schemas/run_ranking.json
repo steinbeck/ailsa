@@ -75,6 +75,30 @@
           "default": null,
           "title": "Radius Used"
         },
+        "sigma": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sigma"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
         "std_dev": {
           "anyOf": [
             {
@@ -86,6 +110,18 @@
           ],
           "default": null,
           "title": "Std Dev"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support"
         }
       },
       "title": "AtomBasis",
@@ -200,6 +236,18 @@
           "default": null,
           "title": "Inchikey"
         },
+        "log_evidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Log Evidence"
+        },
         "mae": {
           "anyOf": [
             {
@@ -232,6 +280,18 @@
           ],
           "default": null,
           "title": "Max Error"
+        },
+        "posterior": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Posterior"
         },
         "rank": {
           "minimum": 1,
@@ -436,6 +496,66 @@
           ],
           "default": null,
           "title": "Max Radius"
+        },
+        "model_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Sha256"
+        },
+        "scoring_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scoring Sha256"
+        },
+        "solvent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solvent"
+        },
+        "tier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tier"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
         }
       },
       "required": [
@@ -554,6 +674,22 @@
       },
       "title": "Observed Shifts",
       "type": "object"
+    },
+    "order_by": {
+      "anyOf": [
+        {
+          "enum": [
+            "posterior",
+            "mae"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Order By"
     },
     "predictor": {
       "$ref": "#/$defs/PredictorInfo"
