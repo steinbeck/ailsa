@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS shifts (
     atom_index INTEGER,
     shift_ppm REAL NOT NULL,
     hydrogen_count INTEGER,
+    sigma REAL,
+    status TEXT,
+    support INTEGER,
     FOREIGN KEY (compound_id) REFERENCES compounds(id) ON DELETE CASCADE
 )
 """
@@ -247,3 +250,32 @@ def migrate_v5_to_v6(conn: sqlite3.Connection) -> None:
     )
 
     conn.commit()
+
+
+SHIFTPRED_SHIFT_COLUMNS = (
+    ("sigma", "REAL"),
+    ("status", "TEXT"),
+    ("support", "INTEGER"),
+)
+
+
+def migrate_shifts_add_shiftpred_columns(conn: sqlite3.Connection) -> list[str]:
+    """Add the nullable per-shift sigma/status/support columns (idempotent).
+
+    Deliberately does not touch schema_meta.schema_version: the columns are
+    nullable additions, readers that do not know them keep working.
+
+    Args:
+        conn: SQLite connection to database
+
+    Returns:
+        Names of the columns that were added (empty if all were present).
+    """
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(shifts)")}
+    added: list[str] = []
+    for name, decl in SHIFTPRED_SHIFT_COLUMNS:
+        if name not in existing:
+            conn.execute(f"ALTER TABLE shifts ADD COLUMN {name} {decl}")
+            added.append(name)
+    conn.commit()
+    return added

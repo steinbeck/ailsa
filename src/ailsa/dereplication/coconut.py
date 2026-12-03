@@ -345,6 +345,9 @@ class CoconutLoader:
         """
         signals = []
 
+        # Hard-wrapped fields: join the pieces instead of dropping the entry
+        field = field.replace("\r", "").replace("\n", "")
+
         # Split by semicolon to get individual signals
         parts = field.strip().split(";")
 

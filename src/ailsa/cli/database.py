@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+import sqlite3
 import zipfile
 from pathlib import Path
 
@@ -277,6 +278,104 @@ def info(db_path: Path | None) -> None:
             click.echo("  Sources:")
             for source, count in sources:
                 click.echo(f"    {source or 'unknown'}: {count:,}")
+
+        _echo_provenance(db.connection)
+
+
+PROVENANCE_KEYS = (
+    "shifts_source",
+    "shiftpred_version",
+    "shiftpred_tier",
+    "shiftpred_commit",
+    "shiftpred_model_sha256",
+    "shiftpred_support_sha256",
+    "shiftpred_conformal_sha256",
+    "shiftpred_solvent",
+    "shiftpred_support_semantics",
+    "coconut_structure_source",
+    "coconut_shiftpred_skipped",
+    "shifts_built_utc",
+    "hose_stats_source",
+    "hose_stats_variant",
+    "hose_stats_built_utc",
+)
+
+
+def _echo_provenance(conn: sqlite3.Connection) -> None:
+    """Print the shift provenance keys stored in schema_meta, if any."""
+    try:
+        meta = dict(conn.execute("SELECT key, value FROM schema_meta").fetchall())
+    except sqlite3.OperationalError:
+        return
+    # Every key written from provenance.json is shown, known keys first.
+    keys = [k for k in PROVENANCE_KEYS if k in meta]
+    keys += sorted(
+        k for k in meta if k.startswith("shiftpred_") and k not in PROVENANCE_KEYS
+    )
+    if not keys:
+        return
+    click.echo("  Shift provenance:")
+    for key in keys:
+        click.echo(f"    {key}: {meta[key]}")
+
+
+@database.command("import-shiftpred")
+@click.option(
+    "--db",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="Database COPY to modify (the live reference database is refused).",
+)
+@click.option(
+    "--sdf",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="Derived shift SDF (plain or .gz).",
+)
+@click.option(
+    "--provenance",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="provenance.json written by the SDF merge; stored in schema_meta.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    help="Output format (default: text).",
+)
+def import_shiftpred(db: Path, sdf: Path, provenance: Path, output_format: str) -> None:
+    """Replace all COCONUT shifts of a database copy with shiftpred values.
+
+    Stores sigma, status and support per shift and the provenance in
+    schema_meta. NMRShiftDB shifts, compounds, bond pair statistics and the
+    schema version are left unchanged. Run on the compute host for the full DB.
+    """
+    import dataclasses
+    import json
+
+    from ailsa.database.shiftpred_import import ShiftImportError, replace_coconut_shifts
+
+    try:
+        prov = json.loads(provenance.read_text())
+        if not isinstance(prov, dict):
+            raise click.ClickException("provenance file must hold a JSON object")
+        report = replace_coconut_shifts(db, sdf, {k: str(v) for k, v in prov.items()})
+    except (ShiftImportError, ValueError, OSError, sqlite3.Error) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    if output_format == "json":
+        click.echo(json.dumps(dataclasses.asdict(report), indent=2))
+        return
+    click.echo(f"Records read:              {report.records_read:,}")
+    click.echo(f"Records not in database:   {report.records_unmatched:,}")
+    click.echo(f"Shift rows deleted:        {report.rows_deleted:,}")
+    click.echo(f"Shift rows inserted:       {report.rows_inserted:,}")
+    click.echo(f"Compounds without shifts:  {report.compounds_without_shifts:,}")
+    for status, n in sorted(report.rows_by_status.items()):
+        click.echo(f"  status {status}: {n:,}")
+    click.echo(f"Provenance keys written:   {len(report.provenance_keys_written)}")
 
 
 

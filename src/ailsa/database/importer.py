@@ -357,6 +357,9 @@ class DatabaseImporter:
         """
         shifts = []
 
+        # Hard-wrapped fields: join the pieces instead of dropping the entry
+        field = field.replace("\r", "").replace("\n", "")
+
         for part in field.strip().split(";"):
             part = part.strip()
             if not part:
