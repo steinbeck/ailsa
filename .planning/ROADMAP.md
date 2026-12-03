@@ -563,7 +563,7 @@ Plans:
   3. The reference DB on the compute host carries shiftpred COCONUT shifts with sigma, status and recorded provenance, and detection statistics rebuilt from them (variant chosen by measurement).
   4. A measurement report compares old and new on the benchmark candidate sets, the 142-set cross-check and dereplication, including stereo ties and the known weaknesses; regressions have follow-up todos.
   5. Upload packages with record texts are ready for figshare version 5 and the standalone Zenodo shift dataset; docs and source credits are updated; only the owner's uploads and the push remain.
-**Plans:** 3/18 plans executed
+**Plans:** 4/18 plans executed
 
 Plans:
 **Wave 1**
@@ -574,7 +574,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 108.1-04-PLAN.md — derived-SDF consumers: shift import with sigma/status/support and provenance on a DB copy, hose_stats variants (all / well-supported), Zenodo export script
+- [x] 108.1-04-PLAN.md — derived-SDF consumers: shift import with sigma/status/support and provenance on a DB copy, hose_stats variants (all / well-supported), Zenodo export script
 - [ ] 108.1-05-PLAN.md — ranking ordered by shiftpred's posterior (assigned, nearest-line, case rank); MAE and old fields kept
 - [ ] 108.1-06-PLAN.md — `ailsa check` and parity report shiftpred (version, tier, model checksums)
 
