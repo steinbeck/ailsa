@@ -267,3 +267,214 @@ def test_sets_mode_posterior_aligned(tmp_path, monkeypatch) -> None:
     assert math.isclose(sum(rec["posterior"]), 1.0, abs_tol=1e-6)
     assert rec["order"][0] == int(rec["posterior"][1] > rec["posterior"][0])
     assert os.path.exists(out / "n.sets.status")
+
+
+# ---------------------------------------------------------------------------
+# local grader and anonymiser
+# ---------------------------------------------------------------------------
+
+gr = _load("grade_rerank")
+sp = _load("split_4b_sets")
+
+BUTANONE = "CC(=O)CC"
+BUTANAL = "CCCC=O"
+BUTANOL = "CCCCO"
+
+
+def _ik(smiles: str) -> str:
+    return Chem.MolToInchiKey(Chem.MolFromSmiles(smiles))
+
+
+def _entry(smiles: str, mae: float = 1.0, post: float | None = None) -> list:
+    gb = gr._gb()
+    return [smiles, _ik(smiles), gb.formula_from_smiles(smiles), gb.tautomer_key(smiles), mae, post]
+
+
+def _rec(run, it, smiles, maes=None, over_cap=None, n_solutions=2):
+    maes = maes or [1.0 + i for i in range(len(smiles))]
+    return {
+        "run": run, "iteration": it, "formula": "C4H8O", "n_solutions": n_solutions,
+        "n_distinct": len(smiles), "over_cap": over_cap, "error": None, "order_by": "mae",
+        "top": [] if over_cap else [_entry(s, m) for s, m in zip(smiles, maes, strict=True)],
+        "all_ik1": [] if over_cap else [_ik(s).split("-")[0] for s in smiles],
+        "all_mae": [] if over_cap else maes,
+    }
+
+
+def _write_results(folder: Path, label: str, recs: list[dict]) -> None:
+    with gzip.open(folder / f"{label}.jsonl.gz", "wt") as fh:
+        for r in recs:
+            fh.write(json.dumps(r) + "\n")
+
+
+def _truth(path: Path) -> None:
+    rows = [("CASE9001", BUTANONE), ("CASE9002", BUTANAL), ("CASE9003", BUTANONE),
+            ("CASE9004", BUTANONE), ("CASE9005", BUTANONE)]
+    lines = ["case\tsmiles\tmf\tinchikey\tname"]
+    lines += [f"{c}\t{s}\tC4H8O\t{_ik(s)}\tsynthetic" for c, s in rows]
+    path.write_text("\n".join(lines) + "\n")
+
+
+def test_answer_rank_keys_equals_grade_blind() -> None:
+    gb = gr._gb()
+    cands = [BUTANAL, BUTANOL, BUTANONE]
+    entries = [_entry(s) for s in cands]
+    ik1 = _ik(BUTANONE).split("-")[0]
+    expected = gb.answer_rank(cands, ik1, "C4H8O", true_smiles=BUTANONE)
+    assert gr.answer_rank_keys(entries, ik1, "C4H8O", gb.tautomer_key(BUTANONE)) == expected
+    assert expected[0] == 2  # the butanol is dropped by the formula filter
+    # tautomer match without equal constitution
+    enol, keto = "CC(O)=C", "CC(C)=O"
+    ents = [_entry(BUTANAL), _entry(keto)]
+    want = gb.answer_rank([BUTANAL, keto], _ik(enol).split("-")[0], "", true_smiles=enol)
+    got = gr.answer_rank_keys(ents, _ik(enol).split("-")[0], "", gb.tautomer_key(enol))
+    assert got == want and got[0] == 2
+    # no formula: nothing filtered; no match: None
+    assert gr.answer_rank_keys(entries, "ZZZ", "", "")[0] is None
+
+
+def test_statistics_hand_values() -> None:
+    lo, hi = gr.wilson(1, 2)
+    assert lo == pytest.approx(0.0945, abs=1e-3) and hi == pytest.approx(0.9055, abs=1e-3)
+    base = {f"r{i}": i == 0 for i in range(6)}
+    other = {f"r{i}": i != 0 for i in range(6)}
+    other["r0"] = False
+    res = gr.mcnemar(base, other)
+    assert (res["baseline_only"], res["label_only"]) == (1, 5)
+    assert res["p_exact"] == pytest.approx(0.21875)
+    ci = gr.bootstrap_diff(base, other)
+    assert ci == gr.bootstrap_diff(base, other)
+    assert ci[0] <= 4 / 6 <= ci[1]
+
+
+def _grading_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
+    res = tmp_path / "res"
+    res.mkdir()
+    old = [
+        _rec("CASE9001", "01", [BUTANONE]),
+        _rec("CASE9001", "02", [BUTANAL, BUTANONE], maes=[1.0, 3.0]),
+        _rec("CASE9002", "01", [BUTANAL, BUTANONE]),
+        _rec("CASE9002", "02", [BUTANONE]),
+        _rec("CASE9003", "01", [BUTANONE]),
+        _rec("CASE9004", "01", [BUTANONE]),
+        _rec("CASE9005", "01", [BUTANONE]),
+    ]
+    new = [
+        _rec("CASE9001", "01", [BUTANONE]),
+        _rec("CASE9001", "02", [BUTANONE, BUTANAL]),
+        _rec("CASE9002", "01", [BUTANAL, BUTANONE]),
+        _rec("CASE9002", "02", [BUTANONE]),
+        _rec("CASE9003", "01", [], over_cap="solutions", n_solutions=300000),
+        _rec("CASE9005", "01", [BUTANONE]),
+    ]
+    _write_results(res, "old", old)
+    _write_results(res, "new", new)
+    truth = tmp_path / "truth.tsv"
+    _truth(truth)
+    stats = tmp_path / "stats.py"
+    stats.write_text(
+        'raise SystemExit("must not run")\nRETIRED = {"CASE9005"}\nNOTBLIND = {"CASE9003"}\n'
+    )
+    return res, truth, stats
+
+
+def test_grade_counts_definitions_and_overcap(tmp_path: Path) -> None:
+    res, truth, stats = _grading_fixture(tmp_path)
+    out = tmp_path / "out"
+    code = gr.main(["--results", str(res), "--truth", str(truth), "--stats-module", str(stats),
+                    "--labels", "old,new", "--baseline", "old", "--out", str(out)])
+    assert code == 0
+    s = json.loads((out / "rerank-summary.json").read_text())
+    old_last = s["labels"]["old"]["last"]
+    got = (old_last["all"]["n_graded"], old_last["all"]["rank1"], old_last["all"]["top10"])
+    assert got == (4, 2, 3)
+    assert (old_last["blind"]["n_graded"], old_last["blind"]["rank1"]) == (3, 1)
+    old_oracle = s["labels"]["old"]["oracle"]["all"]
+    assert (old_oracle["rank1"], old_oracle["top10"]) == (3, 4)
+    new_last = s["labels"]["new"]["last"]["all"]
+    assert new_last["n_graded"] == 2 and new_last["n_over_cap"] == 1
+    assert new_last["n_without_set"] == 1 and new_last["rank1"] == 1
+    assert s["retired_excluded"] == 1
+    mc = s["labels"]["new"]["vs_baseline"]["last"]["all"]["rank1"]
+    assert (mc["pairs"], mc["baseline_only"], mc["label_only"]) == (2, 0, 1)
+    assert mc["p_exact"] == 1.0 and len(mc["diff_ci95"]) == 2
+    percase = (out / "rerank-percase.tsv").read_text()
+    assert "CASE9005" not in percase and "over_cap" in percase and "no_set" in percase
+
+
+def test_mae_distribution(tmp_path: Path) -> None:
+    res, truth, stats = _grading_fixture(tmp_path)
+    solv = tmp_path / "solvent.tsv"
+    solv.write_text("CASE9001\tCDCl3\nCASE9002\tCDCl3\nCASE9003\tDMSO\nCASE9004\tDMSO\n")
+    out = tmp_path / "out"
+    gr.main(["--results", str(res), "--truth", str(truth), "--stats-module", str(stats),
+             "--labels", "old,new", "--baseline", "old", "--solvent-map", str(solv),
+             "--out", str(out)])
+    rows = [ln.split("\t") for ln in (out / "mae-distribution.tsv").read_text().splitlines()]
+    assert rows[0][:3] == ["case", "iteration", "label"]
+    row = next(r for r in rows if r[:3] == ["CASE9001", "02", "old"])
+    assert row[3:] == ["2", "3.0", "1.0", "1.0", "2"]
+    summ = json.loads((out / "mae-summary.json").read_text())
+    assert summ["old"]["mae_truth"]["n"] >= 1
+    assert "share_answers_mae_below_2ppm" in summ["old"]
+    s = json.loads((out / "rerank-summary.json").read_text())
+    by = s["labels"]["old"]["last"]["by_solvent"]
+    assert by["CDCl3"]["n"] == 2 and by["DMSO"]["n"] == 2
+
+
+def test_sets_mode_metrics(tmp_path: Path) -> None:
+    folder = tmp_path / "sets"
+    folder.mkdir()
+    key = tmp_path / "key.tsv"
+    key.write_text("set_id\tcase\ttruth_index\naa\tCASE9001\t1\nbb\tCASE9002\t0\n")
+    with gzip.open(folder / "m.sets.jsonl.gz", "wt") as fh:
+        for sid in ("aa", "bb"):
+            rec = {"set_id": sid, "order_by": "mae", "order": [1, 0], "posterior": None}
+            fh.write(json.dumps(rec) + "\n")
+    res = gr.grade_sets(folder, str(key), ["m"])
+    assert res["labels"]["m"]["top1"] == 0.5 and res["labels"]["m"]["logloss"] is None
+
+
+@requires_shiftpred
+def test_sets_mode_posterior_logloss(tmp_path: Path) -> None:
+    folder = tmp_path / "sets"
+    folder.mkdir()
+    key = tmp_path / "key.tsv"
+    key.write_text("set_id\tcase\ttruth_index\naa\tCASE9001\t0\nbb\tCASE9002\t1\n")
+    with gzip.open(folder / "p.sets.jsonl.gz", "wt") as fh:
+        fh.write(json.dumps({"set_id": "aa", "order_by": "posterior", "order": [0, 1],
+                             "posterior": [0.9, 0.1]}) + "\n")
+        fh.write(json.dumps({"set_id": "bb", "order_by": "posterior", "order": [1, 0],
+                             "posterior": [0.2, 0.8]}) + "\n")
+    res = gr.grade_sets(folder, str(key), ["p"])["labels"]["p"]
+    assert res["top1"] == 1.0
+    assert res["logloss"] == pytest.approx((-math.log(0.9) - math.log(0.8)) / 2)
+
+
+def test_split_4b_anonymises(tmp_path: Path) -> None:
+    src = tmp_path / "lane.jsonl"
+    sets = [
+        {"case": "CASE9001", "iteration": "iteration_02", "peaks": [[10.0, 3]],
+         "candidates": ["CCC", "CCCC", "CCCCC", "CCCCCC"], "truth_index": 2, "solvent": None},
+        {"case": "CASE9002", "iteration": "iteration_01", "peaks": [[20.0, 1]],
+         "candidates": ["CCO", "CCCO"], "truth_index": 0, "solvent": None},
+    ]
+    src.write_text("\n".join(json.dumps(x) for x in sets) + "\n")
+    anon, key = tmp_path / "anon.jsonl", tmp_path / "key.tsv"
+    args = ["--in", str(src), "--anon-out", str(anon), "--key-out", str(key), "--seed", "0"]
+    assert sp.main(args) == 0
+    text = anon.read_text()
+    assert "CASE" not in text and "truth" not in text and "iteration" not in text
+    lines = [json.loads(x) for x in text.splitlines()]
+    import hashlib
+
+    assert lines[0]["set_id"] == hashlib.sha1(b"CASE9001iteration_02").hexdigest()[:12]
+    assert sorted(lines[0]["smiles"]) == sorted(sets[0]["candidates"])
+    rows = [r.split("\t") for r in key.read_text().splitlines()[1:]]
+    assert rows[0][1] == "CASE9001"
+    assert lines[0]["smiles"][int(rows[0][2])] == "CCCCC"
+    assert lines[1]["smiles"][int(rows[1][2])] == "CCO"
+    assert sp.main(args) == 1  # refuses to overwrite
+    again = tmp_path / "anon2.jsonl"
+    sp.main(["--in", str(src), "--anon-out", str(again), "--key-out", str(tmp_path / "k2.tsv")])
+    assert again.read_text() == text
