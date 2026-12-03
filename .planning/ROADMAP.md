@@ -563,14 +563,14 @@ Plans:
   3. The reference DB on the compute host carries shiftpred COCONUT shifts with sigma, status and recorded provenance, and detection statistics rebuilt from them (variant chosen by measurement).
   4. A measurement report compares old and new on the benchmark candidate sets, the 142-set cross-check and dereplication, including stereo ties and the known weaknesses; regressions have follow-up todos.
   5. Upload packages with record texts are ready for figshare version 5 and the standalone Zenodo shift dataset; docs and source credits are updated; only the owner's uploads and the push remain.
-**Plans:** 2/18 plans executed
+**Plans:** 3/18 plans executed
 
 Plans:
 **Wave 1**
 
 - [x] 108.1-01-PLAN.md — shiftpred 1.2.0 installed on both hosts and pinned; backend module; resolver default shiftpred fast, HOSE only by option, no fallback; `--backend`/`--solvent` on predict c13 and lsd rank
 - [x] 108.1-02-PLAN.md — Draco: merge script and Slurm jobs; env from tag v1.2.0; smoke run with cross-check; full accurate-tier COCONUT array + merge submitted
-- [ ] 108.1-03-PLAN.md — dereplication: deterministic stereo ties, tie groups, compounds without shifts counted; run inventory helper and dereplication measurement script
+- [x] 108.1-03-PLAN.md — dereplication: deterministic stereo ties, tie groups, compounds without shifts counted; run inventory helper and dereplication measurement script
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
