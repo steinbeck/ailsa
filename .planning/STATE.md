@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: planning
-last_updated: "2026-12-02T08:30:22.093Z"
+status: Ready to discuss (`/gsd-discuss-phase 108.1`)
+last_updated: "2026-12-03T19:35:09.498Z"
 last_activity: 2026-12-01
 progress:
   total_phases: 12
@@ -29,23 +29,28 @@ Plan: Not started
 Status: Ready to discuss (`/gsd-discuss-phase 108.1`)
 
 **Resume here (2026-12-02 evening):**
+
 - **Phase 108 Foundation COMPLETE** (verification passed 6/6) and **pushed**: `26a1aa74..f5d0d445` after a
   pre-push history clean-up (vendor name removed from unpushed history via filter-repo; local backup branch
   `backup/master-pre-rewrite-2026-12-02`, never pushed), then `f5d0d445..f21b89cb`. Sheldon checkouts
   (`/mnt/raid_drive/chris/lucy-ng`, `…/ailsa-106.1/repo`) at `f21b89cb`. figshare version 4 is live (file id
   72112618, md5 `3761196282634119922ac6790dc6556c`); its description lacks the prepared v4 paragraph (add with v5).
+
 - **Phase 108.1 inserted** (owner decision 2026-12-02): shiftpred into ranking first, then rebuild reference-DB
   COCONUT shifts + HOSE stats from the existing shiftpred predictions (faulon-ng, Draco
   `/work/jo35caz/faulon-ng/srcdata/shiftpred_coconut.sdf.gz`), measured against the commercially predicted values on AILSA
   data incl. known weaknesses (E/Z, diastereomers, environments 5–15 ppm off); then figshare v5. Hand-over in
   `~/Dropbox/develop/shiftprediction/docs/HANDOVER_AILSA.md`. Next: `/gsd-discuss-phase 108.1`.
+
 - **Benchmark regraded and pushed (`f21b89cb`):** formula rule + tautomer match + two corrected answer keys
   (see § 9 below): 180/256 = 70.3 % rank 1, top 10 191 = 74.6 %; paired 68 vs 39 on 101, p = 4.2·10⁻⁷. README,
   docs/BENCHMARK.md, deck HTML updated; **deck PDF still old** (needs a browser export). Paper lane informed via
   `~/Dropbox/develop/ailsa-paper/.planning/answers-from-lucy-ng-2026-12-02-regrading.md`.
+
 - **Hosts:** lane on vitus = Knecht-2024 (see "Host move" below). Sheldon: LSD PATH now set for non-interactive
   shells (`~/.bashrc`, backup `.bak-2026-12-01`); world-write removed on 1466 home entries (list in
   `/mnt/raid_drive/chris/ailsa-108/perms-2026-12-02/`). Nothing running anywhere for this lane.
+
 - **Pitfalls:** private grading (truth with identities) must run locally, never on Sheldon — the full regrade of
   one arm takes 3–32 s with `tests/case-benchmark/grade_blind.py --out …`; vendor-name scan of the push range
   before every push (`git log -p origin/master..HEAD | grep '^+' | grep -i -E 'a[c]d|35\.198\.'`); git on vitus
@@ -1002,6 +1007,7 @@ Published in `docs/BENCHMARK.md` and the README (2026-10-01).
 - **Paired, 102 datasets on both models:** rank 1 40 vs **67**, won only by Opus 5 **30**,
   only by 4.8 **3** (CASE93, CASE95: timeouts in the re-run; CASE101: wrong). Exact McNemar
   **p = 1.4·10⁻⁶** (no report = failure); on the 93 with a report on both, 30 : 1, p = 3·10⁻⁸.
+
 - **Regraded 2026-12-02 (owner decisions via the paper lane), final:** the rank counts only reported
   structures with the answer's formula, matched by first InChIKey block or canonical tautomer
   (`grade_blind.answer_rank`), against the answer key with two corrections (private
@@ -1346,7 +1352,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-01T20:59:23.647Z
+Last session: 2026-12-03T19:35:09.484Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
