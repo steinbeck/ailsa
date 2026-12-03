@@ -1,13 +1,13 @@
-de3e626543f19531af48a77373476e4459aa0d7e015ddca733054e95d7270486  ./INDEX.md
+ac5d1b594dcdd7b1f59defe804902dc0dc701022089f04713d834373cea0b8cf  ./INDEX.md
 88ebc68058486d2b1395de52ecf24787c8211b133d621f540e3fb0e93a9dffa0  ./agents/ailsa-devils-advocate.md
 074d9f7742c9977201d4afd516773c1024dbd355ebd0efc97e36c2bb19cbb802  ./agents/ailsa-diagnostic.md
 dcda4ac67a573b08699963a88a9cbe63c92694be2a9e386fb168dbbce6cbbcf1  ./agents/ailsa-lsd-engineer.md
 92874204dc32ae39005762aec1e030ee3b903651255e6790e098a46c6f5b8095  ./agents/ailsa-nmr-chemist.md
-931afe5b672d2e544d449e63b9954ec2d0fc47604413452834e08eb6c9c578c6  ./agents/ailsa-solution-analyst.md
+dc946c65f10ddd47d7e302fda104d39a02806c2680b0cd62555a78b77d4080af  ./agents/ailsa-solution-analyst.md
 6e57481412885039cc155165527f179127ca1af9f89dfab96b79f85a86fdf270  ./commands/case.md
-ff4508f4b51be739165456a515d1031c371afcdfca88baa142c97746f3d99099  ./commands/dereplicate.md
-48776c5deb89357d21fe4e021f7563a4fe87731d1f2788821e126ed4dfb7c5b9  ./commands/help.md
-f4842c8132e5daa678c031e40787acf5597b35cee86c12d41f9bfb5c4d1f9e98  ./commands/predict.md
+feadbceea7373216fec2288277b0c11bf5f6d031a613337a181e66b36fd5f1ea  ./commands/dereplicate.md
+cb5ba040d4d10dd8bc651232e80c47f1d8d70a8c87d5152f13dd5bbabc045e22  ./commands/help.md
+705109362cef410bd1fa63bff9949a910208c417e2d0035e1a204a87c7b511e6  ./commands/predict.md
 3e5068ac6f2a9e1d957b5ac4e5b5e081bf425442f664f898baeffa96cec1f55c  ./commands/sanitise.md
 cd73f98cea8d6663535f1d78d82d6bd88292f4f8cf55e10b4ffc55688de0a32f  ./commands/status.md
 6d9662fb2a2b7568f1e479ba636fa6f2d037096cc16cbcaed13efbdc95bde921  ./references/advisory-templates.md
@@ -24,6 +24,6 @@ deadef8a40460728fe0db7c62e577a57fe0c3210c1f3c93e4153fc3fe6ff2a2e  ./references/l
 728ce3d8847a8148d5781d9180377acf3fd10488c4740287334f4096433e3529  ./references/monitoring.md
 7f1b6d3372e12f7aa9c55e62a175c42693d3a650e9115cb69575d520d154ca3f  ./references/multiplicity-ambiguity.md
 432f482fbfc1340ef066d9d5981ae14896abf4b437000362271f5675a6883472  ./references/nmr-basics.md
-bc485d5652dc22679de6476e12b4df8438472a344d5ddfb2678801f6ae4cbaf2  ./references/run-record.md
+32498fbd5084c12b0372f7d3270c1ebab0a53a586ecdbdf7a571d533f7285c91  ./references/run-record.md
 fb731b8e4263a43a4c6388a279f1e720cf828a2b4f7fad92d194498b93542feb  ./references/smoke-test.md
 2f34dc0e89e50ac7c031261cac5d7db162b51097ede6e37c40f9611a74aadec8  ./references/validation-checks.md

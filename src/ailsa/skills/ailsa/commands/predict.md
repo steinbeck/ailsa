@@ -5,11 +5,14 @@ allowed-tools: [Bash]
 ---
 
 <objective>
-Predict 13C NMR chemical shifts for a given SMILES string using the ailsa HOSE-code prediction engine.
+Predict 13C NMR chemical shifts for a given SMILES string using the ailsa prediction engine, shiftpred (fast tier by default; `--backend shiftpred-accurate`
+selects the accurate tier). `--backend hose` uses the HOSE tables of the reference database; use
+it for comparisons only, it is never chosen automatically. The output shows a sigma (ppm) and a
+status per carbon.
 
-The HOSE statistics come from the reference database: COCONUT natural products with predicted 13C
-shifts and NMRShiftDB entries with measured 13C shifts.
-COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 — predicted, not measured.
+The reference database holds COCONUT natural products with predicted 13C shifts and NMRShiftDB
+entries with measured 13C shifts.
+COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 </objective>
 
 <process>
@@ -41,8 +44,8 @@ Capture the JSON output. If the command fails, proceed to present_results with t
 Parse the JSON output and present results to the user.
 
 **On success:**
-- Show a predictions table with columns: Atom Index, Predicted Shift (ppm), Confidence
-- Report summary: total atoms predicted, atoms with predictions, average confidence
+- Show a predictions table with columns: Atom Index, Predicted Shift (ppm), Sigma, Status
+- Report summary: total atoms predicted, atoms with predictions, number of flagged atoms
 - Example table format:
   ```
   | Atom | Shift (ppm) | Confidence |
@@ -56,14 +59,17 @@ Parse the JSON output and present results to the user.
 - If SMILES invalid: report the RDKit parse error from CLI output
 - If other error: report the error message from CLI output
 
-**If some atoms have no predictions (HOSE code miss):**
-- Report which atom indices have no predictions
-- Explain: "The HOSE-code database has 7.9M entries but may not cover unusual functional groups or rare substitution patterns."
+**If some atoms carry the status `low support` or `unknown environment`:**
+- Report which atom indices are flagged and their sigma
+- Explain: "`low support` means shiftpred's training data hold few examples of this carbon's environment; `unknown environment` means none. The prediction is less reliable there. The flag is information, not a rejection."
 - Suggest: "Try these alternatives:"
   1. "Use canonical SMILES (RDKit: `Chem.MolToSmiles(mol)`) — non-canonical SMILES may produce different atom numbering"
   2. "Simplify the structure — remove stereochemistry (/ and \ characters) and try again"
-  3. "Check for unusual functional groups — the database is built from COCONUT and NMRShiftDB natural products, which may lack synthetic scaffolds"
-- Note: "Atoms with 'low' confidence have few database examples. Consider the prediction range rather than the point estimate."
+  3. "Check for unusual functional groups — the training data are natural products, which may lack synthetic scaffolds"
+- Note: "Consider the range given by sigma rather than the point estimate."
+
+**Only with `--backend hose`:** atoms without a HOSE-code match have no prediction; the HOSE tables
+(7.9M entries) may not cover unusual functional groups or rare substitution patterns.
 </step>
 
 </process>

@@ -12,7 +12,12 @@ comma-separated shift list, plus a molecular formula. Present ranked matches.
 
 The reference database holds 928K compounds: COCONUT natural products with predicted 13C shifts
 and NMRShiftDB entries with measured 13C shifts.
-COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 — predicted, not measured.
+COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+
+Stereoisomers get identical predicted shifts, so a tie is expected. Each match carries a
+`tie_group`, and `top_tie_group_size` counts the matches tied with the top one: report the tie
+group as it is and do not resolve it by order. `candidates_without_shifts` counts formula
+candidates that have no stored shifts and so could not be scored.
 </objective>
 
 <process>

@@ -101,7 +101,7 @@ note.
 **Ranking**, from `[RANKING-COMPLETE]`:
 
 ```bash
-ailsa run note "Ranking: Ranking id: <rkNN>; Solutions: <n>; Top candidate: rank <n>, SMILES <smiles>, MAE <ppm>; Strained rings: <from message>; Chemical plausibility: <from message>; Quality: <from message>; Recommendation: <text>; Declaration draft: <outcome>, candidate <n>, confidence <level>" --sender ailsa-solution-analyst
+ailsa run note "Ranking: Ranking id: <rkNN>; Solutions: <n>; Top candidate: rank <n>, SMILES <smiles>, MAE <ppm>, posterior <p>; Strained rings: <from message>; Chemical plausibility: <from message>; Quality: <from message>; Recommendation: <text>; Declaration draft: <outcome>, candidate <n>, confidence <level>" --sender ailsa-solution-analyst
 ```
 
 **Intervention**, when the coordinator sends an advisory:

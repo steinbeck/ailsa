@@ -35,7 +35,7 @@ AGENTS = {
 RUN_ARTEFACTS = {"CASE-PROGRESS.md", "final_results.md", "DIAGNOSTIC-REPORT.md"}
 TEAMMATE_ADDRESSES = {"nmr-chemist", "lsd-engineer", "solution-analyst", "devils-advocate"}
 CREDIT = (
-    "COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0"
+    "COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0"
 )
 
 # Paths relative to SKILL_DIR still awaiting restructure. Empty: every file is restructured, so

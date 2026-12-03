@@ -3,6 +3,17 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.2.2
+
+Applies to: ailsa (frontier skill).
+
+- The ranking order comes from shiftpred's posterior over the candidate set; MAE and match counts
+  stay as fields. The analyst text explains posterior, log_evidence, sigma, status and support;
+  a flag never discards a candidate.
+- `/ailsa:predict` describes shiftpred and its backends; `/ailsa:dereplicate` describes tie groups.
+- The database credit names shiftpred 1.2.0 as the source of the COCONUT 13C shifts.
+- Thresholds and quality tiers are unchanged; Phase 109 re-checks them against this phase's measurement.
+
 ## 0.2.1
 
 Applies to: ailsa (frontier skill); the lean skill only for the fragment-search call.

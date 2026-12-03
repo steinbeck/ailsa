@@ -10,7 +10,7 @@ description: "Overview of the AILSA commands and when to use each. Use when: whi
 → `/ailsa:case <compound_path> <formula>` — Full autonomous CASE workflow with 4-agent team
 
 **I have a known structure (SMILES) and want to predict its 13C shifts**
-→ `/ailsa:predict "<smiles>"` — HOSE-code based 13C shift prediction
+→ `/ailsa:predict "<smiles>"` — shiftpred based 13C shift prediction
 
 **I have a 13C spectrum and want to check if the compound is in the database**
 → `/ailsa:dereplicate <bruker_path> <formula>` — Match spectrum against 928K compounds
@@ -36,7 +36,7 @@ description: "Overview of the AILSA commands and when to use each. Use when: whi
 
 Dereplication and prediction use one reference database of 928K compounds: COCONUT natural
 products with predicted 13C shifts and NMRShiftDB entries with measured 13C shifts.
-COCONUT 13C shifts: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 — predicted, not measured.
+COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 ## Quick Start
 
