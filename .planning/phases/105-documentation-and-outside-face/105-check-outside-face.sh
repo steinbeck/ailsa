@@ -62,7 +62,15 @@ RESIDUE_ALLOW=(
   scripts/uat_run_baseline_opus5.sh
   scripts/uat_watchdog.py
   scripts/render_jcamp_spectra.py
+  # Phase 106 rule inventory: maps the old skill paths onto the new ones (historic paths
+  # are its input); SKILLS.md names the old skill tree once as history (added 2026-12-03).
+  scripts/skill_rule_inventory.py
+  docs/SKILLS.md
 )
+# Environment variables keep their established names (`LUCY_DATABASE`,
+# `LUCY_FRAGMENTS_DATABASE`, ...): they are interfaces read by the code, not the product
+# name. Checks 2 and 3 strip them before looking for the old name (added 2026-12-03).
+strip_env_ids() { sed -E 's/LUCY_[A-Z0-9_]+//g' "$1"; }
 
 # Plus every file the user chose to keep (105-08-SUMMARY.md, "Old-name residue kept by user
 # decision"; backticked paths in that section; "None." adds nothing).
@@ -116,7 +124,7 @@ for f in "${IN_SCOPE[@]}"; do
     in_list "$f" "${REMOVED_BY_105_08[@]}" || MISSING="$MISSING $f"
     continue
   fi
-  h="$(grep -n -i lucy "$f" | sed "s|^|$f:|")"
+  h="$(strip_env_ids "$f" | grep -n -i lucy | sed "s|^|$f:|")"
   [ -n "$h" ] && HITS="$HITS$h"$'\n'
 done
 if [ -n "$MISSING" ]; then
@@ -133,7 +141,8 @@ fi
 #    every file whose content or path contains the old name must be allow-listed.
 # ---------------------------------------------------------------------------------------
 RES_CONTENT="$(git ls-files -z | grep -z -v -E '^(\.planning/|\.claude/|src/|tests/|data/)' \
-               | xargs -0 grep -l -i lucy 2>/dev/null || true)"
+               | xargs -0 grep -l -i lucy 2>/dev/null \
+               | while IFS= read -r f; do strip_env_ids "$f" | grep -q -i lucy && echo "$f"; done || true)"
 RES_PATHS="$(git ls-files | grep -v -E '^(\.planning/|\.claude/|src/|tests/|data/)' | grep -i lucy || true)"
 UNEXPECTED=""
 while IFS= read -r f; do
@@ -333,8 +342,14 @@ if "AILSA" not in a.get("title", ""):
 if "10.5281/zenodo.6561449" not in a.get("description", ""):
     problems.append("description lacks the COCONUT shift-source DOI 10.5281/zenodo.6561449")
 files = a.get("files") or []
-if not files or files[0].get("id") != 61078393:
-    problems.append(f"files[0].id is {files[0].get('id') if files else None}, expected 61078393")
+# The expected file is the one the download command uses (single source: DATABASE_URL in
+# src/ailsa/cli/database.py), not a fixed id -- it changes with every figshare version.
+import re
+src = open("src/ailsa/cli/database.py", encoding="utf-8").read()
+m = re.search(r'DATABASE_URL\s*=\s*"[^"]*/files/(\d+)"', src)
+want = int(m.group(1)) if m else None
+if not files or files[0].get("id") != want:
+    problems.append(f"files[0].id is {files[0].get('id') if files else None}, expected {want} (DATABASE_URL)")
 if not str(a.get("doi", "")).startswith("10.6084/m9.figshare.31073554"):
     problems.append(f"doi is {a.get('doi')!r}")
 if problems:

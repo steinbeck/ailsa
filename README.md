@@ -123,7 +123,7 @@ The coordinator monitors progress, detects unproductive loops, intervenes with
 **advisory** constraints (telling the team *what* is wrong, not *how* to fix it, so the
 specialists keep their autonomy), escalates to the Diagnostic specialist after repeated
 intervention cycles fail, and records a note per specialist message in the run record; the progress log is
-generated from that record (`ailsa run render`, see [docs/RUN-RECORD.md](docs/RUN-RECORD.md)). It never does dereplication and never short-cuts the elucidation —
+generated from that record (`ailsa run render`, see [docs/RUN-RECORD.md](https://github.com/steinbeck/ailsa/blob/master/docs/RUN-RECORD.md)). It never does dereplication and never short-cuts the elucidation —
 a CASE run always starts from the raw spectra.
 
 The commands, agents and references live in
