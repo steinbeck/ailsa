@@ -563,7 +563,7 @@ Plans:
   3. The reference DB on the compute host carries shiftpred COCONUT shifts with sigma, status and recorded provenance, and detection statistics rebuilt from them (variant chosen by measurement).
   4. A measurement report compares old and new on the benchmark candidate sets, the 142-set cross-check and dereplication, including stereo ties and the known weaknesses; regressions have follow-up todos.
   5. Upload packages with record texts are ready for figshare version 5 and the standalone Zenodo shift dataset; docs and source credits are updated; only the owner's uploads and the push remain.
-**Plans:** 6/18 plans executed
+**Plans:** 7/18 plans executed
 
 Plans:
 **Wave 1**
@@ -581,7 +581,7 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 
 - [ ] 108.1-07-PLAN.md — Sheldon: Draco output transferred, new shifts on a DB copy, both hose_stats builds and the dataset export started
-- [ ] 108.1-08-PLAN.md — ranking CLI output (posterior, sigma, status, order basis) and run-record schema
+- [x] 108.1-08-PLAN.md — ranking CLI output (posterior, sigma, status, order basis) and run-record schema
 - [ ] 108.1-09-PLAN.md — measurement harness: re-rank driver (compute host), local grader with statistics and MAE distribution, 142-set anonymiser, DB measurement script
 - [ ] 108.1-12-PLAN.md — docs and metadata: new source credit, shiftpred install and readiness docs, benchmark statement, deck, outside-face check
 
