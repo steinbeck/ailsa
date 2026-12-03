@@ -468,13 +468,21 @@ def test_split_4b_anonymises(tmp_path: Path) -> None:
     lines = [json.loads(x) for x in text.splitlines()]
     import hashlib
 
-    assert lines[0]["set_id"] == hashlib.sha1(b"CASE9001iteration_02").hexdigest()[:12]
+    # random ids: not a hash of case and iteration, which could be reversed by enumeration
+    ids = [rec["set_id"] for rec in lines]
+    assert len(set(ids)) == 2
+    assert all(len(i) == 12 and int(i, 16) >= 0 for i in ids)
+    assert ids[0] != hashlib.sha1(b"CASE9001iteration_02").hexdigest()[:12]
     assert sorted(lines[0]["smiles"]) == sorted(sets[0]["candidates"])
     rows = [r.split("\t") for r in key.read_text().splitlines()[1:]]
+    assert [r[0] for r in rows] == ids
     assert rows[0][1] == "CASE9001"
     assert lines[0]["smiles"][int(rows[0][2])] == "CCCCC"
     assert lines[1]["smiles"][int(rows[1][2])] == "CCO"
     assert sp.main(args) == 1  # refuses to overwrite
     again = tmp_path / "anon2.jsonl"
     sp.main(["--in", str(src), "--anon-out", str(again), "--key-out", str(tmp_path / "k2.tsv")])
-    assert again.read_text() == text
+    rerun = [json.loads(x) for x in again.read_text().splitlines()]
+    # the seeded shuffle repeats; the ids are new on every run
+    assert [(r["peaks"], r["smiles"]) for r in rerun] == [(r["peaks"], r["smiles"]) for r in lines]
+    assert not {r["set_id"] for r in rerun} & set(ids)

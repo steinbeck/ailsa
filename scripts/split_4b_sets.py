@@ -4,11 +4,15 @@ Input is a JSONL file with one candidate set per line (fields ``case``, ``iterat
 ``candidates`` as SMILES, ``truth_index`` into ``candidates``). It carries case ids and the index
 of the answer, so this script runs only on the local machine. It writes two files:
 
-* ``--anon-out``: one line per set with ``set_id`` (first 12 hex characters of the SHA-1 of case
-  and iteration), ``peaks`` and ``smiles`` shuffled with a seeded generator. No case id, no
-  truth field. This file may go to the compute host.
+* ``--anon-out``: one line per set with ``set_id`` (12 random hex characters, new on every run),
+  ``peaks`` and ``smiles`` shuffled with a seeded generator. No case id, no truth field.
 * ``--key-out``: TSV ``set_id, case, truth_index`` (index after shuffling). It stays local and is
   read by ``grade_rerank.py`` in sets mode.
+
+The set ids are random rather than derived from case and iteration: a hash of those could be
+reversed by enumerating case names. Random ids do not hide everything, though. The input sets
+were selected with the answer (each contains it), so the anonymised file still says "this set
+holds the answer" and must never go to a host that also holds the run folders (Sheldon).
 
 Existing outputs are never overwritten.
 """
@@ -16,26 +20,32 @@ Existing outputs are never overwritten.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import random
+import secrets
 import sys
 from pathlib import Path
 
 
-def set_id(case: str, iteration: str) -> str:
-    return hashlib.sha1(f"{case}{iteration}".encode()).hexdigest()[:12]
+def new_set_id(taken: set[str]) -> str:
+    """Random 12-hex-character id; its case and iteration are recorded only in the local key."""
+    while True:
+        sid = secrets.token_hex(6)
+        if sid not in taken:
+            return sid
 
 
 def anonymise(lines: list[str], seed: int = 0) -> tuple[list[dict], list[tuple[str, str, int]]]:
     rng = random.Random(seed)
     anon: list[dict] = []
     key: list[tuple[str, str, int]] = []
+    taken: set[str] = set()
     for line in lines:
         if not line.strip():
             continue
         obj = json.loads(line)
-        sid = set_id(str(obj["case"]), str(obj["iteration"]))
+        sid = new_set_id(taken)
+        taken.add(sid)
         order = list(range(len(obj["candidates"])))
         rng.shuffle(order)
         smiles = [obj["candidates"][i] for i in order]
