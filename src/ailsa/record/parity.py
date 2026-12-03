@@ -47,7 +47,17 @@ from ailsa.record import env
 from ailsa.record.fsutil import home_relative
 from ailsa.record.remote import _ssh, validate_alias
 
-KEY_LIBRARIES = ("ailsa", "rdkit", "numpy", "scipy", "pydantic", "click", "nmrglue")
+KEY_LIBRARIES = (
+    "ailsa",
+    "rdkit",
+    "numpy",
+    "scipy",
+    "pydantic",
+    "click",
+    "nmrglue",
+    "shiftpred",
+    "torch",
+)
 SAMPLED_TABLES = ("compounds", "shifts", "hose_stats")
 WINDOW_ROWS = 2000
 SAFE_TABLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -68,6 +78,7 @@ MUST_EQUAL_PREFIXES = (
     "fragments.present",
     "fragments.max_rowid",
     "libraries",
+    "prediction",
     "python.version",
 )
 INFO_PATTERNS = (
@@ -243,6 +254,27 @@ def _library_versions() -> dict[str, str | None]:
     return out
 
 
+def _prediction_section() -> dict[str, Any]:
+    """Default 13C backend, shiftpred version, default tier and model checksums.
+
+    Raises (and so becomes an ``error`` entry via the soft probe) when shiftpred is missing or
+    any model file differs from the pinned checksum: such a host must not pass parity.
+    """
+    from ailsa.prediction import shiftpred_backend as sb
+    from ailsa.prediction.resolver import DEFAULT_BACKEND
+
+    tier = DEFAULT_BACKEND.removeprefix("shiftpred-")
+    predictor = sb.ShiftpredPredictor(tier)
+    models = {**sb.verify_models("fast"), **sb.verify_models("accurate")}
+    return {
+        "default_backend": DEFAULT_BACKEND,
+        "shiftpred_version": predictor.version,
+        "tier": predictor.tier,
+        "model_sha256": dict(sorted(models.items())),
+        "scoring_sha256": predictor.scoring_sha256,
+    }
+
+
 def _claude(claude_bin: str | None) -> dict[str, Any]:
     probe = env.probe_binary(("claude",), banner=False, path=claude_bin)
     version = None
@@ -316,6 +348,7 @@ def fingerprint(
             "executable": home_relative(sys.executable),
         },
         "libraries": soft(_library_versions),
+        "prediction": soft(_prediction_section),
         "tools": soft(lambda: _tools(claude_bin, lsd, outlsd)),
         "skill": soft(lambda: {"files": env.command_skill_files()}),
         "database": resolved_db

@@ -6,6 +6,7 @@ import json
 import platform
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -144,7 +145,14 @@ def _fp(**over: Any) -> dict[str, Any]:
         "host": {"system": "Darwin", "machine": "x86_64"},
         "code": {"tree_hash": "a" * 40, "dirty": False},
         "python": {"version": "3.12.15", "executable": "~/venv/bin/python"},
-        "libraries": {"rdkit": "2026.03.5", "numpy": "2.0.0"},
+        "libraries": {"rdkit": "2026.03.5", "numpy": "2.0.0", "shiftpred": "1.2.0", "torch": None},
+        "prediction": {
+            "default_backend": "shiftpred-fast",
+            "shiftpred_version": "1.2.0",
+            "tier": "fast",
+            "model_sha256": {"fast/table.spft": "f" * 64, "accurate/model.pt": "e" * 64},
+            "scoring_sha256": "c" * 64,
+        },
         "tools": {
             "claude": {"version": "2.1.332", "path": "/x/claude", "sha256": "1"},
             "lsd": {"version": "3.5.3", "path": "/x/LSD", "sha256": "2"},
@@ -189,6 +197,8 @@ def test_identical_has_no_fail() -> None:
         ("fragments.present", False),
         ("libraries.rdkit", "2026.03.3"),
         ("python.version", "3.12.12"),
+        ("libraries.shiftpred", "1.2.1"),
+        ("prediction.tier", "accurate"),
         ("database.max_rowid.compounds", 6),
     ],
 )
@@ -199,6 +209,42 @@ def test_compare_exit_codes(field: str, value: Any) -> None:
     waived = parity.compare(_fp(), _fp(**{field: value}), waive=(field,))
     assert [d.severity for d in waived if d.field == field] == ["WAIVED"]
     assert parity.result_exit_code(waived, None) == 0
+
+
+def test_prediction_fingerprint_fields(tmp_path: Path, shims: dict[str, str]) -> None:
+    fp = parity.fingerprint(database=_make_db(tmp_path / "p.db"), **shims)
+    assert fp["libraries"]["shiftpred"] == "1.2.0"
+    assert fp["libraries"]["torch"] is None  # torch stays out of the pinned envs
+    pred = fp["prediction"]
+    assert pred["default_backend"] == "shiftpred-fast"
+    assert pred["tier"] == "fast"
+    assert pred["shiftpred_version"] == "1.2.0"
+    assert set(pred["model_sha256"]) == {
+        "fast/table.spft",
+        "accurate/model.pt",
+        "accurate/support.spft",
+        "accurate/conformal.json",
+    }
+    assert pred["scoring_sha256"] is None or len(pred["scoring_sha256"]) == 64
+
+
+def test_prediction_section_fails_soft_without_shiftpred(
+    tmp_path: Path, shims: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "shiftpred", None)
+    fp = parity.fingerprint(database=_make_db(tmp_path / "q.db"), **shims)
+    assert "error" in fp["prediction"]
+    assert parity.probe_errors(fp, "local")  # reported, never read as equal
+
+
+def test_model_checksum_difference_fails() -> None:
+    other = _fp()
+    other["prediction"]["model_sha256"]["fast/table.spft"] = "0" * 64
+    assert _fails(parity.compare(_fp(), other)) == ["prediction.model_sha256.fast/table.spft"]
+
+
+def test_torch_none_on_both_hosts_is_equal() -> None:
+    assert _fails(parity.compare(_fp(), _fp())) == []
 
 
 def test_unknown_waiver_refused() -> None:
