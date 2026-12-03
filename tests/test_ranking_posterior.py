@@ -296,6 +296,63 @@ def test_assigned_disputed_shift_is_averaged_and_reported(
     assert [c.log_evidence for c in ab.candidates] == [c.log_evidence for c in ba.candidates]
 
 
+# A lactam/lactim tautomer pair (one InChIKey); LSD numbers 1..7 in both SMILES orders
+TAUTOMER_LSD = """\
+MULT 1 O 2 0 ; O
+MULT 2 C 2 0 ; 162.0
+MULT 3 C 2 1 ; 120.0
+MULT 4 C 2 1 ; 140.0
+MULT 5 C 2 1 ; 106.0
+MULT 6 C 2 1 ; 135.0
+MULT 7 N 2 1 ; N
+"""
+LACTAM, LACTIM = "O=c1cccc[nH]1", "Oc1ccccn1"
+
+
+class TautomerAwarePredictor(StubGraphPredictor):
+    """Fits the lactim exactly and the lactam 5 ppm off (it looks for an N-H)."""
+
+    def predict_graph(self, graph: Any) -> dict[Any, dict[str, Any]]:
+        observed = {2: 162.0, 3: 120.0, 4: 140.0, 5: 106.0, 6: 135.0}
+        lactam = any(
+            e == "N" and h == 1 for e, h in zip(graph.elements, graph.hcounts, strict=True)
+        )
+        return {
+            i: {"shift": observed[i] + (5.0 if lactam else 0.0), "sigma": 1.0,
+                "status": "ok", "support": 3}
+            for i, e in zip(graph.ids, graph.elements, strict=True)
+            if e == "C"
+        }
+
+
+@requires_shiftpred
+def test_assigned_terms_follow_the_tautomer_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert Chem.MolToInchiKey(Chem.MolFromSmiles(LACTAM)) == Chem.MolToInchiKey(
+        Chem.MolFromSmiles(LACTIM)
+    )
+    lsd_file = tmp_path / "taut.lsd"
+    lsd_file.write_text(TAUTOMER_LSD)
+    lsd_file.with_suffix(".sol").write_text("")
+    pred = TautomerAwarePredictor(fast_scoring_path())
+
+    def run(smiles: list[str]) -> Any:
+        graphs = [graph_from_smiles(s, i) for i, s in enumerate(smiles, start=1)]
+        monkeypatch.setattr(
+            LSDSolutionAnalyzer, "parse_sol_file", staticmethod(lambda _p: graphs)
+        )
+        return rank_assigned([lsd_file], pred)
+
+    both = run([LACTAM, LACTIM])  # the lactam comes first, the lactim fits better
+    alone = run([LACTIM])
+    assert both.distinct == 1
+    shown = both.candidates[0]
+    assert shown.smiles == Chem.MolToSmiles(Chem.MolFromSmiles(LACTIM))
+    assert shown.mae == 0.0
+    assert shown.log_evidence == alone.candidates[0].log_evidence
+
+
 @requires_shiftpred
 def test_assigned_non_carbon_shix_is_no_peak(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

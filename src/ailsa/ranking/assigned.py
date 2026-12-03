@@ -254,13 +254,15 @@ def rank_assigned(
                 solution=number,
                 atoms=sorted(errors, key=lambda e: e.lsd_atom),
             )
-            if use_graph and key not in terms:
-                terms[key] = carbon_terms(
-                    mol, {order[pos]: v for pos, v in by_position[smiles].items()}, params
-                )
             old = best.get(key)
             if old is None or cand.mae < old.mae:
                 best[key] = cand
+                if use_graph and (old is None or old.smiles != smiles):
+                    # The posterior terms belong to the structure shown: mobile-H tautomers
+                    # share one InChIKey but get different predictions.
+                    terms[key] = carbon_terms(
+                        mol, {order[pos]: v for pos, v in by_position[smiles].items()}, params
+                    )
                 atom_map, status = _atom_map(mol, lsd_order, mult)
                 if use_graph:
                     basis: dict[int, dict[str, Any]] = {
