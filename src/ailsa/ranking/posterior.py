@@ -76,6 +76,12 @@ def score(
     return [float(x) for x in posterior], [float(x) for x in log_evidence]
 
 
-def order_indices(posteriors: list[float], maes: list[float], keys: list[str]) -> list[int]:
-    """Indices ordered by posterior (descending), then MAE, then key (deterministic)."""
-    return sorted(range(len(posteriors)), key=lambda i: (-posteriors[i], maes[i], keys[i]))
+def order_indices(log_evidence: list[float], maes: list[float], keys: list[str]) -> list[int]:
+    """Indices in posterior order: log evidence (descending), then MAE, then key.
+
+    The posterior is a softmax of log evidence / T (T > 0), so ordering by the raw log evidence
+    gives the posterior order exactly. Callers pass the raw values from ``score``, never the
+    rounded posterior stored for display: rounding (or underflow) turns the dominated tail into
+    ties that MAE would then decide.
+    """
+    return sorted(range(len(log_evidence)), key=lambda i: (-log_evidence[i], maes[i], keys[i]))

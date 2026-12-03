@@ -106,8 +106,15 @@ def test_load_params_needs_scoring_path() -> None:
 
 
 def test_order_indices_ties() -> None:
-    assert posterior.order_indices([0.5, 0.5, 0.9], [2.0, 1.0, 5.0], ["a", "b", "c"]) == [2, 1, 0]
-    assert posterior.order_indices([0.5, 0.5], [1.0, 1.0], ["b", "a"]) == [1, 0]
+    keys = ["a", "b", "c"]
+    assert posterior.order_indices([-3.0, -3.0, -1.0], [2.0, 1.0, 5.0], keys) == [2, 1, 0]
+    assert posterior.order_indices([-3.0, -3.0], [1.0, 1.0], ["b", "a"]) == [1, 0]
+
+
+def test_order_indices_follow_log_evidence_where_posterior_underflows() -> None:
+    # exp(-799) and exp(-1e9) are both 0.0 as posteriors; the log evidence still orders them
+    keys = ["a", "b", "c"]
+    assert posterior.order_indices([-1e9, -800.0, -1.0], [0.1, 0.2, 9.0], keys) == [2, 1, 0]
 
 
 @requires_shiftpred
@@ -252,6 +259,46 @@ def test_nearest_line_plausible_first() -> None:
     assert [s.is_plausible for s in result.solutions] == [True, False]
 
 
+class _FixedShifts:
+    """shiftpred-style predictor (fast scoring file) with fixed shifts per SMILES, sigma 1."""
+
+    def __init__(self, shifts: dict[str, list[float]]) -> None:
+        self.scoring_path = fast_scoring_path()
+        self.shifts = shifts
+
+    def predict_from_smiles(self, smiles: str) -> PredictionResult:
+        preds = [
+            PredictedShift(atom_index=i, shift=s, confidence=1.0, hose_code="", radius_used=0,
+                           match_count=0, std_dev=0.0, min_shift=0.0, max_shift=0.0, sigma=1.0,
+                           status="ok", support=3)
+            for i, s in enumerate(self.shifts[smiles])
+        ]
+        return PredictionResult(smiles=smiles, predictions=preds, carbon_count=len(preds),
+                                success_count=len(preds))
+
+
+@requires_shiftpred
+def test_nearest_line_dominated_tail_follows_log_evidence() -> None:
+    from ailsa.ranking.ranker import SolutionRanker
+
+    observed = [10.0, 60.0, 120.0, 200.0]
+    shifts = {
+        "CCCC": observed,  # exact fit: takes practically all of the posterior
+        "CC(C)C": [-10.0, 40.0, 100.0, 220.0],  # every carbon 20 ppm off: MAE 20
+        "C1CCC1": [-70.0, 60.0, 120.0, 280.0],  # two carbons 80 ppm off: MAE 40
+    }
+    result = SolutionRanker(_FixedShifts(shifts)).rank(_solutions(list(shifts)), observed)
+    assert result.order_by == "posterior"
+    lead, second, third = result.solutions
+    assert lead.smiles == "CCCC"
+    # both tail posteriors round to 0.0 at six decimals, and MAE alone would swap them
+    assert second.posterior == 0.0 and third.posterior == 0.0
+    assert second.mae > third.mae
+    assert second.smiles == "C1CCC1"
+    assert second.log_evidence is not None and third.log_evidence is not None
+    assert second.log_evidence > third.log_evidence
+
+
 def test_nearest_line_hose_keeps_old_order() -> None:
     from unittest.mock import MagicMock
 
@@ -349,3 +396,54 @@ def test_case_rank_order(
         assert best.posterior > result.candidates[1].posterior
     else:
         assert result.order_by == "mae" and best.posterior is None
+
+
+@requires_shiftpred
+def test_case_rank_dominated_tail_follows_log_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import math
+
+    from ailsa.case import rank as case_rank
+
+    class Table:
+        """H-count shift table with the fast tier's scoring file (posterior path)."""
+
+        scoring_path = fast_scoring_path()
+
+        def predict_from_smiles(self, smiles: str) -> PredictionResult:
+            mol = Chem.MolFromSmiles(smiles)
+            table = {0: 209.3, 1: 200.0, 2: 36.9, 3: 18.0}
+            preds = [
+                PredictedShift(atom_index=a.GetIdx(), shift=table[a.GetTotalNumHs()],
+                               confidence=1.0, hose_code="", radius_used=0, match_count=0,
+                               std_dev=0.0, min_shift=0.0, max_shift=0.0, sigma=1.0)
+                for a in mol.GetAtoms() if a.GetSymbol() == "C"
+            ]
+            return PredictionResult(smiles=smiles, predictions=preds,
+                                    carbon_count=len(preds), success_count=len(preds))
+
+    def fixed_score(
+        peaks: list[Any], terms: list[Any], params: dict[str, Any]
+    ) -> tuple[list[float], list[float]]:
+        # log evidence in candidate order: a dominant leader and a tail far below it
+        loge = [0.0, -30.0, -40.0][: len(terms)]
+        z = sum(math.exp(x) for x in loge)
+        return [math.exp(x) / z for x in loge], loge
+
+    (tmp_path / "run1").mkdir()
+    (tmp_path / "run1" / "compound.sol").write_text("")
+    smiles = ["CC(=O)CC", "CC1CCO1", "C=CCCO"]
+    graphs = [graph_from_smiles(s, i) for i, s in enumerate(smiles, start=1)]
+    monkeypatch.setattr(LSDSolutionAnalyzer, "parse_sol_file", staticmethod(lambda _p: graphs))
+    monkeypatch.setattr(case_rank, "resolve_c13_predictor", lambda: Table())
+    monkeypatch.setattr(case_rank, "derive_identity", lambda _s: None)
+    monkeypatch.setattr(case_rank._posterior, "score", fixed_score)
+    result = case_rank.rank_problem(_butanone_problem(), tmp_path)
+    assert result.order_by == "posterior"
+    lead, second, third = result.candidates
+    assert lead.smiles == "CCC(C)=O"
+    assert second.posterior == 0.0 and third.posterior == 0.0
+    # MAE alone would put the third candidate second
+    assert second.mae > third.mae
+    assert second.smiles == Chem.MolToSmiles(Chem.MolFromSmiles("CC1CCO1"))

@@ -287,7 +287,7 @@ def rank_assigned(
         for k, p_, le in zip(keys, post, loge, strict=True):
             best[k].posterior = round(p_, 6)
             best[k].log_evidence = round(le, 3)
-        idx = order_indices(post, [best[k].mae for k in keys], keys)
+        idx = order_indices(loge, [best[k].mae for k in keys], keys)
         ranked = [best[keys[i]] for i in idx]
         order_by = "posterior"
     else:

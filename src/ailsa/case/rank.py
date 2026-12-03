@@ -173,8 +173,8 @@ def rank_problem(problem: Problem, analysis_dir: Path, top: int = 10) -> RankRes
         for k, p_, le in zip(keys, post, loge, strict=True):
             best[k].posterior = round(p_, 6)
             best[k].log_evidence = round(le, 3)
-        idx = _posterior.order_indices([best[k].posterior or 0.0 for k in keys],
-                                       [best[k].mae for k in keys], keys)
+        # order on the raw log evidence, never on the rounded posterior (display only)
+        idx = _posterior.order_indices(loge, [best[k].mae for k in keys], keys)
         ranked = [best[keys[i]] for i in idx]
         order_by = "posterior"
     else:

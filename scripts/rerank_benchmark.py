@@ -289,7 +289,7 @@ def rank_set(unit: dict) -> dict:
     if shiftpred:
         post, loge = post_mod.score(peaks, terms, params)
         keys = [f"{i:08d}" for i in range(len(post))]
-        order = post_mod.order_indices(post, maes, keys)
+        order = post_mod.order_indices(loge, maes, keys)
         rec.update(order_by="posterior", posterior=post, log_evidence=loge)
     else:
         order = sorted(range(len(maes)), key=lambda i: (maes[i], i))

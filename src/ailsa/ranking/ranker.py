@@ -194,6 +194,7 @@ class SolutionRanker:
         # Plausible solutions are sorted by the ranking contract (matched_count desc,
         # MAE asc); implausible solutions are appended after with is_plausible=False.
         order_by = "mae"
+        raw_le: dict[int, float] = {}
         if use_posterior and ranked:
             # shiftpred: one posterior over all candidates; order within the groups by it
             peaks = [(s, None) for s in experimental_shifts]
@@ -202,6 +203,8 @@ class SolutionRanker:
                 r.model_copy(update={"posterior": round(p, 6), "log_evidence": round(le, 3)})
                 for r, p, le in zip(ranked, post, loge, strict=True)
             ]
+            # order on the raw log evidence; the rounded fields are for display only
+            raw_le = {id(r): le for r, le in zip(ranked, loge, strict=True)}
             order_by = "posterior"
         flags = [_is_chemically_plausible(r, experimental_shifts, formula) for r in ranked]
         plausible = [r for r, ok in zip(ranked, flags, strict=True) if ok]
@@ -209,7 +212,7 @@ class SolutionRanker:
         if order_by == "posterior":
             for group in (plausible, implausible):
                 idx = _posterior.order_indices(
-                    [r.posterior or 0.0 for r in group],
+                    [raw_le[id(r)] for r in group],
                     [r.mae for r in group],
                     [r.smiles for r in group],
                 )
