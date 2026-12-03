@@ -5,7 +5,11 @@ line for each. Probes read environment state only (binaries, DB files and tables
 chemistry judgement. DB probes are read-only and bounded (``LIMIT 1``, no aggregates). A probe
 that itself breaks becomes a failed item and exit code 2, never an ok.
 
-Standard library only at module level; RDKit and hosegen are imported inside their probes.
+Capabilities: LSD tools, RDKit, hosegen, shiftpred (required, fast tier and all model checksums),
+the reference and fragment databases; optional: python3, NMRPipe, the installed skill and the
+shiftpred accurate tier (needs torch).
+
+Standard library only at module level; RDKit, hosegen and shiftpred are imported inside probes.
 """
 
 from __future__ import annotations
@@ -212,6 +216,45 @@ def _probe_hosegen(_ctx: dict[str, Any]) -> CheckItem:
     return _ok("hosegen", True, "available")
 
 
+def _probe_shiftpred(_ctx: dict[str, Any]) -> CheckItem:
+    from ailsa.prediction import shiftpred_backend as sb
+
+    fix = f'uv pip install "{sb.SHIFTPRED_PIN}" (see docs/INSTALLATION.md)'
+    try:
+        predictor = sb.ShiftpredPredictor("fast")
+        sb.verify_models("accurate")  # all model files ship in the package, torch or not
+        result = predictor.predict_from_smiles("CCO")
+    except sb.ShiftpredUnavailable as exc:
+        detail = str(exc).split("\nFix:")[0].strip()
+        return _fail("shiftpred", True, detail, fix)
+    shifts = [p.shift for p in result.predictions]
+    if len(shifts) != 2 or not all(isinstance(s, float) for s in shifts):
+        detail = f"test prediction for CCO returned {shifts!r}, expected 2 shifts"
+        return _fail("shiftpred", True, detail, fix)
+    return _ok(
+        "shiftpred", True, f"shiftpred {predictor.version}, default tier fast, models verified"
+    )
+
+
+def _probe_shiftpred_accurate(_ctx: dict[str, Any]) -> CheckItem:
+    from ailsa.prediction import shiftpred_backend as sb
+
+    fix = "install torch (CPU) from https://download.pytorch.org/whl/cpu"
+    try:
+        import torch  # noqa: F401
+    except ImportError:
+        return _warn(
+            "shiftpred-accurate",
+            "torch not installed; only needed for --backend shiftpred-accurate",
+            fix,
+        )
+    try:
+        sb.ShiftpredPredictor("accurate").predict_from_smiles("CCO")
+    except sb.ShiftpredUnavailable as exc:
+        return _warn("shiftpred-accurate", str(exc).split("\nFix:")[0].strip(), fix)
+    return _ok("shiftpred-accurate", False, "accurate tier loads and predicts")
+
+
 def _probe_reference_db(ctx: dict[str, Any]) -> CheckItem:
     from ailsa.database.finder import DatabaseFinder
 
@@ -369,6 +412,7 @@ _PROBES: tuple[tuple[str, bool, Callable[[dict[str, Any]], CheckItem]], ...] = (
     ("outlsd", True, _probe_outlsd),
     ("rdkit", True, _probe_rdkit),
     ("hosegen", True, _probe_hosegen),
+    ("shiftpred", True, _probe_shiftpred),
     ("reference-db", True, _probe_reference_db),
     ("reference-db-columns", True, _probe_columns),
     ("detection-hybridisation-data", True, _probe_hybridisation),
@@ -378,6 +422,7 @@ _PROBES: tuple[tuple[str, bool, Callable[[dict[str, Any]], CheckItem]], ...] = (
     ("python3", False, _probe_python3),
     ("nmrpipe", False, _probe_nmrpipe),
     ("skill-installed", False, _probe_skill),
+    ("shiftpred-accurate", False, _probe_shiftpred_accurate),
 )
 
 

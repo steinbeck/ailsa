@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ REQUIRED_IDS = [
     "outlsd",
     "rdkit",
     "hosegen",
+    "shiftpred",
     "reference-db",
     "reference-db-columns",
     "detection-hybridisation-data",
@@ -27,7 +29,7 @@ REQUIRED_IDS = [
     "detection-hhb-data",
     "fragment-db",
 ]
-ALL_IDS = REQUIRED_IDS + ["python3", "nmrpipe", "skill-installed"]
+ALL_IDS = REQUIRED_IDS + ["python3", "nmrpipe", "skill-installed", "shiftpred-accurate"]
 
 
 class _Env:
@@ -274,6 +276,50 @@ def test_missing_rdkit_is_a_missing_capability(
     items, code = _run()
     _assert_fail(items, code, "hosegen")  # exit 1, not 2
     assert "rdkit" in items["hosegen"].detail
+
+
+def test_shiftpred_ok_names_version_and_tier(env: _Env) -> None:
+    items, code = _run()
+    assert items["shiftpred"].status == "ok"
+    assert "1.2.0" in items["shiftpred"].detail and "fast" in items["shiftpred"].detail
+    assert code == 0
+
+
+def test_shiftpred_not_importable(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "shiftpred", None)
+    items, code = _run()
+    _assert_fail(items, code, "shiftpred")
+    assert "shiftpred@v1.2.0" in (items["shiftpred"].fix or "")
+
+
+def test_shiftpred_checksum_mismatch(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ailsa.prediction import shiftpred_backend as sb
+
+    monkeypatch.setattr(sb, "_verified", {})
+    monkeypatch.setattr(sb, "MODEL_SHA256", {**sb.MODEL_SHA256, "accurate/model.pt": "0" * 64})
+    items, code = _run()
+    _assert_fail(items, code, "shiftpred")
+    assert "accurate/model.pt" in items["shiftpred"].detail
+
+
+def test_shiftpred_wrong_version(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ailsa.prediction import shiftpred_backend as sb
+
+    monkeypatch.setattr(sb, "EXPECTED_VERSION", "9.9.9")
+    items, code = _run()
+    _assert_fail(items, code, "shiftpred")
+    assert "1.2.0" in items["shiftpred"].detail and "9.9.9" in items["shiftpred"].detail
+
+
+def test_shiftpred_accurate_without_torch_is_a_warning(
+    env: _Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "torch", None)
+    items, code = _run()
+    assert items["shiftpred-accurate"].status == "warn"
+    assert not items["shiftpred-accurate"].required
+    assert "download.pytorch.org/whl/cpu" in (items["shiftpred-accurate"].fix or "")
+    assert code == 0
 
 
 def test_probe_error_gives_exit_2(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
