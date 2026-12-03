@@ -32,8 +32,13 @@ atoms. Use it only as a second opinion and report where the two disagree.
 
 ## 2. Read the numbers
 
-- **Order.** The atom-by-atom ranking sorts by MAE (lower is better), then by the number of
-  carbons within 3 ppm. Each distinct structure appears once, with its best atom assignment.
+- **Order.** The atom-by-atom ranking orders candidates by shiftpred's posterior over the
+  candidate set (`order_by` says which order was used); MAE and the number of carbons within
+  3 ppm are still reported. Each distinct structure appears once, with its best atom assignment.
+- **`posterior`**: probability that the candidate is the right one among those ranked.
+  **`sigma`**: shiftpred's uncertainty for one carbon in ppm. **`status`**: `ok`, `low support`
+  or `unknown environment` (how well training data cover that carbon). A flag is information
+  and never removes a candidate.
 - **`mae`**: mean of |predicted - measured| over the carbons compared, each carbon against its
   own measured shift. **`within_tolerance` / `compared`**: carbons within 3 ppm.
 - **`max_error`** and **`worst_atom`**: the largest deviation and its LSD atom number.

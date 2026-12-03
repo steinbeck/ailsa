@@ -3,6 +3,13 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.2
+
+Applies to: ailsa-lite.
+
+- The ranking reference states that the order comes from shiftpred's posterior and explains
+  posterior, sigma and status. Thresholds unchanged.
+
 ## 0.3.1
 
 Applies to: ailsa-lite.
