@@ -928,3 +928,150 @@ def test_cli_shiftpred_status_filter(tmp_path, derived_sdf):
         ["database", "generate-hose-stats", "--db", str(db_path), "--status-filter", "ok"],
     )
     assert bad.exit_code != 0
+
+
+# ---------------------------------------------------------------------------
+# provenance guards of the SDF build: no gzip, no mixing, no empty stamp
+# ---------------------------------------------------------------------------
+
+
+def _meta(db):
+    return dict(db.connection.execute("SELECT key, value FROM schema_meta").fetchall())
+
+
+def _shiftpred_gen(db, sdf, status_filter="all"):
+    from ailsa.prediction import SDFHOSEStatsGenerator
+
+    return SDFHOSEStatsGenerator(
+        db, sdf, max_radius=2, shift_source="shiftpred", status_filter=status_filter
+    )
+
+
+def test_gzipped_sdf_is_refused(tmp_path, derived_sdf):
+    import gzip
+
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+    from ailsa.prediction.stats_generator import HOSEStatsBuildError
+
+    gz = tmp_path / "derived.sdf.gz"
+    gz.write_bytes(gzip.compress(derived_sdf.read_bytes()))
+    with DatabaseManager(tmp_path / "gz.db") as db:
+        db.create_tables()
+        with pytest.raises(HOSEStatsBuildError, match="gzip"):
+            _shiftpred_gen(db, gz)
+    res = CliRunner().invoke(
+        cli,
+        ["database", "generate-hose-stats", "--sdf", str(gz), "--db", str(tmp_path / "c.db"),
+         "--shift-source", "shiftpred", "--fresh"],
+    )
+    assert res.exit_code == 2
+    assert "gzip" in res.output
+    assert not (tmp_path / "c.db").exists()
+
+
+@pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not available")
+def test_unreadable_sdf_changes_nothing(tmp_path, derived_sdf):
+    import gzip
+
+    from ailsa.prediction.stats_generator import HOSEStatsBuildError
+
+    # gzip bytes under an .sdf name: SDMolSupplier reads zero molecules without an error
+    empty = tmp_path / "renamed.sdf"
+    empty.write_bytes(gzip.compress(derived_sdf.read_bytes()))
+    with DatabaseManager(tmp_path / "e.db") as db:
+        db.create_tables()
+        _shiftpred_gen(db, derived_sdf).run(chunk_size=10, fresh=True)
+        rows, meta = db.get_hose_stats_count(), _meta(db)
+        with pytest.raises(HOSEStatsBuildError, match="no molecules read"):
+            _shiftpred_gen(db, empty).run(chunk_size=10, fresh=True)
+        assert db.get_hose_stats_count() == rows > 0
+        assert _meta(db) == meta
+
+
+@pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not available")
+def test_no_fresh_refuses_rows_of_another_build(tmp_path, derived_sdf):
+    from ailsa.prediction.stats_generator import HOSEStatsBuildError
+
+    with DatabaseManager(tmp_path / "m.db") as db:
+        db.create_tables()
+        _shiftpred_gen(db, derived_sdf).run(chunk_size=10, fresh=True)
+        db.connection.execute(
+            "UPDATE schema_meta SET value = 'cnmr' WHERE key = 'hose_stats_source'"
+        )
+        db.connection.commit()
+        rows, meta = db.get_hose_stats_count(), _meta(db)
+        for resume in (True, False):
+            with pytest.raises(HOSEStatsBuildError, match="--fresh"):
+                _shiftpred_gen(db, derived_sdf).run(chunk_size=10, resume=resume)
+        assert db.get_hose_stats_count() == rows
+        assert _meta(db) == meta  # still says what it was built from
+
+
+@pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not available")
+def test_checkpoint_records_variant_and_refuses_another(tmp_path, derived_sdf, monkeypatch):
+    from ailsa.prediction import SDFHOSEStatsGenerator
+    from ailsa.prediction.stats_generator import HOSEStatsBuildError
+
+    with DatabaseManager(tmp_path / "ref.db") as ref:
+        ref.create_tables()
+        _shiftpred_gen(ref, derived_sdf).run(chunk_size=10, fresh=True)
+        expected = ref.connection.execute(
+            "SELECT hose_code, radius, count, mean FROM hose_stats ORDER BY hose_code, radius"
+        ).fetchall()
+
+    real_upsert = SDFHOSEStatsGenerator._upsert_chunk_stats
+    calls = {"n": 0}
+
+    def interrupted(self, acc):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise KeyboardInterrupt
+        return real_upsert(self, acc)
+
+    with DatabaseManager(tmp_path / "cp.db") as db:
+        db.create_tables()
+        monkeypatch.setattr(SDFHOSEStatsGenerator, "_upsert_chunk_stats", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            _shiftpred_gen(db, derived_sdf).run(chunk_size=1, fresh=True)
+        monkeypatch.setattr(SDFHOSEStatsGenerator, "_upsert_chunk_stats", real_upsert)
+        assert db.get_checkpoint("sdf_hose_stats_status_filter") == "all"
+        assert db.get_checkpoint("sdf_hose_stats_shift_source") == "shiftpred"
+
+        with pytest.raises(HOSEStatsBuildError, match="status_filter"):
+            _shiftpred_gen(db, derived_sdf, status_filter="ok").run(chunk_size=1)
+        with pytest.raises(HOSEStatsBuildError, match="shift_source"):
+            SDFHOSEStatsGenerator(db, derived_sdf, max_radius=2).run(chunk_size=1)
+        assert "hose_stats_source" not in _meta(db)  # interrupted build: no stamp yet
+
+        _shiftpred_gen(db, derived_sdf).run(chunk_size=1)  # same build resumes
+        got = db.connection.execute(
+            "SELECT hose_code, radius, count, mean FROM hose_stats ORDER BY hose_code, radius"
+        ).fetchall()
+        assert [g[:3] for g in got] == [e[:3] for e in expected]
+        assert [g[3] for g in got] == pytest.approx([e[3] for e in expected])
+        assert _meta(db)["hose_stats_variant"] == "all"
+        assert db.get_checkpoint("sdf_hose_stats_status_filter") is None
+
+
+@pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not available")
+def test_no_usable_shifts_writes_no_provenance(tmp_path, derived_sdf):
+    from rdkit import Chem
+
+    from ailsa.prediction.stats_generator import HOSEStatsBuildError
+
+    plain = tmp_path / "plain.sdf"  # molecules without any SHIFTPRED_* property
+    writer = Chem.SDWriter(str(plain))
+    for smiles in ("CCO", "CCCO"):
+        writer.write(Chem.MolFromSmiles(smiles))
+    writer.close()
+    with DatabaseManager(tmp_path / "p.db") as db:
+        db.create_tables()
+        _shiftpred_gen(db, derived_sdf).run(chunk_size=10, fresh=True)
+        assert _meta(db)["hose_stats_source"] == "shiftpred"
+        with pytest.raises(HOSEStatsBuildError, match="provenance not written"):
+            _shiftpred_gen(db, plain).run(chunk_size=10, fresh=True)
+        meta = _meta(db)
+        assert db.get_hose_stats_count() == 0
+        assert not any(k in meta for k in ("hose_stats_source", "hose_stats_variant"))

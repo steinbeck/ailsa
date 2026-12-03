@@ -543,7 +543,8 @@ def download(output: Path, force: bool) -> None:
 @click.option(
     "--fresh",
     is_flag=True,
-    help="Clear existing stats and checkpoint before starting",
+    help="Clear existing stats, their provenance and the checkpoint before starting "
+    "(SDF mode refuses to add to rows of another build without it)",
 )
 @click.option(
     "--legacy",
@@ -632,6 +633,12 @@ def generate_hose_stats(
         raise click.UsageError("--status-filter ok needs --shift-source shiftpred.")
     if legacy and (shift_source != "cnmr" or status_filter != "all"):
         raise click.UsageError("--shift-source/--status-filter do not work with --legacy.")
+    if sdf and sdf.suffix.lower() == ".gz":
+        # RDKit's SDMolSupplier reads a gzipped file as zero molecules, without an error
+        raise click.UsageError(
+            f"--sdf {sdf} is compressed; RDKit cannot read gzip. Unpack it first "
+            f"(gunzip -k {sdf.name}) and pass the .sdf."
+        )
 
     if not HOSEGEN_AVAILABLE:
         click.echo("Error: hosegen library not available.", err=True)
@@ -648,6 +655,7 @@ def generate_hose_stats(
     if sdf:
         # SDF mode - read directly from SDF file with correct atom indexing
         from ailsa.prediction import SDFHOSEStatsGenerator
+        from ailsa.prediction.stats_generator import HOSEStatsBuildError
 
         if not log_file:
             click.echo("Generating HOSE statistics from SDF file...")
@@ -687,12 +695,15 @@ def generate_hose_stats(
                 supplier = Chem.SDMolSupplier(str(sdf))
                 click.echo(f"  Molecules in SDF: {len(supplier):,}")
 
-            result = generator.run(
-                chunk_size=chunk_size,
-                log_file=log_file,
-                resume=resume,
-                fresh=fresh,
-            )
+            try:
+                result = generator.run(
+                    chunk_size=chunk_size,
+                    log_file=log_file,
+                    resume=resume,
+                    fresh=fresh,
+                )
+            except HOSEStatsBuildError as exc:
+                raise click.ClickException(str(exc)) from exc
 
             elapsed = time.time() - start_time
             elapsed_min = elapsed / 60

@@ -925,6 +925,18 @@ class ResumableHOSEStatsGenerator:
         return self._shifts_processed
 
 
+class HOSEStatsBuildError(RuntimeError):
+    """The SDF build refuses to run (or to stamp provenance) rather than mislabel hose_stats.
+
+    Raised for a compressed SDF, for a build that would fold its values into rows of another
+    build (another source, variant, SDF or radius), and when no molecule was processed.
+    """
+
+
+#: Provenance keys in schema_meta written at the end of a complete SDF build.
+SOURCE_META_KEYS = ("hose_stats_source", "hose_stats_variant", "hose_stats_built_utc")
+
+
 @dataclass
 class ResumableHOSEStatsResult:
     """Result of resumable HOSE statistics generation."""
@@ -988,6 +1000,12 @@ class SDFHOSEStatsGenerator:
 
         self.db_manager = db_manager
         self.sdf_path = Path(sdf_path)
+        if self.sdf_path.suffix.lower() == ".gz":
+            # SDMolSupplier reads gzip as zero molecules, without an error
+            raise HOSEStatsBuildError(
+                f"{self.sdf_path}: compressed SDF; RDKit's SDMolSupplier cannot read gzip. "
+                "Unpack it first (gunzip -k) and pass the .sdf."
+            )
         self.max_radius = max_radius
         self._hose_gen = HOSECodeGenerator()
         self._logger = logging.getLogger("ailsa.hose_stats_sdf")
@@ -1054,6 +1072,8 @@ class SDFHOSEStatsGenerator:
         self.db_manager.set_checkpoint(
             "sdf_hose_stats_shifts_processed", str(self._shifts_processed)
         )
+        for key, value in self._build_identity().items():
+            self.db_manager.set_checkpoint(key, value)
 
     def _clear_checkpoint(self) -> None:
         """Clear all checkpoints."""
@@ -1061,6 +1081,61 @@ class SDFHOSEStatsGenerator:
         self.db_manager.clear_checkpoint("sdf_hose_stats_compounds_processed")
         self.db_manager.clear_checkpoint("sdf_hose_stats_compounds_failed")
         self.db_manager.clear_checkpoint("sdf_hose_stats_shifts_processed")
+        for key in self._build_identity():
+            self.db_manager.clear_checkpoint(key)
+
+    def _build_identity(self) -> dict[str, str]:
+        """What a checkpoint must match to be resumed: source, variant, SDF, radius."""
+        return {
+            "sdf_hose_stats_shift_source": self.shift_source,
+            "sdf_hose_stats_status_filter": self.status_filter,
+            "sdf_hose_stats_sdf": f"{self.sdf_path.name}:{self.sdf_path.stat().st_size}",
+            "sdf_hose_stats_max_radius": str(self.max_radius),
+        }
+
+    def _refuse_mixing(self, resume: bool) -> None:
+        """Refuse a non-fresh run that would fold values into rows of another build.
+
+        A matching checkpoint (same source, variant, SDF and radius) may be resumed. Without
+        one, the table must be empty: Welford-merging into existing rows would mix two
+        builds under one provenance stamp.
+        """
+        if resume and self.db_manager.get_checkpoint("sdf_hose_stats_mol_index") is not None:
+            expected = self._build_identity()
+            recorded = {k: self.db_manager.get_checkpoint(k) for k in expected}
+            diffs = [
+                f"{k.removeprefix('sdf_hose_stats_')}: checkpoint {recorded[k]!r}, now {v!r}"
+                for k, v in expected.items()
+                if recorded[k] != v
+            ]
+            if diffs:
+                raise HOSEStatsBuildError(
+                    "the checkpoint in this database belongs to another build ("
+                    + "; ".join(diffs)
+                    + "); resuming would mix the two in one hose_stats table. "
+                    "Pass --fresh to rebuild."
+                )
+            return
+        rows = self.db_manager.get_hose_stats_count()
+        if rows > 0:
+            raise HOSEStatsBuildError(
+                f"hose_stats already holds {rows:,} rows and there is no checkpoint of this "
+                "build to resume; adding to them would mix two builds under one provenance "
+                f"stamp. Pass --fresh to rebuild from the {self.shift_source} values."
+            )
+
+    def _clear_source_meta(self) -> None:
+        """Drop the provenance of a previous build when its table is cleared."""
+        conn = self.db_manager.connection
+        has_meta = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_meta'"
+        ).fetchone()
+        if has_meta:
+            conn.execute(
+                f"DELETE FROM schema_meta WHERE key IN ({', '.join('?' * len(SOURCE_META_KEYS))})",
+                SOURCE_META_KEYS,
+            )
+            conn.commit()
 
     def _parse_cnmr_shifts(self, field: str) -> list[tuple[int, float]]:
         """Parse CNMR_SHIFTS field from COCONUT SDF.
@@ -1253,13 +1328,29 @@ class SDFHOSEStatsGenerator:
 
         Returns:
             ResumableHOSEStatsResult with generation statistics
+
+        Raises:
+            HOSEStatsBuildError: the SDF holds no readable molecule (nothing is changed), a
+                non-fresh run would add to rows of another build, or no molecule carried
+                usable shifts (no provenance is written).
         """
         self._setup_logging(log_file)
+
+        # Refuse before touching anything: an unreadable SDF would otherwise clear the table
+        # (with fresh) or leave the old one, and stamp provenance either way.
+        total_mols = len(self._supplier)
+        if total_mols == 0:
+            raise HOSEStatsBuildError(
+                f"no molecules read from {self.sdf_path}; nothing built, provenance not written"
+            )
+        if not fresh:
+            self._refuse_mixing(resume)
 
         # Handle fresh start
         if fresh:
             self._logger.info("Fresh start requested, clearing existing data...")
             self.db_manager.clear_hose_stats()
+            self._clear_source_meta()
             self._clear_checkpoint()
             self._mol_index = 0
             self._compounds_processed = 0
@@ -1276,7 +1367,6 @@ class SDFHOSEStatsGenerator:
             else:
                 self._logger.info("No checkpoint found, starting fresh")
 
-        total_mols = len(self._supplier)
         self._logger.info(
             f"Starting SDF HOSE statistics generation: "
             f"total_mols={total_mols}, max_radius={self.max_radius}, "
@@ -1314,6 +1404,12 @@ class SDFHOSEStatsGenerator:
         self._clear_checkpoint()
 
         total_stats = self.db_manager.get_hose_stats_count()
+        if self._compounds_processed == 0:
+            field = "SHIFTPRED_*" if self.shift_source == "shiftpred" else "CNMR_SHIFTS"
+            raise HOSEStatsBuildError(
+                f"no molecule of {self.sdf_path} carried usable {field} values "
+                f"({self._compounds_failed} failed); provenance not written"
+            )
         self._write_source_meta()
 
         self._logger.info(
