@@ -189,3 +189,72 @@ class TestDereplicateC13:
             # The JSON might be mixed with stderr, just check for JSON markers
             assert "{" in result.output
             assert '"molecular_formula"' in result.output
+
+
+class TestDereplicateTieOutput:
+    """JSON and text output report ties and unscored candidates."""
+
+    def _run(self, tmp_path: Path, fmt: str):
+        import json as _json  # noqa: F401
+
+        from ailsa.dereplication.matcher import MatchMode, MatchResult
+        from ailsa.dereplication.nmrshiftdb import NMRShiftDBEntry
+        from ailsa.dereplication.service import DereplicationResult
+
+        entry = NMRShiftDBEntry(
+            nmrshiftdb_id=1, name="Synth", molecular_formula="C3H6O",
+            carbon_count=3, inchi="", inchi_key="", signals=[],
+        )
+        match = MatchResult(
+            entry=entry, score=0.9, matched_peaks=3, total_observed=3,
+            total_reference=3, expected_carbons=3, tie_group=1,
+        )
+        fake_result = DereplicationResult(
+            molecular_formula="C3H6O", expected_carbons=3, observed_peaks=3,
+            candidates_found=5, top_matches=[match], best_score=0.9,
+            is_match=True, match_mode=MatchMode.SHIFTS_ONLY,
+            candidates_without_shifts=2, top_tie_group_size=3,
+        )
+
+        class FakeService:
+            def __init__(self, loader):
+                pass
+
+            def dereplicate_from_spectrum(self, **kwargs):
+                return fake_result
+
+        class FakeLoader:
+            def __init__(self, path):
+                pass
+
+            def load(self):
+                return []
+
+        sd = tmp_path / "x.sd"
+        sd.write_text("")
+        data_dir = tmp_path / "exp"
+        data_dir.mkdir()
+        with patch("ailsa.cli.dereplicate.DereplicationService", FakeService), patch(
+            "ailsa.cli.dereplicate.NMRShiftDBLoader", FakeLoader
+        ), patch("ailsa.cli.dereplicate.BrukerReader"):
+            return CliRunner().invoke(
+                dereplicate,
+                ["c13", str(data_dir), "C3H6O", "--database", str(sd), "--format", fmt],
+            )
+
+    def test_json_keys(self, tmp_path: Path) -> None:
+        import json
+
+        result = self._run(tmp_path, "json")
+        assert result.exit_code == 0, result.output
+        text = result.output[result.output.index("{"):]
+        data = json.loads(text)
+        assert data["candidates_without_shifts"] == 2
+        assert data["top_tie_group_size"] == 3
+        assert data["top_matches"][0]["tie_group"] == 1
+
+    def test_text_lines(self, tmp_path: Path) -> None:
+        result = self._run(tmp_path, "text")
+        assert result.exit_code == 0, result.output
+        assert "3 candidates share the top score" in result.output
+        assert "2 formula candidates have no predicted shifts" in result.output

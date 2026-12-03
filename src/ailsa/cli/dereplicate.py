@@ -212,6 +212,8 @@ def dereplicate_c13(
                 "expected_carbons": result.expected_carbons,
                 "observed_peaks": result.observed_peaks,
                 "candidates_found": result.candidates_found,
+                "candidates_without_shifts": result.candidates_without_shifts,
+                "top_tie_group_size": result.top_tie_group_size,
                 "best_score": result.best_score,
                 "is_match": result.is_match,
                 "match_mode": result.match_mode.value,
@@ -221,6 +223,7 @@ def dereplicate_c13(
                         "formula": m.entry.molecular_formula,
                         "inchi": m.entry.inchi,
                         "score": m.score,
+                        "tie_group": m.tie_group,
                         "matched_peaks": m.matched_peaks,
                         "unmatched_observed": m.unmatched_observed,
                         "unmatched_reference": m.unmatched_reference,
@@ -233,6 +236,16 @@ def dereplicate_c13(
             click.echo(f"Dereplication: {result.molecular_formula}")
             click.echo(f"  Observed peaks: {result.observed_peaks}")
             click.echo(f"  Candidates found: {result.candidates_found}")
+            if result.candidates_without_shifts > 0:
+                click.echo(
+                    f"  {result.candidates_without_shifts} formula candidates have no "
+                    "predicted shifts and were not scored"
+                )
+            if result.top_tie_group_size > 1:
+                click.echo(
+                    f"  {result.top_tie_group_size} candidates share the top score "
+                    "(stereoisomers get identical predicted shifts)"
+                )
             click.echo(f"  Best score: {result.best_score:.3f}")
             click.echo(f"  Is match: {result.is_match}")
             click.echo()

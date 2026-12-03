@@ -72,6 +72,7 @@ class MatchResult:
     peak_matches: list[PeakMatch] = field(default_factory=list)
     unmatched_observed: list[float] = field(default_factory=list)
     unmatched_reference: list[float] = field(default_factory=list)
+    tie_group: int = 0  # 1 = top group; equal score and mean deviation share a group
 
 
 @dataclass
@@ -201,8 +202,35 @@ class SpectrumMatcher:
         """
         results = [self.match(observed, ref) for ref in references]
         # Sort by score descending, then by average deviation ascending as tiebreaker
-        results.sort(key=lambda r: (-r.score, self._avg_deviation(r)))
+        # then by name and id so that exact ties come out in a reproducible order.
+        results.sort(
+            key=lambda r: (
+                -r.score,
+                self._avg_deviation(r),
+                r.entry.name or "",
+                str(r.entry.nmrshiftdb_id),
+            )
+        )
+        # Tie groups: consecutive results with equal score and mean deviation.
+        group = 0
+        prev: tuple[float, float] | None = None
+        for r in results:
+            key = (r.score, self._avg_deviation(r))
+            if prev is None or not self._same_key(prev, key):
+                group += 1
+                prev = key
+            r.tie_group = group
         return results
+
+    @staticmethod
+    def _same_key(a: tuple[float, float], b: tuple[float, float]) -> bool:
+        """Equality of (score, mean deviation) within 1e-9; inf equals inf."""
+        for x, y in zip(a, b, strict=True):
+            if x == y:
+                continue
+            if abs(x - y) > 1e-9:
+                return False
+        return True
 
     @staticmethod
     def _avg_deviation(result: MatchResult) -> float:

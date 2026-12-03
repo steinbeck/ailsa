@@ -26,6 +26,8 @@ class DereplicationResult:
     best_score: float
     is_match: bool  # True if best_score > threshold
     match_mode: MatchMode
+    candidates_without_shifts: int = 0  # formula candidates with no stored shift, not scored
+    top_tie_group_size: int = 0  # number of candidates sharing the top score
 
 
 class DereplicationService:
@@ -190,11 +192,16 @@ class DereplicationService:
                 match_mode=mode,
             )
 
-        # Match against all candidates
-        results = self.matcher.match_all(observed, candidates)
+        # Candidates without any stored shift cannot be scored: count them
+        scorable = [c for c in candidates if c.signals]
+        without_shifts = len(candidates) - len(scorable)
+
+        # Match against all scorable candidates
+        results = self.matcher.match_all(observed, scorable)
 
         # Take top N
         top_matches = results[:top_n]
+        top_tie_group_size = sum(1 for r in results if r.tie_group == 1)
 
         # Determine if it's a match
         best_score = top_matches[0].score if top_matches else 0.0
@@ -209,6 +216,8 @@ class DereplicationService:
             best_score=best_score,
             is_match=is_match,
             match_mode=mode,
+            candidates_without_shifts=without_shifts,
+            top_tie_group_size=top_tie_group_size,
         )
 
 

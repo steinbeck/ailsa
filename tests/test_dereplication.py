@@ -605,3 +605,73 @@ class TestIntegration:
 
         assert result.candidates_found > 50
         assert result.observed_peaks > 0
+
+
+# ============================================================================
+# Tie groups and compounds without shifts
+# ============================================================================
+
+
+def _entry(eid: int, name: str, shifts: list[float]) -> NMRShiftDBEntry:
+    return NMRShiftDBEntry(
+        nmrshiftdb_id=eid,
+        name=name,
+        molecular_formula="C3H6O",
+        carbon_count=3,
+        inchi="",
+        inchi_key="",
+        signals=[CarbonSignal(shift=s) for s in shifts],
+    )
+
+
+class _ListLoader:
+    def __init__(self, entries: list[NMRShiftDBEntry]):
+        self._entries = entries
+
+    def get_by_formula(self, formula: str) -> list[NMRShiftDBEntry]:
+        return list(self._entries)
+
+
+class TestTieGroups:
+    """Deterministic order and tie groups for identical predicted shifts."""
+
+    def test_identical_shifts_ordered_by_name(self):
+        refs = [
+            _entry(1, "B", [20.0, 40.0, 130.0]),
+            _entry(2, "A", [20.0, 40.0, 130.0]),
+            _entry(3, "C", [20.0, 40.0, 130.0]),
+        ]
+        observed = [ObservedPeak(shift=s) for s in (20.1, 40.1, 130.1)]
+        matcher = SpectrumMatcher()
+        for order in (refs, list(reversed(refs))):
+            results = matcher.match_all(observed, order)
+            assert [r.entry.name for r in results] == ["A", "B", "C"]
+            assert [r.tie_group for r in results] == [1, 1, 1]
+
+    def test_better_score_first_then_tied_block(self):
+        refs = [
+            _entry(1, "Y", [60.0, 70.0, 90.0]),
+            _entry(2, "X", [60.0, 70.0, 90.0]),
+            _entry(3, "Z", [20.0, 40.0, 130.0]),
+        ]
+        observed = [ObservedPeak(shift=s) for s in (20.1, 40.1, 130.1)]
+        results = SpectrumMatcher().match_all(observed, refs)
+        assert results[0].entry.name == "Z"
+        assert results[0].tie_group == 1
+        assert [r.tie_group for r in results[1:]] == [2, 2]
+        assert [r.entry.name for r in results[1:]] == ["X", "Y"]
+
+    def test_service_top_tie_group_size_and_without_shifts(self):
+        entries = [
+            _entry(1, "B", [20.0, 40.0, 130.0]),
+            _entry(2, "A", [20.0, 40.0, 130.0]),
+            _entry(3, "NoShifts", []),
+            _entry(4, "Far", [70.0, 80.0, 90.0]),
+        ]
+        service = DereplicationService(_ListLoader(entries))
+        result = service.dereplicate_from_shifts([20.1, 40.1, 130.1], "C3H6O", top_n=5)
+        assert result.candidates_found == 4
+        assert result.candidates_without_shifts == 1
+        assert result.top_tie_group_size == 2
+        assert [m.entry.name for m in result.top_matches[:2]] == ["A", "B"]
+        assert all(m.entry.name != "NoShifts" for m in result.top_matches)
