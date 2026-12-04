@@ -23,10 +23,15 @@ Contents: 928,443 compounds (COCONUT: 895,099 natural products with predicted 13
 Data source: the 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (https://doi.org/10.5281/zenodo.6561449). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 Usage: install AILSA (https://github.com/steinbeck/ailsa), run "ailsa database download" - it fetches this file and installs it as data/reference/ailsa-derep.db - and check it with "ailsa database info". Source code and documentation: https://github.com/steinbeck/ailsa.
+
+Version 5 (December 2026): the 13C shifts of the COCONUT compounds are now predicted with shiftpred 1.2.0 (accurate tier; https://github.com/steinbeck/shiftpred), a model trained on open measured data, and replace the earlier commercially predicted values. Each shift carries its uncertainty (sigma) and a support status (ok, low support, unknown environment). 3,249 COCONUT compounds with more than 120 heavy atoms have no predicted shifts; 891,850 COCONUT compounds have 23,721,142 predicted carbon shifts. The per-HOSE-code statistics (7,894,984 entries) were rebuilt from the new values, using all shifts including low-support ones (a variant restricted to well-supported shifts was measured and was worse at hybridisation prediction on measured NMRShiftDB carbons). The 33,344 NMRShiftDB compounds keep their measured shifts; the bond-pair statistics are unchanged. The predicted shifts are also available as a standalone dataset: doi:ZENODO_SHIFT_DOI.
+
+Version 4 (December 2026): schema version 7 adds per-HOSE-code hybridisation, neighbour-element and ring counts; the bond-pair statistics table is populated (37,506 rows); the table coupling_path_stats (3,775,564 rows, from a discontinued experiment) is present but unused.
 """,
     "references": [
         "https://doi.org/10.5281/zenodo.6561449",
         "https://github.com/steinbeck/shiftpred",
+        "https://doi.org/ZENODO_SHIFT_DOI",
     ],
     "keywords": [
         "NMR spectroscopy",

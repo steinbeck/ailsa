@@ -26,9 +26,10 @@ DATABASE_SIZE_MB = 1070  # Compressed size
 FIGSHARE_API_URL = "https://api.figshare.com/v2/articles/31073554"
 DATABASE_ARCHIVE_NAME = "ailsa-derep.db.zip"
 # md5 of the prepared current archive (ailsa-derep.db.zip). Used whenever the figshare API
-# gives no checksum, so nothing is ever extracted unverified. DATABASE_URL names the file of
-# figshare version 4, which this md5 belongs to.
-DATABASE_MD5 = "3761196282634119922ac6790dc6556c"
+# gives no checksum, so nothing is ever extracted unverified. This is the md5 of the
+# figshare version-5 archive. DATABASE_URL still names the file of version 4 until the owner
+# publishes version 5, so the fallback download fails loudly (md5 mismatch) until then.
+DATABASE_MD5 = "ed0584048d8006192dcebeec3e7867d5"
 # PKG-05: the default output/lookup path uses the new filename, but an
 # existing data/reference/lucy-ng-derep.db keeps resolving — see
 # DatabaseFinder.resolve_default_derep_path() and its uses below.
