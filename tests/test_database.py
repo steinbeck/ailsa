@@ -814,3 +814,26 @@ class TestHOSEStatsDatabase:
             count = db.insert_hose_stats_batch(stats, batch_size=100)
             assert count == 250
             assert db.get_hose_stats_count() == 250
+
+
+def test_create_tables_keeps_an_existing_schema_label(tmp_path) -> None:
+    """A new database gets SCHEMA_VERSION; an existing label (7 when deployed) stays."""
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+
+    db_path = tmp_path / "labelled.db"
+    with DatabaseManager(db_path) as db:
+        db.create_tables()
+        assert db.get_schema_version() == SCHEMA_VERSION
+        db.connection.execute("UPDATE schema_meta SET value = '7' WHERE key = 'schema_version'")
+        db.connection.commit()
+        db.create_tables()
+        assert db.get_schema_version() == 7
+    # the database-mode build (no --sdf) calls create_tables() as well
+    res = CliRunner().invoke(
+        cli, ["database", "generate-hose-stats", "--db", str(db_path), "--max-radius", "1"]
+    )
+    assert res.exit_code == 0, res.output
+    with DatabaseManager(db_path) as db:
+        assert db.get_schema_version() == 7

@@ -80,7 +80,9 @@ class DatabaseManager:
     def create_tables(self) -> None:
         """Create database tables if they don't exist.
 
-        This is idempotent - safe to call multiple times.
+        This is idempotent - safe to call multiple times. The schema version label is set only
+        on a database that has none: an existing label (the deployed database says 7) is kept,
+        and the ``migrate_to_v*`` steps own every change of it.
         """
         conn = self.connection
         cursor = conn.cursor()
@@ -88,9 +90,9 @@ class DatabaseManager:
         for statement in SCHEMA_STATEMENTS:
             cursor.execute(statement)
 
-        # Set schema version
+        # Set schema version (new database only)
         cursor.execute(
-            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
+            "INSERT OR IGNORE INTO schema_meta (key, value) VALUES (?, ?)",
             ("schema_version", str(SCHEMA_VERSION)),
         )
 

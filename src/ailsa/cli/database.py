@@ -711,18 +711,8 @@ def generate_hose_stats(
 
         # Create database if it doesn't exist
         with DatabaseManager(db) as db_manager:
-            # create_tables() rewrites schema_meta.schema_version; keep an
-            # existing label (the deployed database says 7).
-            version_before = db_manager.get_schema_version()
+            # create_tables() keeps an existing schema label (the deployed database says 7)
             db_manager.create_tables()
-            if version_before is not None and (
-                db_manager.get_schema_version() != version_before
-            ):
-                db_manager.connection.execute(
-                    "UPDATE schema_meta SET value = ? WHERE key = 'schema_version'",
-                    (str(version_before),),
-                )
-                db_manager.connection.commit()
 
             generator = SDFHOSEStatsGenerator(
                 db_manager,
