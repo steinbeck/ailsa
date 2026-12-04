@@ -669,6 +669,18 @@ def generate_hose_stats(
             f"--sdf {sdf} is compressed; RDKit cannot read gzip. Unpack it first "
             f"(gunzip -k {sdf.name}) and pass the .sdf."
         )
+    if shift_source == "shiftpred":
+        # a shiftpred build rewrites hose_stats for hours: only ever on a named copy
+        from ailsa.database.shiftpred_import import live_db_refusal
+
+        if click.get_current_context().get_parameter_source("db") == ParameterSource.DEFAULT:
+            raise click.UsageError(
+                "--shift-source shiftpred needs an explicit --db: a copy of the reference "
+                "database (the live database is refused)."
+            )
+        refusal = live_db_refusal(db)
+        if refusal is not None:
+            raise click.UsageError(refusal)
 
     if not HOSEGEN_AVAILABLE:
         click.echo("Error: hosegen library not available.", err=True)

@@ -1075,3 +1075,38 @@ def test_no_usable_shifts_writes_no_provenance(tmp_path, derived_sdf):
         meta = _meta(db)
         assert db.get_hose_stats_count() == 0
         assert not any(k in meta for k in ("hose_stats_source", "hose_stats_variant"))
+
+
+def test_cli_shiftpred_build_never_on_the_live_or_a_linked_db(
+    tmp_path, derived_sdf, monkeypatch
+):
+    import os
+
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+    from ailsa.database.finder import DatabaseFinder
+
+    live = tmp_path / "live.db"
+    with DatabaseManager(live) as db:
+        db.create_tables()
+    monkeypatch.setattr(DatabaseFinder, "find_derep_database", staticmethod(lambda: live))
+    base = ["database", "generate-hose-stats", "--sdf", str(derived_sdf),
+            "--shift-source", "shiftpred", "--fresh"]
+
+    res = CliRunner().invoke(cli, base)  # no --db: would default to the live file
+    assert res.exit_code == 2 and "explicit --db" in res.output
+    res = CliRunner().invoke(cli, base + ["--db", str(live)])
+    assert res.exit_code == 2 and "live reference database" in res.output
+    live_alias = tmp_path / "live-alias.db"  # another name of the live file
+    os.link(live, live_alias)
+    res = CliRunner().invoke(cli, base + ["--db", str(live_alias)])
+    assert res.exit_code == 2 and "live reference database" in res.output
+
+    baseline = tmp_path / "baseline.db"
+    with DatabaseManager(baseline) as db:
+        db.create_tables()
+    linked = tmp_path / "linked.db"  # a "copy" that shares the baseline's inode
+    os.link(baseline, linked)
+    res = CliRunner().invoke(cli, base + ["--db", str(linked)])
+    assert res.exit_code == 2 and "hard links" in res.output

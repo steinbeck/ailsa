@@ -12,6 +12,7 @@ records the provenance in ``schema_meta``. NMRShiftDB rows, compounds and
 from __future__ import annotations
 
 import gzip
+import os
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -146,9 +147,30 @@ def read_derived_sdf(path: str | Path) -> Iterator[DerivedRecord]:
         yield _build_record(buf)
 
 
-def _live_db_path() -> Path | None:
+def live_db_refusal(db_path: str | Path) -> str | None:
+    """Why a rebuild step must not write ``db_path``, or None when it is a separate copy.
+
+    Refuses the live reference database, also reached through a symlink or another hard-linked
+    name (``os.path.samefile``), and any file with more than one hard link: writing through one
+    name changes every other name too, e.g. a baseline database kept for comparisons.
+    """
+    path = Path(db_path)
+    if not path.exists():
+        return None
     live = DatabaseFinder.find_derep_database()
-    return Path(live).resolve() if live else None
+    if live is not None and Path(live).exists() and os.path.samefile(path, live):
+        return (
+            f"refusing to write the live reference database {live}; "
+            "build on a copy and swap it in afterwards"
+        )
+    links = path.stat().st_nlink
+    if links > 1:
+        return (
+            f"refusing to write {path}: it has {links} hard links, so writing it would also "
+            "change the other names (for example a baseline database). Make a real copy "
+            "(cp, not ln) and build on that"
+        )
+    return None
 
 
 def replace_coconut_shifts(
@@ -191,12 +213,9 @@ def replace_coconut_shifts(
             "it would leave most COCONUT compounds without shifts. Merge the full source, "
             "or pass --allow-partial for a scratch copy"
         )
-    live = _live_db_path()
-    if live is not None and db_path.resolve() == live:
-        raise ShiftImportError(
-            f"refusing to write the live reference database {live}; "
-            "build on a copy and swap it in afterwards"
-        )
+    refusal = live_db_refusal(db_path)
+    if refusal is not None:
+        raise ShiftImportError(refusal)
 
     report = ImportReport()
     conn = sqlite3.connect(str(db_path))

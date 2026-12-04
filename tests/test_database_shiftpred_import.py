@@ -311,3 +311,30 @@ def test_partial_provenance_refused_unless_allowed(tmp_path: Path, monkeypatch) 
     res = CliRunner().invoke(cli, args + ["--allow-partial"])
     assert res.exit_code == 0, res.output
     assert dict(_q(db, "SELECT key, value FROM schema_meta"))["partial"] == "true"
+
+
+# ---------------------------------------------------------------- live-DB guards (review WR-07)
+
+
+def test_live_database_refused_through_another_name(tmp_path: Path, monkeypatch) -> None:
+    import os
+
+    live = _make_db(tmp_path)
+    monkeypatch.setattr(DatabaseFinder, "find_derep_database", staticmethod(lambda: live))
+    alias = tmp_path / "alias.db"
+    os.symlink(live, alias)
+    with pytest.raises(ShiftImportError, match="live reference database"):
+        replace_coconut_shifts(alias, _full(tmp_path), PROV)
+
+
+def test_hard_linked_copy_refused(tmp_path: Path, monkeypatch) -> None:
+    import os
+
+    monkeypatch.setattr(DatabaseFinder, "find_derep_database", staticmethod(lambda: None))
+    baseline = _make_db(tmp_path)
+    linked = tmp_path / "linked.db"
+    os.link(baseline, linked)
+    before = _q(baseline, COCONUT_SQL)
+    with pytest.raises(ShiftImportError, match="hard links"):
+        replace_coconut_shifts(linked, _full(tmp_path), PROV)
+    assert _q(baseline, COCONUT_SQL) == before
