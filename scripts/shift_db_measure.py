@@ -93,7 +93,11 @@ def sample_measured(sdf: str, sample: int, seed: int):
     from ailsa.dereplication.nmrshiftdb import NMRShiftDBLoader
 
     picked: list[tuple[object, dict[int, float]]] = []
-    supplier = Chem.SDMolSupplier(str(sdf), removeHs=False)
+    if str(sdf).endswith(".gz"):
+        # SDMolSupplier reads a gzip file as zero molecules without an error
+        supplier = Chem.ForwardSDMolSupplier(gzip.open(sdf, "rb"), removeHs=False)
+    else:
+        supplier = Chem.SDMolSupplier(str(sdf), removeHs=False)
     for mol in supplier:
         if mol is None or not mol.HasProp("Spectrum 13C 0"):
             continue
@@ -110,6 +114,8 @@ def sample_measured(sdf: str, sample: int, seed: int):
         rng = random.Random(seed)
         idx = sorted(rng.sample(range(len(picked)), sample))
         picked = [picked[i] for i in idx]
+    if not picked:
+        raise SystemExit(f"no molecule with measured 13C shifts read from {sdf}; nothing measured")
     return picked
 
 

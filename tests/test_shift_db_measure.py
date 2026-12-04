@@ -235,6 +235,29 @@ def test_stereo_families(tmp_path: Path) -> None:
     assert k["both"]["families"] == 1 and k["both"]["share_new_identical"] == 1.0
 
 
+def test_gzip_sdf_reads_the_same_molecules(tmp_path: Path) -> None:
+    plain = _sdf(tmp_path / "m.sdf")
+    gz = tmp_path / "m.sdf.gz"
+    gz.write_bytes(gzip.compress(plain.read_bytes()))
+    a = sm.sample_measured(str(plain), 0, 0)
+    b = sm.sample_measured(str(gz), 0, 0)
+    assert len(a) == len(b) == 3
+    assert [s for _, s in a] == [s for _, s in b]
+    assert [Chem.MolToSmiles(m) for m, _ in a] == [Chem.MolToSmiles(m) for m, _ in b]
+
+
+def test_no_measured_molecule_is_an_error(tmp_path: Path) -> None:
+    a, _ = _detection_dbs(tmp_path)
+    empty = tmp_path / "no-spectra.sdf"  # molecules, but none with a measured 13C spectrum
+    w = Chem.SDWriter(str(empty))
+    w.write(Chem.MolFromSmiles("CCO"))
+    w.close()
+    with pytest.raises(SystemExit) as exc:
+        sm.main(["detection", "--db", f"A={a}", "--nmrshiftdb-sdf", str(empty),
+                 "--out", str(tmp_path / "out")])
+    assert exc.value.code not in (0, None)
+
+
 def test_no_truth_option() -> None:
     assert "truth" not in sm.build_parser().format_help().lower()
     parser = sm.build_parser()
