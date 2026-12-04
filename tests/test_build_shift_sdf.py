@@ -185,7 +185,56 @@ def test_provenance_keys(dataset):
     assert all(isinstance(v, str) for v in prov.values())
     assert prov["shifts_source"] == "shiftpred"
     assert prov["coconut_shiftpred_skipped"] == "1"
+    # expected but never measured by the array: not recorded as if it described the run
+    assert prov["shiftpred_support_sha256"] == ""
+    assert prov["shiftpred_conformal_sha256"] == ""
+    assert prov["shiftpred_model_sha256"] == SHA
+
+
+def _write_models_sums(prefix: str, sums: dict[str, str], parts=(0, 1)) -> None:
+    for i in parts:
+        Path(f"{prefix}.part{i}.models.sha256").write_text(
+            "".join(f"{h}  {rel}\n" for rel, h in sums.items())
+        )
+
+
+MEASURED = {"accurate/model.pt": SHA, "accurate/support.spft": "b" * 64,
+            "accurate/conformal.json": "c" * 64}
+
+
+def test_measured_checksums_reach_provenance(dataset):
+    tmp, src, parts, skipped = dataset
+    prefix = _write_parts(tmp, parts, skipped)
+    _write_models_sums(prefix, MEASURED)
+    mod = _load()
+    assert mod.main(_args(mod, tmp, src, prefix) + ["--require-measured"]) == 0
+    prov = json.loads((tmp / "prov.json").read_text())
     assert prov["shiftpred_support_sha256"] == "b" * 64
+    assert prov["shiftpred_conformal_sha256"] == "c" * 64
+    report = json.loads((tmp / "report.json").read_text())
+    assert report["models_sha256_measured"] == MEASURED
+
+
+@pytest.mark.parametrize(
+    "case", ["expect_differs", "parts_differ", "part_missing", "header_differs", "required"]
+)
+def test_measured_checksums_must_agree(dataset, case):
+    tmp, src, parts, skipped = dataset
+    prefix = _write_parts(tmp, parts, skipped)
+    extra: list[str] = []
+    if case == "expect_differs":
+        _write_models_sums(prefix, {**MEASURED, "accurate/support.spft": "d" * 64})
+    elif case == "parts_differ":
+        _write_models_sums(prefix, MEASURED, parts=(0,))
+        _write_models_sums(prefix, {**MEASURED, "accurate/conformal.json": "d" * 64}, parts=(1,))
+    elif case == "part_missing":
+        _write_models_sums(prefix, MEASURED, parts=(1,))
+    elif case == "header_differs":
+        _write_models_sums(prefix, {**MEASURED, "accurate/model.pt": "d" * 64})
+    else:
+        extra = ["--require-measured"]  # no measured files at all
+    mod = _load()
+    assert mod.main(_args(mod, tmp, src, prefix) + extra) == 1
 
 
 def test_limited_merge_marks_provenance_partial(dataset):

@@ -11,6 +11,8 @@
 # so that it starts only after every array task succeeded.
 # Required environment: AILSA_1081_DIR (work directory; bin/build_shift_sdf.py lives there),
 # SOURCE (source SDF), SOURCE_SHA256, PARTS_PREFIX (OUT_PREFIX of the array), NPARTS, OUT_DIR.
+# The array tasks write PARTS_PREFIX.part<I>.models.sha256; with --require-measured the merge
+# fails unless every part measured the support and conformal files it records.
 # Appends "MERGE exit=<code> <UTC time>" to $AILSA_1081_DIR/STATUS, also on failure.
 set -euo pipefail
 
@@ -39,6 +41,7 @@ mkdir -p "$OUT_DIR"
   --expect-sha256 accurate/model.pt=421b0cd8bfc7bf66f63dc845c5f91f0e52449d23dc100c27a47ee91110ec59d7 \
   --expect-sha256 accurate/support.spft=2e112a721eed0ddf6afb967246acbb23c9d1c03eed54108c26bf429b9c7a6339 \
   --expect-sha256 accurate/conformal.json=09ea02019efb5ef17a1b8b0623a751ef542ba35131789b40f7cc9afe32036445 \
+  --require-measured \
   --shiftpred-commit 66dcb4a9f595e3274f8a33672dc404dfc4ec213f
 
 (cd "$OUT_DIR" && sha256sum coconut_shiftpred.sdf.gz skipped.tsv merge-report.json provenance.json > SHA256SUMS)

@@ -8,7 +8,8 @@ status, support and H count on single-line properties, so nothing can be wrapped
 Inputs
   --source        the structure SDF that was given to predict_bulk (title = identifier)
   --parts-prefix  OUT_PREFIX of predict_bulk; reads PREFIX.part<I>.tsv.gz and
-                  PREFIX.part<I>.skipped.tsv for I in 0..nparts-1
+                  PREFIX.part<I>.skipped.tsv for I in 0..nparts-1, and the model checksums
+                  PREFIX.part<I>.models.sha256 the array tasks measured (if present)
   --nparts        number of parts (record k belongs to part k mod nparts)
 
 Outputs
@@ -113,6 +114,38 @@ def parse_header(header: list[str]) -> dict[str, str]:
     except (IndexError, ValueError):
         first = header[0] if header else "(none)"
         raise MergeError(f"unrecognised part header line {first!r}") from None
+
+
+def load_models_sha256(prefix: str, nparts: int) -> dict[str, str] | None:
+    """Model checksums measured by the array tasks, or None when no task measured any.
+
+    Each task writes ``PREFIX.part<I>.models.sha256`` (sha256sum format, paths relative to
+    shiftpred's models directory) for the environment it ran in. Every part must have one and
+    all must agree; otherwise the parts did not run with the same model files.
+    """
+    found: dict[int, dict[str, str]] = {}
+    missing: list[int] = []
+    for part in range(nparts):
+        path = Path(f"{prefix}.part{part}.models.sha256")
+        if not path.exists():
+            missing.append(part)
+            continue
+        sums: dict[str, str] = {}
+        for line in path.read_text().splitlines():
+            if not line.strip():
+                continue
+            digest, rel = line.split(None, 1)
+            sums[rel.strip().lstrip("*").removeprefix("./")] = digest.lower()
+        found[part] = sums
+    if not found:
+        return None
+    if missing:
+        raise MergeError(f"model checksums missing for parts {missing} (present for others)")
+    first = min(found)
+    for part, sums in found.items():
+        if sums != found[first]:
+            raise MergeError(f"part {part} ran with other model files than part {first}")
+    return found[first]
 
 
 def load_skipped(prefix: str, nparts: int) -> dict[int, tuple[str, str]]:
@@ -236,6 +269,25 @@ def merge(args: argparse.Namespace) -> int:
         raise MergeError(
             f"model sha256 {ref['model_sha256']} != expected {expect['accurate/model.pt']}"
         )
+    # Checksums of the files the array tasks actually used; an expectation is recorded in the
+    # provenance only once it has been compared with a measured value.
+    measured = load_models_sha256(args.parts_prefix, args.nparts)
+    if measured is not None and measured.get("accurate/model.pt", ref["model_sha256"]) != ref[
+        "model_sha256"
+    ]:
+        raise MergeError("measured accurate/model.pt differs from the part headers")
+    for rel, value in expect.items():
+        if measured is not None and rel in measured and measured[rel] != value:
+            raise MergeError(f"{rel}: measured sha256 {measured[rel]} != expected {value}")
+    unmeasured = [
+        rel for rel in ROLE_KEYS
+        if rel != "accurate/model.pt" and (measured is None or rel not in measured)
+    ]
+    if unmeasured and args.require_measured:
+        raise MergeError(
+            f"no measured checksum for {', '.join(unmeasured)} "
+            "(PREFIX.part<I>.models.sha256 written by the array tasks)"
+        )
 
     records_in = written = 0
     carbons_by_status: dict[str, int] = {}
@@ -329,6 +381,7 @@ def merge(args: argparse.Namespace) -> int:
         "carbons_by_status": carbons_by_status,
         "carbons_without_value": without_value,
         "part_headers": {str(i): r.header for i, r in enumerate(readers)},
+        "models_sha256_measured": measured or {},
         "source_sha256": args.source_sha256 or "",
         "rdkit_version": rdBase.rdkitVersion,
         "python_version": platform.python_version(),
@@ -355,8 +408,13 @@ def merge(args: argparse.Namespace) -> int:
         "shifts_built_utc": _utc(),
     }
     for rel, key in ROLE_KEYS.items():
-        if rel in expect:
-            prov[key] = expect[rel]
+        if rel == "accurate/model.pt":
+            continue  # taken from the part headers, which the array wrote
+        if measured is not None and rel in measured:
+            prov[key] = measured[rel]  # compared with --expect-sha256 above, if given
+        elif rel in expect:
+            print(f"WARNING: {rel} was not measured by the array; {key} left empty",
+                  file=sys.stderr)
     if args.limit_records is not None:
         # a smoke merge covers only the first records; the importer refuses it by default
         prov["partial"] = "true"
@@ -382,7 +440,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--expect-tier")
     ap.add_argument("--expect-sha256", action="append", metavar="REL=HEX",
                     help="e.g. accurate/model.pt=<hex>; the model entry is checked against "
-                    "the part headers")
+                    "the part headers, every entry against the checksums the array tasks "
+                    "measured (PREFIX.part<I>.models.sha256); only measured values reach "
+                    "the provenance")
+    ap.add_argument("--require-measured", action="store_true",
+                    help="fail when the support/conformal checksums were not measured")
     ap.add_argument("--shiftpred-commit")
     ap.add_argument("--source-sha256")
     ap.add_argument("--limit-records", type=int, default=None)

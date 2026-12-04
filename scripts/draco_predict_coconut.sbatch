@@ -30,6 +30,23 @@ fi
 
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 
+# Hash every model file of the shiftpred this task imports, for the merge to verify against
+# the expected checksums (build_shift_sdf.py reads OUT_PREFIX.part<I>.models.sha256).
+"$AILSA_1081_DIR/spenv/bin/python" -I -c '
+import hashlib, os, sys
+import shiftpred
+root = shiftpred.MODEL_DIR
+rows = []
+for d, _, files in os.walk(root):
+    for f in files:
+        p = os.path.join(d, f)
+        with open(p, "rb") as fh:
+            rows.append((os.path.relpath(p, root), hashlib.sha256(fh.read()).hexdigest()))
+with open(sys.argv[1], "w") as out:
+    for rel, digest in sorted(rows):
+        out.write(f"{digest}  {rel}\n")
+' "${OUT_PREFIX}.part${SLURM_ARRAY_TASK_ID}.models.sha256"
+
 "$AILSA_1081_DIR/spenv/bin/python" "$AILSA_1081_DIR/shiftpred-v1.2.0/scripts/predict_bulk.py" \
   "$INPUT" "$OUT_PREFIX" --tier accurate --id-field SMILES_ID --threads 1 \
   --part "$SLURM_ARRAY_TASK_ID" --nparts "$NPARTS"
