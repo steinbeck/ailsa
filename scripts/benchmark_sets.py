@@ -110,3 +110,21 @@ def iter_runs(roots: Iterable[Path]) -> Iterator[Path]:
         for sub in sorted(root.iterdir()):
             if sub.is_dir() and (sub / "meta.json").is_file():
                 yield sub
+
+
+def unique_runs(roots: Iterable[Path]) -> list[Path]:
+    """Run folders of all roots; ValueError when one folder name occurs under two roots.
+
+    Results and grading key a run by its folder name, so two runs of the same name (for
+    example the two arms of a paired benchmark passed together) would be merged silently.
+    """
+    runs = list(iter_runs(roots))
+    first: dict[str, Path] = {}
+    for run in runs:
+        if run.name in first:
+            raise ValueError(
+                f"run folder {run.name} occurs under {first[run.name].parent} and {run.parent}; "
+                "results are keyed by folder name, so pass one of them per invocation"
+            )
+        first[run.name] = run
+    return runs

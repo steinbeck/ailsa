@@ -241,7 +241,7 @@ def rank_unit(unit: dict) -> dict:
 def collect_units(runs_roots, wanted, solvents) -> list[dict]:
     bs = _benchmark_sets()
     units = []
-    for run_dir in bs.iter_runs([Path(r) for r in runs_roots]):
+    for run_dir in bs.unique_runs([Path(r) for r in runs_roots]):
         if wanted and run_dir.name not in wanted:
             continue
         inv = bs.inventory(run_dir)
@@ -339,7 +339,12 @@ def cmd_inventory(args: argparse.Namespace) -> int:
     if out.exists():
         print(f"refusing to overwrite {out}", file=sys.stderr)
         return 1
-    invs = [bs.inventory(r) for r in bs.iter_runs([Path(x) for x in args.runs_root])]
+    try:
+        runs = bs.unique_runs([Path(x) for x in args.runs_root])
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    invs = [bs.inventory(r) for r in runs]
     out.write_text(json.dumps(invs, indent=1))
     print(f"{len(invs)} runs -> {out}")
     return 0
@@ -402,7 +407,11 @@ def cmd_rank(args: argparse.Namespace) -> int:
         func = rank_set
     else:
         wanted = {c.strip() for c in args.runs.split(",") if c.strip()} if args.runs else None
-        units = collect_units(args.runs_root, wanted, read_solvent_map(args.solvent_map))
+        try:
+            units = collect_units(args.runs_root, wanted, read_solvent_map(args.solvent_map))
+        except ValueError as exc:  # duplicate run folder names
+            print(str(exc), file=sys.stderr)
+            return 2
         func = rank_unit
     status_path = out / (f"{args.label}.sets.status" if sets_mode else f"{args.label}.status")
     with open(status_path, "x") as status_fh:

@@ -400,7 +400,10 @@ def cmd_grade(args: argparse.Namespace) -> int:
             solvents = _read_solvents(args.solvent_map)
         results = Path(args.results)
         data = {lb: read_results(results, lb) for lb in labels}
-        cases = sorted({c for d in data.values() for c in d} - retired)
+        # The universe is every case of the truth table (and every run with results), minus
+        # the retired ones: a run without any solution set has no result line and must still
+        # be counted as "without set".
+        cases = sorted((set(truth) | {c for d in data.values() for c in d}) - retired)
         info = {}
         for c in cases:
             ti = truth_info(truth, c)

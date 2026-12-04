@@ -128,6 +128,17 @@ def test_inventory_and_last_iteration(tmp_path: Path):
     assert [p.name for p in bs.iter_runs([root])] == ["CASE0001"]
 
 
+def test_unique_runs_refuses_one_name_under_two_roots(tmp_path: Path):
+    _make_run(tmp_path / "a", "CASE0001", "C4H10O", {"iteration_01": True})
+    _make_run(tmp_path / "b", "CASE0002", "C4H10O", {"iteration_01": True})
+    assert [p.name for p in bs.unique_runs([tmp_path / "a", tmp_path / "b"])] == [
+        "CASE0001", "CASE0002"
+    ]
+    _make_run(tmp_path / "c", "CASE0001", "C4H10O", {"iteration_01": True})
+    with pytest.raises(ValueError, match="CASE0001"):
+        bs.unique_runs([tmp_path / "a", tmp_path / "c"])
+
+
 def test_inventory_without_solutions(runs_root: Path):
     inv = bs.inventory(runs_root / "CASE0003")
     assert inv["has_solution_set"] is False

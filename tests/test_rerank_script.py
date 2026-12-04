@@ -411,6 +411,33 @@ def test_grade_counts_definitions_and_overcap(tmp_path: Path) -> None:
     assert "CASE9005" not in percase and "over_cap" in percase and "no_set" in percase
 
 
+def test_grade_counts_truth_cases_without_any_result(tmp_path: Path) -> None:
+    res, truth, stats = _grading_fixture(tmp_path)
+    with open(truth, "a") as fh:  # a run that produced no solution set has no result line
+        fh.write(f"CASE9006\t{BUTANONE}\tC4H8O\t{_ik(BUTANONE)}\tsynthetic\n")
+    out = tmp_path / "out"
+    assert gr.main(["--results", str(res), "--truth", str(truth), "--stats-module", str(stats),
+                    "--labels", "old,new", "--out", str(out)]) == 0
+    s = json.loads((out / "rerank-summary.json").read_text())
+    assert s["labels"]["old"]["last"]["all"]["n_without_set"] == 1
+    assert s["labels"]["new"]["last"]["all"]["n_without_set"] == 2
+    assert s["labels"]["old"]["last"]["all"]["n_graded"] == 4  # no miss added
+
+
+def test_duplicate_run_names_across_roots_refused(tmp_path: Path, capsys) -> None:
+    for arm in ("arm_a", "arm_b"):
+        _make_run(tmp_path / arm, "CASE9001", {"iteration_01": 1})
+    roots = [str(tmp_path / "arm_a"), str(tmp_path / "arm_b")]
+    with pytest.raises(ValueError, match="CASE9001"):
+        rr.collect_units(roots, None, {})
+    args = ["rank", "--label", "x", "--out", str(tmp_path / "o"), "--backend", "shiftpred-fast"]
+    for root in roots:
+        args += ["--runs-root", root]
+    assert rr.main(args) == 2
+    assert "CASE9001" in capsys.readouterr().err
+    assert not (tmp_path / "o" / "x.jsonl.gz").exists()
+
+
 def test_mae_distribution(tmp_path: Path) -> None:
     res, truth, stats = _grading_fixture(tmp_path)
     solv = tmp_path / "solvent.tsv"

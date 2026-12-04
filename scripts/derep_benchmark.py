@@ -129,9 +129,16 @@ def cmd_run(args: argparse.Namespace) -> int:
     except sqlite3.Error:
         schema_meta = {}
 
+    try:  # records are keyed by run folder name: refuse two runs of one name
+        runs = bs.unique_runs([Path(r) for r in args.runs_root])
+    except ValueError as exc:
+        conn.close()
+        print(str(exc), file=sys.stderr)
+        return 2
+
     jsonl_path = out / f"derep-{args.label}.jsonl.gz"
     with DatabaseQueryService(db_path) as loader, gzip.open(jsonl_path, "wt") as fh:
-        for run_dir in bs.iter_runs([Path(r) for r in args.runs_root]):
+        for run_dir in runs:
             if wanted is not None and run_dir.name not in wanted:
                 continue
             inv = bs.inventory(run_dir)
