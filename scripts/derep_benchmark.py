@@ -247,8 +247,14 @@ def _read_results(results: Path, label: str) -> list[dict]:
 
 def _grade_record(rec: dict, truth_ik1: str) -> dict:
     top = rec["top_matches"]
-    ranks = [i for i, m in enumerate(top, 1) if m["ik1"] == truth_ik1]
-    rank = ranks[0] if ranks else None
+    # Rank at constitution level (D-13): the stereoisomers of a wrong constitution share one
+    # slot instead of each pushing the answer down; entries without an InChIKey are skipped,
+    # as in grade_blind.answer_rank.
+    ik1_order: list[str] = []
+    for m in top:
+        if m["ik1"] and m["ik1"] not in ik1_order:
+            ik1_order.append(m["ik1"])
+    rank = ik1_order.index(truth_ik1) + 1 if truth_ik1 in ik1_order else None
     cand = [c for c in rec["formula_candidates"] if c[0] == truth_ik1]
     in_db = bool(cand)
     group1 = [m for m in top if m["tie_group"] == 1]

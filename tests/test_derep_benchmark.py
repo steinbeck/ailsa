@@ -198,6 +198,23 @@ def test_grade_constitution_level(runs_root, synth_db, truth_tsv, tmp_path):
     assert len(tsv) == 1 + 2 * 2 * 2  # labels x scales x graded runs
 
 
+def test_grade_rank_counts_constitutions_not_list_slots():
+    def m(ik1: str, stereo: str, group: int) -> dict:
+        return {"ik1": ik1, "inchikey": f"{ik1}-{stereo}-N", "tie_group": group}
+
+    wrong, answer = "A" * 14, "B" * 14
+    rec = {
+        "run": "CASE0001", "scale": 1.0,
+        # three stereoisomers of one wrong constitution, an entry without key, then the answer
+        "top_matches": [m(wrong, "S1", 1), m(wrong, "S2", 1), m(wrong, "S3", 1),
+                        {"ik1": "", "inchikey": "", "tie_group": 2}, m(answer, "S1", 3)],
+        "formula_candidates": [[answer, "coconut"]],
+        "top_tie_group_size": 3, "candidates_found": 5, "candidates_without_shifts": 0,
+    }
+    row = db_mod._grade_record(rec, answer)
+    assert row["rank"] == 2 and not row["top1"] and row["top5"]
+
+
 def test_mcnemar_exact():
     old = {f"r{i}": True for i in range(6)}
     new = {f"r{i}": False for i in range(6)}
