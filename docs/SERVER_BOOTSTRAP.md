@@ -124,7 +124,7 @@ for b in lsd outlsd genpos mol2ab; do ln -sfn "$(command -v "$b")" ~/.local/bin/
 
 ## 3. Reference database (pre-built SQLite)
 
-CASE ranking + dereplication use one pre-built SQLite DB (~1.07 GB download → ~4.0 GB),
+CASE ranking + dereplication use one pre-built SQLite DB (~0.99 GB download → ~4.2 GB),
 NOT raw SD files. Fetch it with the CLI (Figshare, DOI 10.6084/m9.figshare.31073554):
 
 ```bash
@@ -137,7 +137,7 @@ The download resolves the latest file through the public figshare API and checks
 archive's md5 against figshare's checksum before extracting; a mismatch aborts without
 extracting anything.
 
-The 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+The 13C shifts of 891,850 of the 895,099 COCONUT natural products are predicted, not measured (the 3,249 compounds with more than 120 heavy atoms have none); the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 Statistical detection (`ailsa detect …`) needs the full reference database with the
 **current schema**. Check the "Schema version" line of `ailsa database info` on the

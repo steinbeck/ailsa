@@ -253,7 +253,7 @@ build it from raw SD files for a normal install — download the pre-built one:
 
 ```bash
 mkdir -p data/reference
-ailsa database download                 # ~1.07 GB -> ~4.0 GB
+ailsa database download                 # ~0.99 GB -> ~4.2 GB
 ailsa database info                      # verify row counts and schema version
 ailsa check                              # overall readiness, must exit 0
 ```
@@ -276,7 +276,7 @@ item means, the fragment database (no public download; `LUCY_FRAGMENTS_DATABASE`
 |----------|-------|
 | Source | Figshare, DOI [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
 | Default path | `data/reference/ailsa-derep.db` |
-| Contents | 928,443 compounds (COCONUT: 895,099 with predicted 13C shifts; NMRShiftDB: 33,344 with experimental 13C shifts), 7.9M HOSE statistics |
+| Contents | 928,443 compounds (COCONUT: 891,850 with predicted 13C shifts, 3,249 without; NMRShiftDB: 33,344 with experimental 13C shifts), 7.9M HOSE statistics |
 | COCONUT sources | COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier), not measured |
 
 Statistical detection (`ailsa detect …`, used by the NMR-chemist agent) needs the

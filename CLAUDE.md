@@ -23,7 +23,7 @@ hatch build               # build package
 Needed to run the full test suite and the dereplication/prediction paths locally:
 
 - **LSD solver** — `ailsa lsd check` must report both `LSD` and `outlsd` on PATH. Download from http://eos.univ-reims.fr/LSD/, extract, add the `bin/` directory to PATH.
-- **Reference database** — `ailsa database download` fetches the pre-built SQLite DB (~1.07 GB compressed → ~4.0 GB; figshare version 4, md5-verified) to `data/reference/ailsa-derep.db`. Verify with `ailsa database info`. See *Database Reference* below.
+- **Reference database** — `ailsa database download` fetches the pre-built SQLite DB (~0.99 GB compressed → ~4.2 GB; figshare version 5, md5-verified) to `data/reference/ailsa-derep.db`. Verify with `ailsa database info`. See *Database Reference* below.
 - **NMRPipe + SMILE** — `ailsa nus check` must report the backend `available` (and the new platform section clear of critical issues). Install NMRPipe (native `mac11_arm64`/Linux build) **and** the separate SMILE companion plugin (`plugin.smile.tZ`) from https://www.ibbr.umd.edu/nmrpipe/install, source its environment script, add `bin/` to PATH. See `docs/NUS-PORTABILITY.md` for the full per-platform matrix (macOS-arm64-native / Linux-native / Windows-WSL2-gap).
 
 ### Project structure
@@ -94,12 +94,12 @@ The pre-built SQLite database powers **both** dereplication (formula-indexed com
 | Property | Value |
 |----------|-------|
 | **DOI** | [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
-| **Compounds** | 928,443 (COCONUT 895,099 with predicted 13C shifts + NMRShiftDB 33,344 with experimental 13C shifts) |
+| **Compounds** | 928,443 (COCONUT 891,850 with shiftpred-predicted 13C shifts, 3,249 over 120 heavy atoms without + NMRShiftDB 33,344 with experimental 13C shifts) |
 | **COCONUT sources** | COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured |
-| **HOSE Statistics** | rebuilt from the shiftpred values (shipped variant, all values or well-supported only, is recorded in schema_meta `hose_stats_variant`; counts follow with figshare version 5) |
+| **HOSE Statistics** | 7,894,984 entries, rebuilt from the shiftpred values (shipped variant: all values, recorded in schema_meta `hose_stats_variant`) |
 | **Standalone shift dataset** | doi:ZENODO_SHIFT_DOI (CC BY 4.0) |
 | **Formulas** | 111,493 unique |
-| **Size** | ~1.07 GB download, ~4.0 GB uncompressed (version 4, 2026-12-01: adds hybridisation/neighbour/ring counts per HOSE code and the bond-pair table) |
+| **Size** | ~0.99 GB download, ~4.2 GB uncompressed (version 5, 2026-12-04: COCONUT shifts predicted with shiftpred 1.2.0 (accurate tier) with sigma and status per shift; statistics rebuilt; version 4 added hybridisation/neighbour/ring counts per HOSE code and the bond-pair table) |
 
 Every text that describes this database (README, `docs/`, the deck, the figshare/Zenodo metadata in `scripts/`) carries this source credit (COCONUT structures from Nuzillard's Zenodo dataset, CC BY 4.0; COCONUT 13C shifts predicted with shiftpred 1.2.0, not measured) — keep it when editing them.
 

@@ -337,7 +337,7 @@ class CoconutLoader:
                     yield self._parse_block(block)
 ```
 
-**Data provenance.** The pre-built reference database (`ailsa database download`) holds 928,443 compounds. The 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. The predicted COCONUT shifts are also published as a standalone dataset: doi:ZENODO_SHIFT_DOI.
+**Data provenance.** The pre-built reference database (`ailsa database download`) holds 928,443 compounds. The 13C shifts of 891,850 of the 895,099 COCONUT natural products are predicted, not measured (the 3,249 compounds with more than 120 heavy atoms have none); the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. The predicted COCONUT shifts are also published as a standalone dataset: doi:ZENODO_SHIFT_DOI.
 
 ### 6. Thin CLI, judgement in the agents
 
