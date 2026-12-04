@@ -30,7 +30,26 @@ Status: Ready to execute
 
 **Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
 
-**Resume here (2026-12-03, ~23:40 local) — Phase 108.1 executing, BLOCKED on Sheldon:**
+**Resume here (2026-12-04, ~22:50 local) — Phase 108.1 executing, waiting on two slow Sheldon re-rank arms:**
+- Sheldon back since 2026-12-04 ~11:10 UTC (rebooted twice; RAID clean; system disk has an unreadable block in
+  `/home/chris/.cache/uv` — use a uv cache on the RAID). Plans done: 01–12, 16 (SUMMARYs); 13 partial (Task 1 on
+  Draco, dereplication done; `hose-new-all` running); 10 done except the `hose-v4` arm.
+- Waiting on: `/mnt/raid_drive/chris/ailsa-1081/rerank/{hose-v4,hose-new-all}.status` last line `exit=0` (old SQLite
+  HOSE path is slow; `imap` writes in order, so the counter lags). Then: plan 13 finish (orphan check, copy `rerank/`
+  to `~/Dropbox/develop/data/nmrdata/shiftpred-1081/sheldon-out/`), plan 14 (local grading, MEASUREMENT.md, variant
+  already decided "all"), plan 15 (vitus switch + Sheldon swap; v5 candidate already on Sheldon as
+  `ailsa-db/ailsa-derep-v5-candidate.db`), plan 17 (gate), plan 18 (owner uploads, push).
+- **Access now independent of Sheldon:** vitus reaches Ponder, Draco, Ara and caffeine without Sheldon (set up
+  2026-12-04; details in the lane's private notes;
+  backup `~/.ssh/config.bak-2026-12-04`). The laptop configuration still goes through Sheldon.
+- **Backups of the benchmark run folders** (83 GB → 5.7 GB zstd, sha256-verified): Sheldon
+  `backup-2026-12-04/`, Ponder `/media/data_drive_big/stein/backup-sheldon-2026-12-04/`, vitus
+  `/Users/steinbeck/ailsa-backup/backup-sheldon-2026-12-04/`.
+- Draco intermediates deleted with the owner's OK (serial cross-checks bit-identical); DB copies, envs, v5/, figshare/,
+  zenodo/ kept until phase end. Open owner decision (deferred by him): passphrase for vitus `~/.ssh/id_ed25519`
+  (Draco rules require passphrase-secured keys).
+
+**Earlier resume block (2026-12-03, ~23:40 local) — Phase 108.1 executing, BLOCKED on Sheldon:**
 
 - Done (local commits, not pushed): plans 01–09, 11, 12 with SUMMARYs; outside-face check fixed (`18defa5f`).
   Draco recomputation finished (`MERGE exit=0`), output copied to Sheldon, imported into the DB copy
