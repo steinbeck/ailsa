@@ -39,6 +39,16 @@ Status: Ready to execute
   (2) re-run plan 10 from Task 1 (`venv-accurate` is corrupt — build `venv-accurate2`, see
   `~/Dropbox/develop/data/nmrdata/shiftpred-1081/rerank/PLAN10-STATUS.md`); then plans 13–18 in order.
   Owner actions (figshare v5 + Zenodo uploads, push) stay in the final wave.
+- **Update 2026-12-04 ~02:40 local (owner put vitus on the uni VPN until 08:45; direct access to Draco/Ponder):**
+  Sheldon pings but its sshd resets every connection → needs a reboot on site. **Draco fallback done:** the shifts
+  DB and both hose variants were rebuilt on Draco (`/work/jo35caz/ailsa-1081/db/ailsa-derep-1081-{shifts,all,supported}.db`;
+  parallel 90-part build, equality gate vs serial PASS; serial builds still running as cross-check, all-values done
+  ~17:30 UTC) — details in `~/Dropbox/develop/data/nmrdata/shiftpred-1081/DRACO-FALLBACK.md`; merge script
+  `scripts/merge_hose_stats.py` (`3968beaf`). So the Sheldon hose builds need NOT be resumed. **Code review** done
+  (`108.1-REVIEW.md`, 4 critical / 12 warnings) and **all 16 fixed** (`108.1-REVIEW-FIX.md`, `ece71afa..3c3d91b3`).
+  Running on Draco now: plan 13 Task 1 measurements and plan 10 Task 3 (142 sets; on Draco, never Sheldon).
+  Still needs Sheldon: plan 10 Tasks 1–2 (256-run re-rank) and plan 13 Task 2 (dereplication on run folders,
+  new-HOSE ranking arms). Do not update the Draco clone `code/` before the serial builds end (~18:00 UTC).
 
 **Resume here (2026-12-02 evening):**
 
