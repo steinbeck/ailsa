@@ -1077,6 +1077,19 @@ def test_no_usable_shifts_writes_no_provenance(tmp_path, derived_sdf):
         assert not any(k in meta for k in ("hose_stats_source", "hose_stats_variant"))
 
 
+@pytest.mark.skipif(not HOSEGEN_AVAILABLE, reason="hosegen not available")
+def test_checkpoint_without_identity_names_the_way_out(tmp_path, derived_sdf):
+    from ailsa.prediction.stats_generator import HOSEStatsBuildError
+
+    with DatabaseManager(tmp_path / "legacy.db") as db:
+        db.create_tables()
+        _shiftpred_gen(db, derived_sdf).run(chunk_size=10, fresh=True)
+        # a checkpoint as an older version wrote it: progress only, no build identity
+        db.set_checkpoint("sdf_hose_stats_mol_index", "1")
+        with pytest.raises(HOSEStatsBuildError, match="version .*that started it"):
+            _shiftpred_gen(db, derived_sdf).run(chunk_size=10)
+
+
 def test_cli_shiftpred_build_never_on_the_live_or_a_linked_db(
     tmp_path, derived_sdf, monkeypatch
 ):

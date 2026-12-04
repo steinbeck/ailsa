@@ -1103,6 +1103,13 @@ class SDFHOSEStatsGenerator:
         if resume and self.db_manager.get_checkpoint("sdf_hose_stats_mol_index") is not None:
             expected = self._build_identity()
             recorded = {k: self.db_manager.get_checkpoint(k) for k in expected}
+            if all(v is None for v in recorded.values()):
+                raise HOSEStatsBuildError(
+                    "the checkpoint in this database was written by an AILSA version that did "
+                    "not record the build's shift source, variant, SDF and radius, so this "
+                    "version cannot tell whether resuming would mix two builds. Resume it with "
+                    "the AILSA version (the run script) that started it, or pass --fresh."
+                )
             diffs = [
                 f"{k.removeprefix('sdf_hose_stats_')}: checkpoint {recorded[k]!r}, now {v!r}"
                 for k, v in expected.items()
