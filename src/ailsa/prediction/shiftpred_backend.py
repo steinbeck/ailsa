@@ -28,18 +28,27 @@ if TYPE_CHECKING:
 SHIFTPRED_PIN = "shiftpred[rdkit] @ git+https://github.com/steinbeck/shiftpred@v1.2.0"
 EXPECTED_VERSION = "1.2.0"
 
-# sha256 of the model files of shiftpred 1.2.0 (tag v1.2.0, commit 66dcb4a9f595)
+# sha256 of the model files of shiftpred 1.2.0 (tag v1.2.0, commit 66dcb4a9f595). The two
+# scoring.json files carry the posterior parameters (kappa, nu, T, norm, class sigmas) that
+# order every ranking, so they are pinned like the models.
 MODEL_SHA256: dict[str, str] = {
     "accurate/model.pt": "421b0cd8bfc7bf66f63dc845c5f91f0e52449d23dc100c27a47ee91110ec59d7",
     "accurate/support.spft": "2e112a721eed0ddf6afb967246acbb23c9d1c03eed54108c26bf429b9c7a6339",
     "accurate/conformal.json": "09ea02019efb5ef17a1b8b0623a751ef542ba35131789b40f7cc9afe32036445",
+    "accurate/scoring.json": "86eb41934a60825d6c766c71105a29332bfd550fbff367058fdc5dff5c77dc3f",
     "fast/table.spft": "8528e482bbdd4371bef990e309f6b79f948c83211b22b524246b01f22943cb8c",
+    "fast/scoring.json": "d1f0c1bd3fa2cbd8a83593a01a7ff0e6aa03a110676c03fb39c46cc153efc8fe",
 }
 TIERS = ("fast", "accurate")
 
 _TIER_FILES = {
-    "fast": ("fast/table.spft",),
-    "accurate": ("accurate/model.pt", "accurate/support.spft", "accurate/conformal.json"),
+    "fast": ("fast/table.spft", "fast/scoring.json"),
+    "accurate": (
+        "accurate/model.pt",
+        "accurate/support.spft",
+        "accurate/conformal.json",
+        "accurate/scoring.json",
+    ),
 }
 _FIX_INSTALL = f'Fix: uv pip install "{SHIFTPRED_PIN}"'
 _FIX_TORCH = (
@@ -172,10 +181,9 @@ class ShiftpredPredictor:
         self.model_sha256: str = (
             hashes["fast/table.spft"] if tier == "fast" else hashes["accurate/model.pt"]
         )
+        # verified above against the pinned checksum (a missing file has already failed)
         self.scoring_path = os.path.join(sp.MODEL_DIR, tier, "scoring.json")
-        self.scoring_sha256: str | None = (
-            sha256_file(self.scoring_path) if os.path.isfile(self.scoring_path) else None
-        )
+        self.scoring_sha256: str = hashes[f"{tier}/scoring.json"]
         try:
             self._model = sp.load_fast() if tier == "fast" else sp.load_accurate()
         except ImportError as exc:

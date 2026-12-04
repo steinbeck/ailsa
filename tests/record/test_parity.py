@@ -221,11 +221,13 @@ def test_prediction_fingerprint_fields(tmp_path: Path, shims: dict[str, str]) ->
     assert pred["shiftpred_version"] == "1.2.0"
     assert set(pred["model_sha256"]) == {
         "fast/table.spft",
+        "fast/scoring.json",
         "accurate/model.pt",
         "accurate/support.spft",
         "accurate/conformal.json",
+        "accurate/scoring.json",
     }
-    assert pred["scoring_sha256"] is None or len(pred["scoring_sha256"]) == 64
+    assert pred["scoring_sha256"] == pred["model_sha256"]["fast/scoring.json"]
 
 
 def test_prediction_section_fails_soft_without_shiftpred(

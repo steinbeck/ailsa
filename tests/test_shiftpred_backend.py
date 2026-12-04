@@ -130,6 +130,35 @@ def test_checksum_mismatch_names_file(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @requires_shiftpred
+@pytest.mark.parametrize("tier", ["fast", "accurate"])
+def test_scoring_file_is_checksum_pinned(monkeypatch: pytest.MonkeyPatch, tier: str) -> None:
+    import shiftpred
+
+    rel = f"{tier}/scoring.json"
+    assert rel in sb._TIER_FILES[tier]
+    assert sb.verify_models(tier, shiftpred.MODEL_DIR)[rel] == sb.MODEL_SHA256[rel]
+    bad = {**sb.MODEL_SHA256, rel: "0" * 64}
+    monkeypatch.setattr(sb, "MODEL_SHA256", bad)
+    monkeypatch.setattr(sb, "_verified", {})
+    with pytest.raises(ShiftpredUnavailable, match=rel.replace(".", r"\.")) as exc:
+        sb.verify_models(tier, shiftpred.MODEL_DIR)
+    assert "Fix:" in str(exc.value)
+
+
+def test_missing_scoring_file_is_loud(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import hashlib
+
+    (tmp_path / "fast").mkdir()
+    (tmp_path / "fast" / "table.spft").write_bytes(b"")
+    empty = hashlib.sha256(b"").hexdigest()
+    monkeypatch.setattr(sb, "MODEL_SHA256", {**sb.MODEL_SHA256, "fast/table.spft": empty})
+    monkeypatch.setattr(sb, "_verified", {})
+    with pytest.raises(ShiftpredUnavailable, match=r"fast/scoring\.json is missing") as exc:
+        sb.verify_models("fast", str(tmp_path))
+    assert "Fix:" in str(exc.value)
+
+
+@requires_shiftpred
 def test_fast_predict_from_smiles() -> None:
     res = ShiftpredPredictor("fast").predict_from_smiles(BUTANONE)
     assert res.carbon_count == 4 and res.success_count == 4
