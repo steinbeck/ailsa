@@ -123,7 +123,7 @@ NMR_SQL = (
 def test_import_replaces_coconut_shifts_only(tmp_path: Path, derived: Path) -> None:
     db = _make_db(tmp_path)
     nmr_before = _q(db, NMR_SQL)
-    report = replace_coconut_shifts(db, derived, PROV)
+    report = replace_coconut_shifts(db, derived, PROV, max_unmatched=1)
 
     assert report.records_read == 3
     assert report.records_unmatched == 1
@@ -151,7 +151,7 @@ def test_import_replaces_coconut_shifts_only(tmp_path: Path, derived: Path) -> N
 
 def test_provenance_written_verbatim(tmp_path: Path, derived: Path) -> None:
     db = _make_db(tmp_path)
-    replace_coconut_shifts(db, derived, PROV)
+    replace_coconut_shifts(db, derived, PROV, max_unmatched=1)
     meta = dict(_q(db, "SELECT key, value FROM schema_meta"))
     for key, value in PROV.items():
         assert meta[key] == value
@@ -231,7 +231,7 @@ def test_cli_import_and_info(tmp_path: Path, derived: Path, monkeypatch) -> None
     res = CliRunner().invoke(
         cli,
         ["database", "import-shiftpred", "--db", str(db), "--sdf", str(derived),
-         "--provenance", str(prov), "--format", "json"],
+         "--provenance", str(prov), "--max-unmatched", "1", "--format", "json"],
     )
     assert res.exit_code == 0, res.output
     assert json.loads(res.output)["rows_inserted"] == 4
@@ -240,3 +240,74 @@ def test_cli_import_and_info(tmp_path: Path, derived: Path, monkeypatch) -> None
     assert info.exit_code == 0, info.output
     assert "shifts_source: shiftpred" in info.output
     assert "shiftpred_tier: accurate" in info.output
+
+
+# ---------------------------------------------------------------- coverage guards (review WR-06)
+
+COCONUT_SQL = (
+    "SELECT c.name, s.atom_index, s.shift_ppm FROM shifts s JOIN compounds c "
+    "ON c.id = s.compound_id WHERE c.source = 'coconut' ORDER BY s.id"
+)
+
+
+def _full(tmp_path: Path, extra: str = "") -> Path:
+    """Derived SDF covering TEST0001 and TEST0001.1 (TEST0002 counted as skipped)."""
+    path = tmp_path / "full.sdf"
+    path.write_text(
+        _sdf_record("TEST0001", ["C", "C", "O"], [1, 2], ["18.40", "58.00"],
+                    ["ok", "ok"], ["3", "1"], ["3", "2"])
+        + _sdf_record("TEST0001.1", ["C", "C", "O"], [1, 2], ["18.50", "58.10"],
+                      ["ok", "ok"], ["3", "4"], ["3", "2"])
+        + extra
+    )
+    return path
+
+
+def test_covering_sdf_imports_without_options(tmp_path: Path) -> None:
+    db = _make_db(tmp_path)
+    report = replace_coconut_shifts(db, _full(tmp_path), PROV)
+    assert report.records_unmatched == 0 and report.compounds_without_shifts == 1
+
+
+def test_duplicate_record_rolls_back(tmp_path: Path) -> None:
+    db = _make_db(tmp_path)
+    dup = _sdf_record("TEST0001", ["C", "C", "O"], [1], ["18.40"], ["ok"], ["3"], ["3"])
+    before = _q(db, COCONUT_SQL)
+    with pytest.raises(ShiftImportError, match="more than once"):
+        replace_coconut_shifts(db, _full(tmp_path, dup), PROV)
+    assert _q(db, COCONUT_SQL) == before
+    assert not dict(_q(db, "SELECT key, value FROM schema_meta")).get("shifts_source")
+
+
+def test_unmatched_records_need_explicit_allowance(tmp_path: Path, derived: Path) -> None:
+    db = _make_db(tmp_path)
+    before = _q(db, COCONUT_SQL)
+    with pytest.raises(ShiftImportError, match="--max-unmatched"):
+        replace_coconut_shifts(db, derived, PROV)  # TEST9999 has no compound
+    assert _q(db, COCONUT_SQL) == before
+
+
+def test_sdf_not_covering_the_database_rolls_back(tmp_path: Path) -> None:
+    db = _make_db(tmp_path)
+    before = _q(db, COCONUT_SQL)
+    with pytest.raises(ShiftImportError, match="does not cover"):
+        replace_coconut_shifts(db, _full(tmp_path), {**PROV, "coconut_shiftpred_skipped": "0"})
+    assert _q(db, COCONUT_SQL) == before
+
+
+def test_partial_provenance_refused_unless_allowed(tmp_path: Path, monkeypatch) -> None:
+    db = _make_db(tmp_path)
+    monkeypatch.setattr(DatabaseFinder, "find_derep_database", staticmethod(lambda: None))
+    partial = {**PROV, "partial": "true", "coconut_shiftpred_skipped": "0"}
+    before = _q(db, COCONUT_SQL)
+    with pytest.raises(ShiftImportError, match="partial"):
+        replace_coconut_shifts(db, _full(tmp_path), partial)
+    assert _q(db, COCONUT_SQL) == before
+    prov = tmp_path / "partial.json"
+    prov.write_text(json.dumps(partial))
+    args = ["database", "import-shiftpred", "--db", str(db), "--sdf", str(_full(tmp_path)),
+            "--provenance", str(prov)]
+    assert CliRunner().invoke(cli, args).exit_code != 0
+    res = CliRunner().invoke(cli, args + ["--allow-partial"])
+    assert res.exit_code == 0, res.output
+    assert dict(_q(db, "SELECT key, value FROM schema_meta"))["partial"] == "true"

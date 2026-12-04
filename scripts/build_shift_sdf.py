@@ -357,6 +357,10 @@ def merge(args: argparse.Namespace) -> int:
     for rel, key in ROLE_KEYS.items():
         if rel in expect:
             prov[key] = expect[rel]
+    if args.limit_records is not None:
+        # a smoke merge covers only the first records; the importer refuses it by default
+        prov["partial"] = "true"
+        prov["partial_limit_records"] = str(args.limit_records)
     Path(args.provenance).write_text(json.dumps(prov, indent=2) + "\n")
     print(f"merged {records_in} records: {written} written, {n_skipped} skipped, "
           f"{report['carbons_written']} carbons -> {args.out_sdf}", flush=True)

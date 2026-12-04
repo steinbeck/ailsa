@@ -339,18 +339,42 @@ def _echo_provenance(conn: sqlite3.Connection) -> None:
     help="provenance.json written by the SDF merge; stored in schema_meta.",
 )
 @click.option(
+    "--max-unmatched",
+    type=click.IntRange(min=0),
+    default=0,
+    show_default=True,
+    help="Derived records allowed to match no COCONUT compound of the database.",
+)
+@click.option(
+    "--allow-partial",
+    is_flag=True,
+    help="Accept a partial derived SDF (--limit-records smoke merge); scratch copies only.",
+)
+@click.option(
     "--format",
     "output_format",
     type=click.Choice(["text", "json"]),
     default="text",
     help="Output format (default: text).",
 )
-def import_shiftpred(db: Path, sdf: Path, provenance: Path, output_format: str) -> None:
+def import_shiftpred(
+    db: Path,
+    sdf: Path,
+    provenance: Path,
+    max_unmatched: int,
+    allow_partial: bool,
+    output_format: str,
+) -> None:
     """Replace all COCONUT shifts of a database copy with shiftpred values.
 
     Stores sigma, status and support per shift and the provenance in
     schema_meta. NMRShiftDB shifts, compounds, bond pair statistics and the
     schema version are left unchanged. Run on the compute host for the full DB.
+
+    The import is refused and rolled back unless the derived SDF covers the
+    database: no record twice, no more unmatched records than --max-unmatched,
+    no more compounds without shifts than the merge skipped, and no partial
+    (smoke) provenance without --allow-partial.
     """
     import dataclasses
     import json
@@ -361,7 +385,13 @@ def import_shiftpred(db: Path, sdf: Path, provenance: Path, output_format: str) 
         prov = json.loads(provenance.read_text())
         if not isinstance(prov, dict):
             raise click.ClickException("provenance file must hold a JSON object")
-        report = replace_coconut_shifts(db, sdf, {k: str(v) for k, v in prov.items()})
+        report = replace_coconut_shifts(
+            db,
+            sdf,
+            {k: str(v) for k, v in prov.items()},
+            max_unmatched=max_unmatched,
+            allow_partial=allow_partial,
+        )
     except (ShiftImportError, ValueError, OSError, sqlite3.Error) as exc:
         raise click.ClickException(str(exc)) from exc
 

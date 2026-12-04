@@ -156,14 +156,24 @@ def replace_coconut_shifts(
     sdf_path: str | Path,
     provenance: dict[str, str],
     batch_size: int = 50000,
+    *,
+    max_unmatched: int = 0,
+    allow_partial: bool = False,
 ) -> ImportReport:
     """Replace all COCONUT shift rows of a database copy with the derived values.
+
+    The import is refused (and rolled back) unless the derived SDF covers the database: no
+    record name twice, at most ``max_unmatched`` records without a COCONUT compound, and no more
+    compounds left without shifts than the merge skipped (``coconut_shiftpred_skipped``). A
+    provenance marked ``partial`` (a ``--limit-records`` smoke merge) needs ``allow_partial``.
 
     Args:
         db_path: Database copy to modify (the live reference DB is refused).
         sdf_path: Derived shift SDF.
         provenance: Keys and values written verbatim into ``schema_meta``.
         batch_size: Rows per ``executemany`` call.
+        max_unmatched: Derived records allowed to match no COCONUT compound.
+        allow_partial: Accept a partial derived SDF (smoke runs on scratch copies only).
 
     Returns:
         Accounting of the import.
@@ -174,6 +184,13 @@ def replace_coconut_shifts(
     db_path = Path(db_path)
     if not db_path.is_file():
         raise ShiftImportError(f"database not found: {db_path}")
+    partial = str(provenance.get("partial", "")).strip().lower() == "true"
+    if partial and not allow_partial:
+        raise ShiftImportError(
+            "the provenance marks a partial derived SDF (a --limit-records smoke merge); "
+            "it would leave most COCONUT compounds without shifts. Merge the full source, "
+            "or pass --allow-partial for a scratch copy"
+        )
     live = _live_db_path()
     if live is not None and db_path.resolve() == live:
         raise ShiftImportError(
@@ -223,6 +240,11 @@ def replace_coconut_shifts(
                 if cid is None:
                     report.records_unmatched += 1
                     continue
+                if cid in matched:
+                    raise ShiftImportError(
+                        f"record {rec.name} appears more than once in the derived SDF; "
+                        "its shifts would be inserted twice. Rolled back"
+                    )
                 matched.add(cid)
                 for k, atom in enumerate(rec.atoms):
                     if atom < 1 or atom > len(rec.elements):
@@ -252,6 +274,26 @@ def replace_coconut_shifts(
             if batch:
                 conn.executemany(sql, batch)
             report.compounds_without_shifts = len(id_by_name) - len(matched)
+            if report.records_unmatched > max_unmatched:
+                raise ShiftImportError(
+                    f"{report.records_unmatched} derived records match no COCONUT compound of "
+                    f"the database (allowed: {max_unmatched}); wrong SDF or wrong database? "
+                    "Rolled back. If the number is expected, pass --max-unmatched N"
+                )
+            skipped = provenance.get("coconut_shiftpred_skipped")
+            if skipped is not None and not partial:
+                try:
+                    n_skipped = int(str(skipped))
+                except ValueError as exc:
+                    raise ShiftImportError(
+                        f"provenance coconut_shiftpred_skipped is not a number: {skipped!r}"
+                    ) from exc
+                if report.compounds_without_shifts > n_skipped:
+                    raise ShiftImportError(
+                        f"{report.compounds_without_shifts} COCONUT compounds would be left "
+                        f"without shifts, but the merge skipped only {n_skipped} records: the "
+                        "derived SDF does not cover the database. Rolled back"
+                    )
 
             report.nmrshiftdb_rows_after = conn.execute(
                 "SELECT COUNT(*) FROM shifts WHERE compound_id IN "

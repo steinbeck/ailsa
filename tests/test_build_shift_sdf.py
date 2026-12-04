@@ -186,3 +186,12 @@ def test_provenance_keys(dataset):
     assert prov["shifts_source"] == "shiftpred"
     assert prov["coconut_shiftpred_skipped"] == "1"
     assert prov["shiftpred_support_sha256"] == "b" * 64
+
+
+def test_limited_merge_marks_provenance_partial(dataset):
+    tmp, src, parts, skipped = dataset
+    prefix = _write_parts(tmp, parts, skipped)
+    mod = _load()
+    assert mod.main(_args(mod, tmp, src, prefix, limit_records=1)) == 0
+    prov = json.loads((tmp / "prov.json").read_text())
+    assert prov["partial"] == "true" and prov["partial_limit_records"] == "1"
