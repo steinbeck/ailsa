@@ -1564,6 +1564,7 @@ def test_nearest_line_json_and_text_shape(monkeypatch, tmp_path) -> None:
             prediction_rate=1.0, posterior=post, log_evidence=-2.0 if post is not None else None,
             assignments=[ShiftAssignment(
                 atom_index=0, predicted_shift=10.0, experimental_shift=10.5, error=0.5,
+                closest_experimental=10.5,
                 sigma=1.0 if post is not None else None,
                 status="low_support" if post is not None else None,
                 support=1 if post is not None else None)],
@@ -1595,6 +1596,11 @@ def test_nearest_line_json_and_text_shape(monkeypatch, tmp_path) -> None:
         if shiftpred:
             assert j["order_by"] == "posterior" and s0["posterior"] == 0.9
             assert s0["assignments"][0]["status"] == "low_support"
+            # each flag is tied to its carbon and line
+            assert {k: s0["assignments"][0][k] for k in (
+                "atom_index", "predicted_shift", "closest_experimental", "error", "sigma"
+            )} == {"atom_index": 0, "predicted_shift": 10.0, "closest_experimental": 10.5,
+                   "error": 0.5, "sigma": 1.0}
             txt = CliRunner().invoke(cli.lsd, args).output
             assert "ordered by shiftpred posterior (fast tier)" in txt
             assert "1 low support" in txt and "posterior=0.900" in txt

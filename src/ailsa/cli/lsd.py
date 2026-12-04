@@ -723,8 +723,13 @@ def _perform_ranking(
                     ),
                     **(
                         {
+                            # one entry per predicted carbon, tied to its atom and line
                             "assignments": [
                                 {
+                                    "atom_index": a.atom_index,
+                                    "predicted_shift": round(a.predicted_shift, 2),
+                                    "closest_experimental": a.closest_experimental,
+                                    "error": None if a.error is None else round(a.error, 2),
                                     "sigma": a.sigma,
                                     "status": a.status,
                                     "support": a.support,
