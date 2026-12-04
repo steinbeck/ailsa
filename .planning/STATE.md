@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-03T22:38:43.691Z"
+last_updated: "2026-12-04T02:56:50.640Z"
 last_activity: 2026-12-03
 progress:
   total_phases: 12
   completed_phases: 7
   total_plans: 102
-  completed_plans: 95
+  completed_plans: 96
   percent: 58
 ---
 
@@ -29,16 +29,20 @@ Plan: 12 of 18
 Status: Ready to execute
 
 **Resume here (2026-12-03, ~23:40 local) — Phase 108.1 executing, BLOCKED on Sheldon:**
+
 - Done (local commits, not pushed): plans 01–09, 11, 12 with SUMMARYs; outside-face check fixed (`18defa5f`).
   Draco recomputation finished (`MERGE exit=0`), output copied to Sheldon, imported into the DB copy
   `/mnt/raid_drive/chris/ailsa-db/…1081-shifts.db` (see `108.1-07-SUMMARY.md`); Zenodo export built on Sheldon.
+
 - **Sheldon went down at ~23:35 local** (I/O error on `/mnt/raid_drive`, then every SSH connection closed by the
   remote side). Draco/Ponder/caffeine are reached through Sheldon, so all compute is cut off from vitus.
+
 - On return: (1) check `/mnt/raid_drive/chris/ailsa-1081/STATUS.md` and the two `hose-*/hose-*.exit` files; a
   build that died is resumed with its `run.sh` without `--fresh` (all-values variant ~15 h, supported ~5 h);
   (2) re-run plan 10 from Task 1 (`venv-accurate` is corrupt — build `venv-accurate2`, see
   `~/Dropbox/develop/data/nmrdata/shiftpred-1081/rerank/PLAN10-STATUS.md`); then plans 13–18 in order.
   Owner actions (figshare v5 + Zenodo uploads, push) stay in the final wave.
+
 - **Update 2026-12-04 ~02:40 local (owner put vitus on the uni VPN until 08:45; direct access to Draco/Ponder):**
   Sheldon pings but its sshd resets every connection → needs a reboot on site. **Draco fallback done:** the shifts
   DB and both hose variants were rebuilt on Draco (`/work/jo35caz/ailsa-1081/db/ailsa-derep-1081-{shifts,all,supported}.db`;
@@ -1381,7 +1385,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-03T22:38:43.681Z
+Last session: 2026-12-04T02:56:50.631Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106

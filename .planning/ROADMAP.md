@@ -563,7 +563,7 @@ Plans:
   3. The reference DB on the compute host carries shiftpred COCONUT shifts with sigma, status and recorded provenance, and detection statistics rebuilt from them (variant chosen by measurement).
   4. A measurement report compares old and new on the benchmark candidate sets, the 142-set cross-check and dereplication, including stereo ties and the known weaknesses; regressions have follow-up todos.
   5. Upload packages with record texts are ready for figshare version 5 and the standalone Zenodo shift dataset; docs and source credits are updated; only the owner's uploads and the push remain.
-**Plans:** 11/18 plans executed
+**Plans:** 12/18 plans executed
 
 Plans:
 **Wave 1**
@@ -604,7 +604,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 108.1-16-PLAN.md — Zenodo and figshare packages with record texts, md5 pin, DB numbers in the docs
+- [x] 108.1-16-PLAN.md — Zenodo and figshare packages with record texts, md5 pin, DB numbers in the docs
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
