@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-04T02:56:50.640Z"
-last_activity: 2026-12-03
+last_updated: "2026-12-04T13:09:39.551Z"
+last_activity: 2026-12-04
 progress:
   total_phases: 12
   completed_phases: 7
   total_plans: 102
-  completed_plans: 96
+  completed_plans: 97
   percent: 58
 ---
 
@@ -25,8 +25,10 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108.1 (licence-clean-13c-shifts-with-shiftpred) — EXECUTING
-Plan: 12 of 18
+Plan: 13 of 18
 Status: Ready to execute
+
+**Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
 
 **Resume here (2026-12-03, ~23:40 local) — Phase 108.1 executing, BLOCKED on Sheldon:**
 
@@ -142,7 +144,7 @@ Previous status notes:
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-12-03
+Last activity: 2026-12-04
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -1385,7 +1387,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-04T02:56:50.631Z
+Last session: 2026-12-04T13:09:39.543Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
