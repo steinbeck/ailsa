@@ -63,6 +63,44 @@ ailsa database info
     }
 }
 
+# Standalone shift dataset (Phase 108.1). The owner uploads this record in the browser (no token
+# is stored); these fields mirror the staged RECORD-TEXT.md so the record is reproducible.
+SHIFT_DATASET_METADATA = {
+    "metadata": {
+        "title": "Predicted 13C NMR chemical shifts of the COCONUT natural products (shiftpred 1.2.0, accurate tier)",
+        "upload_type": "dataset",
+        "version": "1.0",
+        "description": """Predicted 13C NMR chemical shifts for 891,850 natural-product structures of the COCONUT collection (23,721,142 carbon rows). Each shift comes with a per-carbon uncertainty (sigma) and a support status (ok, low support, unknown environment). The values are predictions, not measurements, made with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred, git commit 66dcb4a9f595e3274f8a33672dc404dfc4ec213f; model sha256 421b0cd8bfc7bf66f63dc845c5f91f0e52449d23dc100c27a47ee91110ec59d7), a model trained on openly licensed measured data (nmrshiftdb2 and NMRexp). The dataset is a licence-clean successor of the shift values that accompany the COCONUT structure list of J.-M. Nuzillard (doi:10.5281/zenodo.6561449).
+
+Files: NMReDATA SDF (one record per compound), flat table as TSV and Parquet (coconut_id, inchikey, smiles, atom_index, shift, sigma, status, support, h_count), list of skipped records, MANIFEST, SHA256SUMS and MD5SUMS. atom_index is the 1-based atom number in the molfile block of the same record.
+
+Conventions and limitations: solvent unknown, shifts on the literature solvent-line scale as described in shiftpred; stereoisomers receive identical values; 3,270 of 895,120 input records are skipped (3,249 with more than 120 heavy atoms, 19 without a carbon atom, 2 unparsable).
+
+Sources: COCONUT structures from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (COCONUT data are CC0); training data of shiftpred: nmrshiftdb2 (measured spectra, attribution required) and NMRexp (Zenodo 17296666, CC BY 4.0). Please attribute nmrshiftdb2 and NMRexp when reusing these predictions. The shifts are used in the AILSA reference database (doi:10.6084/m9.figshare.31073554) for computer-assisted structure elucidation (https://github.com/steinbeck/ailsa).""",
+        "creators": [
+            {"name": "Steinbeck, Christoph", "affiliation": "Friedrich Schiller University Jena"}
+        ],
+        "keywords": [
+            "NMR spectroscopy",
+            "natural products",
+            "chemical shifts",
+            "13C NMR",
+            "COCONUT",
+            "shift prediction",
+            "structure elucidation",
+            "nmrshiftdb2",
+        ],
+        "license": "cc-by-4.0",
+        "related_identifiers": [
+            {"identifier": "https://github.com/steinbeck/shiftpred", "relation": "isCompiledBy", "resource_type": "software"},
+            {"identifier": "10.5281/zenodo.6561449", "relation": "isDerivedFrom", "resource_type": "dataset"},
+            {"identifier": "https://zenodo.org/record/5336220", "relation": "isDerivedFrom", "resource_type": "dataset"},
+            {"identifier": "10.6084/m9.figshare.31073554", "relation": "isSupplementTo", "resource_type": "dataset"},
+            {"identifier": "https://github.com/steinbeck/ailsa", "relation": "isSupplementTo", "resource_type": "software"},
+        ],
+    }
+}
+
 
 def main():
     token = os.environ.get("ZENODO_TOKEN")
