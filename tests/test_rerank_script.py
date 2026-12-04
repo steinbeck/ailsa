@@ -202,6 +202,15 @@ def test_solvent_map(tmp_path) -> None:
     assert units == []
 
 
+def test_solvent_map_normalises_spellings(tmp_path, capsys) -> None:
+    tsv = tmp_path / "s.tsv"  # no header, as in the private map
+    tsv.write_text("CASE9001\tMeOD\nCASE9002\tDMSO\nCASE9003\tTHF\nCASE9004\tcdcl3\n")
+    assert rr.read_solvent_map(str(tsv)) == {
+        "CASE9001": "CD3OD", "CASE9002": "DMSO", "CASE9004": "CDCl3"
+    }
+    assert "THF (1)" in capsys.readouterr().err
+
+
 def test_solvent_reaches_units(tmp_path, runs_root) -> None:
     units = rr.collect_units([runs_root], None, {"CASE9001": "CDCl3"})
     assert units and all(u["solvent"] == "CDCl3" for u in units)

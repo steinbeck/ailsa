@@ -53,7 +53,8 @@ def predict() -> None:
     "--solvent",
     type=str,
     default=None,
-    help="Solvent for the accurate tier (default: unknown; see shiftpred D-004 conventions).",
+    help="Solvent for the accurate tier (default: unknown): CDCl3, CD3OD (MeOD), DMSO, C6D6, "
+    "Acetone, CD3CN, CD2Cl2, Pyr or D2O; other solvents are refused.",
 )
 @click.option(
     "--format",

@@ -48,9 +48,61 @@ _FIX_TORCH = (
 
 _verified: dict[tuple[str, str], dict[str, str]] = {}
 
+# shiftpred's solvent names (shiftpred.featurize.SOLVENTS without its catch-all "other").
+# shiftpred matches them case-sensitively and turns any other spelling into "other", which
+# carries no solvent information; so every spelling is normalised here, and unknown ones are
+# refused rather than passed on.
+SOLVENT_NAMES = ("CDCl3", "CD3OD", "DMSO", "C6D6", "Acetone", "CD3CN", "CD2Cl2", "Pyr", "D2O")
+_SOLVENT_ALIASES: dict[str, str] = {
+    **{name.lower(): name for name in SOLVENT_NAMES},
+    "chloroform": "CDCl3",
+    "chloroform-d": "CDCl3",
+    "meod": "CD3OD",
+    "methanol": "CD3OD",
+    "methanol-d4": "CD3OD",
+    "dmso-d6": "DMSO",
+    "benzene": "C6D6",
+    "benzene-d6": "C6D6",
+    "acetone-d6": "Acetone",
+    "acetonitrile": "CD3CN",
+    "acetonitrile-d3": "CD3CN",
+    "dichloromethane": "CD2Cl2",
+    "dichloromethane-d2": "CD2Cl2",
+    "pyridine": "Pyr",
+    "pyridine-d5": "Pyr",
+    "c5d5n": "Pyr",
+    "water": "D2O",
+    "h2o+d2o": "D2O",
+    "d2o+h2o": "D2O",
+}
+_UNKNOWN_SOLVENT = {"", "unknown", "none", "n/a", "na", "-", "?"}
+
 
 class ShiftpredUnavailable(RuntimeError):
     """shiftpred cannot be used as requested; the message ends with a ``Fix:`` line."""
+
+
+def normalise_solvent(solvent: str | None, *, strict: bool = True) -> str | None:
+    """shiftpred's name for ``solvent``; None when it is not given or marked unknown.
+
+    Spellings are matched case-insensitively against shiftpred's names and common aliases
+    (``MeOD`` and ``methanol-d4`` -> ``CD3OD``, ``DMSO-d6`` -> ``DMSO``, ...). A solvent shiftpred
+    does not know raises ValueError with a ``Fix:`` line, or gives None (unknown) with
+    ``strict=False``.
+    """
+    if solvent is None:
+        return None
+    key = solvent.strip().lower()
+    if key in _UNKNOWN_SOLVENT:
+        return None
+    name = _SOLVENT_ALIASES.get(key)
+    if name is None and strict:
+        raise ValueError(
+            f"shiftpred does not know the solvent {solvent!r}.\n"
+            f"Fix: use one of {', '.join(SOLVENT_NAMES)} (MeOD, DMSO-d6 and similar spellings "
+            "are accepted), or omit --solvent when the solvent is unknown or not in this list"
+        )
+    return name
 
 
 def _import_shiftpred() -> Any:
@@ -98,12 +150,21 @@ class ShiftpredPredictor:
     def __init__(self, tier: str = "fast", solvent: str | None = None) -> None:
         if tier not in TIERS:
             raise ValueError(f"unknown shiftpred tier {tier!r}; choose from {', '.join(TIERS)}")
+        solvent = normalise_solvent(solvent)
         if solvent is not None and tier == "fast":
             raise ValueError(
                 "the fast tier has no solvent input; use --backend shiftpred-accurate"
             )
         sp = _import_shiftpred()
         hashes = verify_models(tier, sp.MODEL_DIR)
+        if tier == "accurate":
+            from shiftpred.featurize import SOLVENTS
+
+            if tuple(SOLVENTS[:-1]) != SOLVENT_NAMES:
+                raise ShiftpredUnavailable(
+                    f"shiftpred's solvent list {SOLVENTS} differs from the one AILSA maps to "
+                    f"{SOLVENT_NAMES}.\n{_FIX_INSTALL}"
+                )
         self.tier = tier
         self.backend = f"shiftpred-{tier}"
         self.version: str = sp.__version__

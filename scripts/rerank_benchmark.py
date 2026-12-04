@@ -83,11 +83,19 @@ def _build_predictor(backend: str, db: str | None, solvent: str | None = None):
 
 
 def read_solvent_map(path: str | None) -> dict[str, str]:
-    """Case -> solvent from a TSV (header optional; column named ``solvent``, else the second)."""
+    """Case -> shiftpred solvent name from a TSV (header optional; column ``solvent``, else 2nd).
+
+    Spellings are normalised to shiftpred's names (``MeOD`` -> ``CD3OD``); a solvent shiftpred
+    does not know (THF, dioxane, ...) is left out, i.e. predicted as unknown, and listed on
+    stderr, so the accurate tier never receives a spelling it would silently ignore.
+    """
+    from ailsa.prediction.shiftpred_backend import normalise_solvent
+
     if not path:
         return {}
     lines = Path(path).read_text().splitlines()
     out: dict[str, str] = {}
+    unknown: dict[str, int] = {}
     idx = 1
     for n, ln in enumerate(lines):
         cells = [c.strip() for c in ln.split("\t")]
@@ -96,7 +104,14 @@ def read_solvent_map(path: str | None) -> dict[str, str]:
             idx = low.index("solvent") if "solvent" in low else 1
             continue
         if len(cells) > idx and cells[0] and cells[idx]:
-            out[cells[0]] = cells[idx]
+            name = normalise_solvent(cells[idx], strict=False)
+            if name is None:
+                unknown[cells[idx]] = unknown.get(cells[idx], 0) + 1
+                continue
+            out[cells[0]] = name
+    if unknown:
+        listed = ", ".join(f"{k} ({v})" for k, v in sorted(unknown.items()))
+        print(f"solvent map: predicted as unknown solvent: {listed}", file=sys.stderr)
     return out
 
 
@@ -107,8 +122,10 @@ def _init_worker(backend: str, db: str | None, cfg: dict) -> None:
 
 
 def _set_solvent(predictor, solvent: str | None) -> None:
+    from ailsa.prediction.shiftpred_backend import normalise_solvent
+
     if getattr(predictor, "tier", None) == "accurate":
-        predictor.solvent = solvent
+        predictor.solvent = normalise_solvent(solvent)
 
 
 # ---------------------------------------------------------------------------

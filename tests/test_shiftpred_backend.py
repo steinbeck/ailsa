@@ -72,6 +72,33 @@ def test_fast_tier_rejects_solvent() -> None:
         resolve_c13_predictor(solvent="CDCl3")
 
 
+@pytest.mark.parametrize(
+    ("given", "name"),
+    [("CDCl3", "CDCl3"), ("cdcl3", "CDCl3"), ("MeOD", "CD3OD"), ("methanol-d4", "CD3OD"),
+     ("DMSO-d6", "DMSO"), (" acetone-d6 ", "Acetone"), ("pyridine-d5", "Pyr"),
+     ("H2O+D2O", "D2O"), (None, None), ("", None), ("unknown", None)],
+)
+def test_solvent_spellings_normalised(given: str | None, name: str | None) -> None:
+    assert sb.normalise_solvent(given) == name
+
+
+def test_unknown_solvent_refused_with_fix() -> None:
+    with pytest.raises(ValueError, match="Fix:") as exc:
+        sb.normalise_solvent("THF")
+    assert "CD3OD" in str(exc.value)
+    assert sb.normalise_solvent("THF", strict=False) is None
+    # refused before shiftpred or torch is touched
+    with pytest.raises(ValueError, match="does not know the solvent"):
+        resolve_c13_predictor(backend="shiftpred-accurate", solvent="cdcl4")
+
+
+@requires_shiftpred
+def test_solvent_names_match_shiftpred() -> None:
+    from shiftpred.featurize import SOLVENTS
+
+    assert tuple(SOLVENTS[:-1]) == sb.SOLVENT_NAMES
+
+
 def test_hose_on_explicit_request(monkeypatch: pytest.MonkeyPatch) -> None:
     table = _shipped_table()
     if table is None:

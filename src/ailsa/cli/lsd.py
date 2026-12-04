@@ -1176,7 +1176,8 @@ def _rank_assigned_cli(
     "--solvent",
     type=str,
     default=None,
-    help="Solvent for the accurate tier (default: unknown).",
+    help="Solvent for the accurate tier (default: unknown): CDCl3, CD3OD (MeOD), DMSO, C6D6, "
+    "Acetone, CD3CN, CD2Cl2, Pyr or D2O; other solvents are refused.",
 )
 @click.option(
     "--format",
