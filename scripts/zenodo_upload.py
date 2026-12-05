@@ -74,7 +74,7 @@ SHIFT_DATASET_METADATA = {
 
 Files: NMReDATA SDF (one record per compound), flat table as TSV and Parquet (coconut_id, inchikey, smiles, atom_index, shift, sigma, status, support, h_count), list of skipped records, MANIFEST, SHA256SUMS and MD5SUMS. atom_index is the 1-based atom number in the molfile block of the same record.
 
-Conventions and limitations: solvent unknown, shifts on the literature solvent-line scale as described in shiftpred; stereoisomers receive identical values; 3,270 of 895,120 input records are skipped (3,249 with more than 120 heavy atoms, 19 without a carbon atom, 2 unparsable).
+Conventions and limitations: solvent unknown, shifts on the literature solvent-line scale as described in shiftpred; isomers that differ only at tetrahedral stereocentres almost always receive different values (identical in 0.3 % of such families), E/Z isomers received identical values in all 37 such families found, and the chemical correctness of these differences was not evaluated; 3,270 of 895,120 input records are skipped (3,249 with more than 120 heavy atoms, 19 without a carbon atom, 2 unparsable).
 
 Sources: COCONUT structures from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (COCONUT data are CC0); training data of shiftpred: nmrshiftdb2 (measured spectra, attribution required) and NMRexp (Zenodo 17296666, CC BY 4.0). Please attribute nmrshiftdb2 and NMRexp when reusing these predictions. The shifts are used in the AILSA reference database (doi:10.6084/m9.figshare.31073554) for computer-assisted structure elucidation (https://github.com/steinbeck/ailsa).""",
         "creators": [
