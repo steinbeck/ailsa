@@ -30,7 +30,9 @@ Status: Ready to execute
 
 **Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
 
-**Resume here (2026-12-04, ~22:50 local) — Phase 108.1 executing, waiting on two slow Sheldon re-rank arms:**
+**Update 2026-12-05 ~14:10 local: plan 13 COMPLETE** — all six re-rank arms exit=0 (`hose-new-all` 12:04 UTC), no orphans, outputs copied to `sheldon-out/` with equal sha256, shifts DB quick_check ok. Next: plan 14 (local grading). The block below is the earlier state.
+
+**Resume here (2026-12-04, ~22:50 local) — was waiting on two slow Sheldon re-rank arms (now finished):**
 - Sheldon back since 2026-12-04 ~11:10 UTC (rebooted twice; RAID clean; system disk has an unreadable block in
   `/home/chris/.cache/uv` — use a uv cache on the RAID). Plans done: 01–12, 16 (SUMMARYs); 13 partial (Task 1 on
   Draco, dereplication done; `hose-new-all` running); 10 done except the `hose-v4` arm.
