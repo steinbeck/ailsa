@@ -330,6 +330,29 @@ gives **39.2 %**; the count of wrong and no-result runs is unchanged, and the
 "found anywhere" figure was never affected (43.1 % then and now). Every figure on this
 page was graded with the corrected code.
 
+### Re-ranking the same candidate sets with shiftpred (tool-level comparison)
+
+This section is a separate measurement and is **not** comparable with the 180/256 above. The stored LSD
+solution sets of the 256 runs were ranked again by the tool alone (no agent judgement, no choice of final
+answer), once with the previous HOSE-statistics ranking and once with the licence-clean shiftpred shifts, and
+graded with the benchmark rule (formula filter, tautomer match, corrected answer keys). 202 runs yield a
+gradeable ranking (41 have none, 11 exceeded the solution caps, 2 have no set). Rank 1 of the last iteration, 95 %
+Wilson intervals, paired exact test against the old ranking:
+
+| ranking | rank 1 | top 10 | rank 1 gained / lost vs old |
+|---|---|---|---|
+| previous HOSE table | 139/202 (68.8 %, 62.1 to 74.8) | 151/202 (74.8 %, 68.3 to 80.2) | |
+| shiftpred fast | 148/202 (73.3 %, 66.8 to 78.9) | 153/202 (75.7 %, 69.4 to 81.1) | 12 / 3, p 0.035 |
+| shiftpred accurate | 148/202 (73.3 %, 66.8 to 78.9) | 155/202 (76.7 %, 70.4 to 82.0) | 13 / 4, p 0.049 |
+| rebuilt HOSE table | 138/202 (68.3 %, 61.6 to 74.3) | 152/202 (75.2 %, 68.9 to 80.7) | 2 / 3, p 1.0 |
+
+Without the two non-blind datasets that are in this sample the picture is the same (rank 1: 138, 146, 146 and 137 of 200;
+p 0.057 and 0.077 for the two shiftpred tiers). The gain is about five points at rank 1 and none at the top 10; it is
+modest and the p values sit near 0.05. Dereplication by shifts, constitution level over 234 runs: rank 1 94, 93 and 101
+(old) against 97, 101 and 102 (shiftpred) at the three tolerance scales; the old database leaves 19 to 21 answers
+stereo-unresolved, the shiftpred shifts 0 to 1. Details, weaknesses and the regressions:
+`.planning/phases/108.1-licence-clean-13c-shifts-with-shiftpred/108.1-MEASUREMENT.md`.
+
 ---
 
 ## The datasets
