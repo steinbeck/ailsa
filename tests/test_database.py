@@ -12,6 +12,7 @@ from ailsa.database import (
     SCHEMA_VERSION,
 )
 from ailsa.dereplication.nmrshiftdb import CarbonSignal, HydrogenCount, NMRShiftDBEntry
+from tests.conftest import requires_hosegen
 
 
 class TestShiftRecord:
@@ -816,6 +817,7 @@ class TestHOSEStatsDatabase:
             assert db.get_hose_stats_count() == 250
 
 
+@requires_hosegen
 def test_create_tables_keeps_an_existing_schema_label(tmp_path) -> None:
     """A new database gets SCHEMA_VERSION; an existing label (7 when deployed) stays."""
     from click.testing import CliRunner

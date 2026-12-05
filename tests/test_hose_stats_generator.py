@@ -15,6 +15,7 @@ from ailsa.prediction import (
     WelfordAccumulator,
 )
 from ailsa.prediction.hose import HOSEGEN_AVAILABLE
+from tests.conftest import requires_hosegen
 
 
 @pytest.fixture
@@ -888,6 +889,7 @@ def test_status_filter_ok_requires_shiftpred(derived_sdf, db_manager):
         SDFHOSEStatsGenerator(db_manager, sdf, shift_source="shiftpred", status_filter="x")
 
 
+@requires_hosegen
 def test_parse_cnmr_shifts_keeps_wrapped_entries(derived_sdf, db_manager):
     from ailsa.prediction import SDFHOSEStatsGenerator
 

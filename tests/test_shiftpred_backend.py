@@ -20,7 +20,7 @@ from ailsa.prediction.shiftpred_backend import (
     ShiftpredUnavailable,
     heavy_graph_from_solution,
 )
-from tests.conftest import requires_shiftpred
+from tests.conftest import requires_hosegen, requires_shiftpred
 
 BUTANONE = "CC(=O)CC"
 HAS_TORCH = importlib.util.find_spec("torch") is not None
@@ -99,6 +99,7 @@ def test_solvent_names_match_shiftpred() -> None:
     assert tuple(SOLVENTS[:-1]) == sb.SOLVENT_NAMES
 
 
+@requires_hosegen
 def test_hose_on_explicit_request(monkeypatch: pytest.MonkeyPatch) -> None:
     table = _shipped_table()
     if table is None:
@@ -243,6 +244,7 @@ def test_cli_predict_text_has_sigma_status_and_summary() -> None:
     assert out.stdout.strip().splitlines()[-1].split()[0] == "4"
 
 
+@requires_hosegen
 def test_cli_predict_hose_keeps_keys_and_announces_db_table() -> None:
     import json
 
