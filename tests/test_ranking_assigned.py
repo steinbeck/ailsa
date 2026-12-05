@@ -13,7 +13,7 @@ from ailsa.cli.lsd import lsd
 from ailsa.lsd import LSDRunner
 from ailsa.prediction.models import PredictedShift, PredictionResult
 from ailsa.ranking.assigned import observed_shifts, rank_assigned
-from tests.conftest import requires_hosegen
+from tests.conftest import requires_hosegen, requires_shiftpred
 
 # Butan-2-one: CH3-C(=O)-CH2-CH3. The two methyls are told apart only by their shifts.
 BUTANONE_LSD = """\
@@ -75,6 +75,7 @@ def test_no_shifts_is_an_error(tmp_path: Path) -> None:
 
 @requires_hosegen
 @pytest.mark.skipif(not LSDRunner.is_available(), reason="LSD not installed")
+@requires_shiftpred
 def test_correct_assignment_wins(tmp_path: Path) -> None:
     """With DUPL 1 LSD returns both methyl assignments; only the right one fits exactly."""
     lsd_file = tmp_path / "compound.lsd"

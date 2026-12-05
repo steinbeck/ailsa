@@ -13,6 +13,7 @@ import pytest
 from ailsa import readiness
 from ailsa.database.manager import DatabaseManager
 from ailsa.fragments.db import FragmentDatabaseManager
+from tests.conftest import requires_shiftpred
 from tests.record.conftest import make_shim
 
 REQUIRED_IDS = [
@@ -139,6 +140,9 @@ def _assert_fail(items: dict[str, readiness.CheckItem], code: int, id_: str) -> 
     assert items[id_].detail
 
 
+@requires_shiftpred
+
+
 def test_all_green(env: _Env) -> None:
     items, code = _run()
     assert list(items) == ALL_IDS
@@ -170,6 +174,9 @@ def test_binary_that_does_not_run_fails(env: _Env, name: str, body: bytes) -> No
     (env.bin / name).write_bytes(body)  # the shim keeps its executable bit
     items, code = _run()
     _assert_fail(items, code, name.lower())
+
+
+@requires_shiftpred
 
 
 def test_outlsd_usage_exit_code_is_not_a_failure(env: _Env) -> None:
@@ -220,6 +227,9 @@ def test_columns_present_but_zero(env: _Env, monkeypatch: pytest.MonkeyPatch) ->
     assert items["reference-db-columns"].status == "ok"
     _assert_fail(items, code, "detection-hybridisation-data")
     _assert_fail(items, code, "detection-neighbours-data")
+
+
+@requires_shiftpred
 
 
 def test_bond_pair_stats_empty(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -278,6 +288,9 @@ def test_missing_rdkit_is_a_missing_capability(
     assert "rdkit" in items["hosegen"].detail
 
 
+@requires_shiftpred
+
+
 def test_shiftpred_ok_names_version_and_tier(env: _Env) -> None:
     items, code = _run()
     assert items["shiftpred"].status == "ok"
@@ -292,6 +305,9 @@ def test_shiftpred_not_importable(env: _Env, monkeypatch: pytest.MonkeyPatch) ->
     assert "shiftpred@v1.2.0" in (items["shiftpred"].fix or "")
 
 
+@requires_shiftpred
+
+
 def test_shiftpred_checksum_mismatch(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
     from ailsa.prediction import shiftpred_backend as sb
 
@@ -302,6 +318,9 @@ def test_shiftpred_checksum_mismatch(env: _Env, monkeypatch: pytest.MonkeyPatch)
     assert "accurate/model.pt" in items["shiftpred"].detail
 
 
+@requires_shiftpred
+
+
 def test_shiftpred_wrong_version(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
     from ailsa.prediction import shiftpred_backend as sb
 
@@ -309,6 +328,9 @@ def test_shiftpred_wrong_version(env: _Env, monkeypatch: pytest.MonkeyPatch) -> 
     items, code = _run()
     _assert_fail(items, code, "shiftpred")
     assert "1.2.0" in items["shiftpred"].detail and "9.9.9" in items["shiftpred"].detail
+
+
+@requires_shiftpred
 
 
 def test_shiftpred_accurate_without_torch_is_a_warning(
@@ -333,6 +355,9 @@ def test_probe_error_gives_exit_2(env: _Env, monkeypatch: pytest.MonkeyPatch) ->
     assert items["lsd"].detail == "probe error: RuntimeError: kaputt"
 
 
+@requires_shiftpred
+
+
 def test_nmrpipe_missing_is_only_a_warning(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
     real_which = readiness.shutil.which
     monkeypatch.setattr(
@@ -353,6 +378,9 @@ def _invoke(*args: str):
     from ailsa.cli import cli
 
     return CliRunner().invoke(cli, ["check", *args])
+
+
+@requires_shiftpred
 
 
 def test_cli_json_all_green(env: _Env) -> None:
@@ -385,6 +413,9 @@ def test_cli_probe_error_exit_2(env: _Env, monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(readiness, "probe_outlsd", boom)
     assert _invoke("--format", "json").exit_code == 2
+
+
+@requires_shiftpred
 
 
 def test_cli_text_output(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:

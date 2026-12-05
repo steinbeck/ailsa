@@ -14,7 +14,7 @@ from ailsa.prediction import (
     PredictedShift,
     PredictionResult,
 )
-from tests.conftest import requires_hosegen
+from tests.conftest import requires_hosegen, requires_shiftpred
 
 
 class TestHOSECodeGenerator:
@@ -424,6 +424,7 @@ class TestCLIPredict:
         assert "build-table" in result.output
 
     @requires_hosegen
+    @requires_shiftpred
     def test_predict_c13_no_backend(self, cli_runner, tmp_path, monkeypatch):
         """Test prediction without any backend available.
 

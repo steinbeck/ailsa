@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from ailsa.record import env, parity
+from tests.conftest import requires_shiftpred
 from tests.record._fake_ssh import install_fake_ssh
 from tests.record.conftest import make_shim
 
@@ -209,6 +210,9 @@ def test_compare_exit_codes(field: str, value: Any) -> None:
     waived = parity.compare(_fp(), _fp(**{field: value}), waive=(field,))
     assert [d.severity for d in waived if d.field == field] == ["WAIVED"]
     assert parity.result_exit_code(waived, None) == 0
+
+
+@requires_shiftpred
 
 
 def test_prediction_fingerprint_fields(tmp_path: Path, shims: dict[str, str]) -> None:

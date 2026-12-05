@@ -10,7 +10,7 @@ from rdkit import Chem
 
 from ailsa.lsd.models import Hybridization, LSDAtom, LSDCorrelation, LSDProblem
 from ailsa.lsd.runner import LSDRunner, LSDResult, _invoke_outlsd
-from tests.conftest import requires_hosegen
+from tests.conftest import requires_hosegen, requires_shiftpred
 
 
 class TestLSDResult:
@@ -359,6 +359,7 @@ class TestLSDRunnerFixed:
         reason="LSD binary not installed",
     )
     @requires_hosegen
+    @requires_shiftpred
     def test_lsd_rank_end_to_end(self, tmp_path: Path) -> None:
         """After runner.run_file(), _perform_ranking returns total_solutions=392.
 
