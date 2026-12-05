@@ -65,6 +65,7 @@ ailsa database info
 
 # Standalone shift dataset (Phase 108.1). The owner uploads this record in the browser (no token
 # is stored); these fields mirror the staged RECORD-TEXT.md so the record is reproducible.
+# Published 2026-12-05 as doi:10.5281/zenodo.24872452
 SHIFT_DATASET_METADATA = {
     "metadata": {
         "title": "Predicted 13C NMR chemical shifts of the COCONUT natural products (shiftpred 1.2.0, accurate tier)",

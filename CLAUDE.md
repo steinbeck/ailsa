@@ -97,7 +97,7 @@ The pre-built SQLite database powers **both** dereplication (formula-indexed com
 | **Compounds** | 928,443 (COCONUT 891,850 with shiftpred-predicted 13C shifts, 3,249 over 120 heavy atoms without + NMRShiftDB 33,344 with experimental 13C shifts) |
 | **COCONUT sources** | COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured |
 | **HOSE Statistics** | 7,894,984 entries, rebuilt from the shiftpred values (shipped variant: all values, recorded in schema_meta `hose_stats_variant`) |
-| **Standalone shift dataset** | doi:ZENODO_SHIFT_DOI (CC BY 4.0) |
+| **Standalone shift dataset** | doi:[10.5281/zenodo.24872452](https://doi.org/10.5281/zenodo.24872452) (CC BY 4.0) |
 | **Formulas** | 111,493 unique |
 | **Size** | ~0.99 GB download, ~4.2 GB uncompressed (version 5, 2026-12-04: COCONUT shifts predicted with shiftpred 1.2.0 (accurate tier) with sigma and status per shift; statistics rebuilt; version 4 added hybridisation/neighbour/ring counts per HOSE code and the bond-pair table) |
 

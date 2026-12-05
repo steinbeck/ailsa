@@ -18,20 +18,20 @@ METADATA = {
     "title": "AILSA reference database: 13C NMR shifts and HOSE statistics for natural-product dereplication and shift prediction (COCONUT + NMRShiftDB)",
     "description": """Pre-built SQLite reference database for AILSA (AI + LSD + Agents), an AI-agent system for computer-assisted structure elucidation (CASE) of organic natural products from NMR spectra. AILSA is built on the LSD structure generator by Jean-Marc Nuzillard (Université de Reims Champagne-Ardenne).
 
-Contents: 928,443 compounds (COCONUT: 895,099 natural products with predicted 13C shifts; NMRShiftDB: 33,344 compounds with experimental 13C shifts), 111,493 unique molecular formulas, 7.9 million HOSE-code statistics. One file serves both dereplication and 13C prediction.
+Contents: 928,443 compounds (COCONUT: 895,099 natural products, 891,850 of them with predicted 13C shifts; NMRShiftDB: 33,344 compounds with experimental 13C shifts), 111,493 unique molecular formulas, 7.9 million HOSE-code statistics. One file serves both dereplication and 13C prediction.
 
-Data source: the 13C shifts of the 895,099 COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (https://doi.org/10.5281/zenodo.6561449). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+Data source: the 13C shifts of the COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (https://doi.org/10.5281/zenodo.6561449). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 Usage: install AILSA (https://github.com/steinbeck/ailsa), run "ailsa database download" - it fetches this file and installs it as data/reference/ailsa-derep.db - and check it with "ailsa database info". Source code and documentation: https://github.com/steinbeck/ailsa.
 
-Version 5 (December 2026): the 13C shifts of the COCONUT compounds are now predicted with shiftpred 1.2.0 (accurate tier; https://github.com/steinbeck/shiftpred), a model trained on open measured data, and replace the earlier commercially predicted values. Each shift carries its uncertainty (sigma) and a support status (ok, low support, unknown environment). 3,249 COCONUT compounds with more than 120 heavy atoms have no predicted shifts; 891,850 COCONUT compounds have 23,721,142 predicted carbon shifts. The per-HOSE-code statistics (7,894,984 entries) were rebuilt from the new values, using all shifts including low-support ones (a variant restricted to well-supported shifts was measured and was worse at hybridisation prediction on measured NMRShiftDB carbons). The 33,344 NMRShiftDB compounds keep their measured shifts; the bond-pair statistics are unchanged. The predicted shifts are also available as a standalone dataset: doi:ZENODO_SHIFT_DOI.
+Version 5 (December 2026): the 13C shifts of the COCONUT compounds are now predicted with shiftpred 1.2.0 (accurate tier; https://github.com/steinbeck/shiftpred), a model trained on open measured data, and replace the earlier commercially predicted values. Each shift carries its uncertainty (sigma) and a support status (ok, low support, unknown environment). 3,249 COCONUT compounds with more than 120 heavy atoms have no predicted shifts; 891,850 COCONUT compounds have 23,721,142 predicted carbon shifts. The per-HOSE-code statistics (7,894,984 entries) were rebuilt from the new values, using all shifts including low-support ones (a variant restricted to well-supported shifts was measured and was worse at hybridisation prediction on measured NMRShiftDB carbons). The 33,344 NMRShiftDB compounds keep their measured shifts; the bond-pair statistics are unchanged. The predicted shifts are also available as a standalone dataset: doi:10.5281/zenodo.24872452.
 
-Version 4 (December 2026): schema version 7 adds per-HOSE-code hybridisation, neighbour-element and ring counts; the bond-pair statistics table is populated (37,506 rows); the table coupling_path_stats (3,775,564 rows, from a discontinued experiment) is present but unused.
+Version 4 (December 2026, described here because the version 4 text did not mention it): schema version 7 adds per-HOSE-code hybridisation, neighbour-element and ring counts; the bond-pair statistics table is populated (37,506 rows); the table coupling_path_stats (3,775,564 rows, from a discontinued experiment) is present but unused.
 """,
     "references": [
         "https://doi.org/10.5281/zenodo.6561449",
         "https://github.com/steinbeck/shiftpred",
-        "https://doi.org/ZENODO_SHIFT_DOI",
+        "https://doi.org/10.5281/zenodo.24872452",
     ],
     "keywords": [
         "NMR spectroscopy",
