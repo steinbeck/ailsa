@@ -106,7 +106,7 @@ def predict_c13(
         result = predictor.predict_from_smiles(smiles)
     except ValueError as e:
         click.echo(f"Error: {e}", err=True)
-        raise SystemExit(1)
+        raise SystemExit(1) from e
 
     if not isinstance(predictor, C13Predictor):
         _echo_shiftpred(predictor, result, output_format)

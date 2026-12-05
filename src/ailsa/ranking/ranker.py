@@ -197,7 +197,7 @@ class SolutionRanker:
         raw_le: dict[int, float] = {}
         if use_posterior and ranked:
             # shiftpred: one posterior over all candidates; order within the groups by it
-            peaks = [(s, None) for s in experimental_shifts]
+            peaks: list[tuple[float, int | None]] = [(s, None) for s in experimental_shifts]
             post, loge = _posterior.score(peaks, terms, params)
             ranked = [
                 r.model_copy(update={"posterior": round(p, 6), "log_evidence": round(le, 3)})

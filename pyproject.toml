@@ -98,7 +98,7 @@ packages = ["ailsa"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["shiftpred", "shiftpred.*"]
+module = ["shiftpred", "shiftpred.*", "torch", "torch.*"]
 ignore_missing_imports = true
 
 [tool.ruff]

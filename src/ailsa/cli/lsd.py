@@ -571,7 +571,7 @@ def _candidate_dict(c: object) -> dict[str, object]:
     HOSE output keeps exactly the keys it always had."""
     from dataclasses import asdict
 
-    d = asdict(c)  # type: ignore[call-overload]
+    d: dict[str, Any] = asdict(c)  # type: ignore[call-overload]
     for k in _NEW_CANDIDATE_KEYS:
         if d.get(k) is None:
             d.pop(k, None)
@@ -582,7 +582,7 @@ def _candidate_dict(c: object) -> dict[str, object]:
     return d
 
 
-def _flag_summary(atoms: list) -> str:
+def _flag_summary(atoms: list[Any]) -> str:
     """Counts of carbons per status, e.g. '12 ok, 2 low support'; empty without flags."""
     counts: dict[str, int] = {}
     for a in atoms:
@@ -681,7 +681,7 @@ def _perform_ranking(
         click.echo(f"Error: {e}", err=True)
         raise SystemExit(1)
 
-    ranker = SolutionRanker(predictor, tolerance=tolerance)
+    ranker = SolutionRanker(predictor, tolerance=tolerance)  # type: ignore[arg-type]
 
     result = ranker.rank(solutions, experimental_shifts, top_n=top)
 

@@ -1188,7 +1188,8 @@ class TestRankCLIBackendWiring:
 
         result = cli_runner.invoke(
             cli,
-            ["predict", "c13", "CCO", "--db", str(temp_db), "--backend", "hose", "--format", "json"],
+            ["predict", "c13", "CCO", "--db", str(temp_db), "--backend", "hose",
+             "--format", "json"],
         )
         assert result.exit_code == 0, result.output
         data = json.loads(result.output)
@@ -1579,12 +1580,13 @@ def test_nearest_line_json_and_text_shape(monkeypatch, tmp_path) -> None:
 
         class FakeRanker:
             def __init__(self, *a, **k) -> None: ...
-            def rank(self, *a, **k):
+            def rank(self, *a, res=res, **k):
                 return res
 
         monkeypatch.setattr(cli, "SolutionRanker", FakeRanker)
         monkeypatch.setattr(cli, "resolve_c13_predictor",
-                            lambda **kw: FakePred() if shiftpred else object())
+                            lambda shiftpred=shiftpred, **kw: (
+                                FakePred() if shiftpred else object()))
         monkeypatch.setattr(cli.LSDOutputParser, "parse_smiles_file", lambda p: [object()])
         f = tmp_path / "s.smi"
         f.write_text("CC\n")

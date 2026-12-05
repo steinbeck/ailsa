@@ -164,7 +164,7 @@ def rank_problem(problem: Problem, analysis_dir: Path, top: int = 10) -> RankRes
                 for p in predicted[best[k].smiles].predictions
             }
             terms.append(_posterior.carbon_terms(mol, by_index, params) if mol else None)
-        peaks = [
+        peaks: list[tuple[float, int | None]] = [
             (a.shift, a.hydrogens)
             for a in atom_of.values()
             if a.element == "C" and a.shift is not None
@@ -174,8 +174,8 @@ def rank_problem(problem: Problem, analysis_dir: Path, top: int = 10) -> RankRes
             best[k].posterior = round(p_, 6)
             best[k].log_evidence = round(le, 3)
         # order on the raw log evidence, never on the rounded posterior (display only)
-        idx = _posterior.order_indices(loge, [best[k].mae for k in keys], keys)
-        ranked = [best[keys[i]] for i in idx]
+        order = _posterior.order_indices(loge, [best[k].mae for k in keys], keys)
+        ranked = [best[keys[i]] for i in order]
         order_by = "posterior"
     else:
         ranked = sorted(best.values(), key=lambda c: (c.mae, len(c.violated), c.max_error))

@@ -117,7 +117,9 @@ def _fake_assigned(shiftpred: bool):
         AssignedCandidate(
             rank=i, smiles=s, inchikey=f"K{i}", mae=m, within_tolerance=1, compared=2,
             carbons=2, max_error=5.0, worst_atom=2, source="a.lsd", solution=i,
-            atoms=atoms("unknown_environment" if i == 2 else "ok" if not shiftpred else "low_support"),
+            atoms=atoms(
+                "unknown_environment" if i == 2 else "ok" if not shiftpred else "low_support"
+            ),
             posterior=p, log_evidence=le,
         )
         for i, s, m, p, le in [(1, "CC", 1.0, 0.8, -3.0), (2, "CCC", 0.5, 0.2, -4.5)]
