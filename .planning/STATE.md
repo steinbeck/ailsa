@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-05T12:15:24.530Z"
+last_updated: "2026-12-05T12:56:49.361Z"
 last_activity: 2026-12-05
 progress:
   total_phases: 12
   completed_phases: 7
   total_plans: 102
-  completed_plans: 100
+  completed_plans: 101
   percent: 58
 ---
 
@@ -25,7 +25,7 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108.1 (licence-clean-13c-shifts-with-shiftpred) — EXECUTING
-Plan: 15 of 18
+Plan: 17 of 18 done (phase gate passed 2026-12-05 at 9a98f4e2; only owner uploads, Plan 18 post-upload steps and the push remain)
 Status: Ready to execute
 
 **Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
@@ -1413,7 +1413,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-05T12:15:24.522Z
+Last session: 2026-12-05T12:56:49.352Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
