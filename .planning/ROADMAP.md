@@ -563,7 +563,7 @@ Plans:
   3. The reference DB on the compute host carries shiftpred COCONUT shifts with sigma, status and recorded provenance, and detection statistics rebuilt from them (variant chosen by measurement).
   4. A measurement report compares old and new on the benchmark candidate sets, the 142-set cross-check and dereplication, including stereo ties and the known weaknesses; regressions have follow-up todos.
   5. Upload packages with record texts are ready for figshare version 5 and the standalone Zenodo shift dataset; docs and source credits are updated; only the owner's uploads and the push remain.
-**Plans:** 14/18 plans executed
+**Plans:** 15/18 plans executed
 
 Plans:
 **Wave 1**
@@ -596,7 +596,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 108.1-14-PLAN.md — local grading, measurement report, variant decision, Phase 109 MAE artefact, regression todos, BENCHMARK.md section, paper-lane file
+- [x] 108.1-14-PLAN.md — local grading, measurement report, variant decision, Phase 109 MAE artefact, regression todos, BENCHMARK.md section, paper-lane file
 
 **Wave 7** *(blocked on Wave 6 completion)*
 

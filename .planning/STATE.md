@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-04T20:41:17.427Z"
-last_activity: 2026-12-04
+last_updated: "2026-12-05T12:10:55.047Z"
+last_activity: 2026-12-05
 progress:
   total_phases: 12
   completed_phases: 7
   total_plans: 102
-  completed_plans: 98
+  completed_plans: 99
   percent: 58
 ---
 
@@ -25,7 +25,7 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108.1 (licence-clean-13c-shifts-with-shiftpred) — EXECUTING
-Plan: 13 of 18
+Plan: 14 of 18
 Status: Ready to execute
 
 **Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
@@ -33,20 +33,25 @@ Status: Ready to execute
 **Update 2026-12-05 ~14:10 local: plan 13 COMPLETE** — all six re-rank arms exit=0 (`hose-new-all` 12:04 UTC), no orphans, outputs copied to `sheldon-out/` with equal sha256, shifts DB quick_check ok. Next: plan 14 (local grading). The block below is the earlier state.
 
 **Resume here (2026-12-04, ~22:50 local) — was waiting on two slow Sheldon re-rank arms (now finished):**
+
 - Sheldon back since 2026-12-04 ~11:10 UTC (rebooted twice; RAID clean; system disk has an unreadable block in
   `/home/chris/.cache/uv` — use a uv cache on the RAID). Plans done: 01–12, 16 (SUMMARYs); 13 partial (Task 1 on
   Draco, dereplication done; `hose-new-all` running); 10 done except the `hose-v4` arm.
+
 - Waiting on: `/mnt/raid_drive/chris/ailsa-1081/rerank/{hose-v4,hose-new-all}.status` last line `exit=0` (old SQLite
   HOSE path is slow; `imap` writes in order, so the counter lags). Then: plan 13 finish (orphan check, copy `rerank/`
   to `~/Dropbox/develop/data/nmrdata/shiftpred-1081/sheldon-out/`), plan 14 (local grading, MEASUREMENT.md, variant
   already decided "all"), plan 15 (vitus switch + Sheldon swap; v5 candidate already on Sheldon as
   `ailsa-db/ailsa-derep-v5-candidate.db`), plan 17 (gate), plan 18 (owner uploads, push).
+
 - **Access now independent of Sheldon:** vitus reaches Ponder, Draco, Ara and caffeine without Sheldon (set up
   2026-12-04; details in the lane's private notes;
   backup `~/.ssh/config.bak-2026-12-04`). The laptop configuration still goes through Sheldon.
+
 - **Backups of the benchmark run folders** (83 GB → 5.7 GB zstd, sha256-verified): Sheldon
   `backup-2026-12-04/`, Ponder `/media/data_drive_big/stein/backup-sheldon-2026-12-04/`, vitus
   `/Users/steinbeck/ailsa-backup/backup-sheldon-2026-12-04/`.
+
 - Draco intermediates deleted with the owner's OK (serial cross-checks bit-identical); DB copies, envs, v5/, figshare/,
   zenodo/ kept until phase end. Open owner decision (deferred by him): passphrase for vitus `~/.ssh/id_ed25519`
   (Draco rules require passphrase-secured keys).
@@ -165,7 +170,7 @@ Previous status notes:
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-12-04
+Last activity: 2026-12-05
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -1408,7 +1413,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-04T20:41:17.418Z
+Last session: 2026-12-05T12:10:55.038Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
