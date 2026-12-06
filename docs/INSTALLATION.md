@@ -259,12 +259,17 @@ ailsa check                              # overall readiness, must exit 0
 ```
 
 The download resolves the latest file through the public figshare API and verifies the
-archive's md5 against figshare's checksum before extracting. COCONUT structures: COCONUT v5
-(M. Sorokina, C. Steinbeck, Zenodo, doi:[10.5281/zenodo.5336220](https://doi.org/10.5281/zenodo.5336220),
-CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021),
-doi:[10.1186/s13321-020-00478-9](https://doi.org/10.1186/s13321-020-00478-9)).
-COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier,
-https://github.com/steinbeck/shiftpred), not measured.
+archive's md5 against figshare's checksum before extracting. COCONUT structures: COCONUT 2.0,
+December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025),
+doi:[10.1093/nar/gkae1063](https://doi.org/10.1093/nar/gkae1063); https://coconut.naturalproducts.net,
+full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql;
+licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0
+(accurate tier, https://github.com/steinbeck/shiftpred), not measured. Database versions 1–5 used the
+COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo,
+doi:[10.5281/zenodo.5336220](https://doi.org/10.5281/zenodo.5336220), CC BY 4.0; Sorokina et al.,
+J. Cheminform. 13, 2 (2021), doi:[10.1186/s13321-020-00478-9](https://doi.org/10.1186/s13321-020-00478-9));
+versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard
+(doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449)).
 
 `ailsa check` reports every prerequisite (LSD and outlsd, rdkit, hosegen, shiftpred and its
 optional accurate tier, reference DB and its detection data, fragment DB, installed skill)
@@ -279,7 +284,7 @@ item means, the fragment database (no public download; `LUCY_FRAGMENTS_DATABASE`
 | Source | Figshare, DOI [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
 | Default path | `data/reference/ailsa-derep.db` |
 | Contents | 928,443 compounds (COCONUT: 891,850 with predicted 13C shifts, 3,249 without; NMRShiftDB: 33,344 with experimental 13C shifts), 7.9M HOSE statistics |
-| COCONUT sources | COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:[10.5281/zenodo.5336220](https://doi.org/10.5281/zenodo.5336220), CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:[10.1186/s13321-020-00478-9](https://doi.org/10.1186/s13321-020-00478-9)). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. |
+| COCONUT sources | COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Database versions 1–5 used the COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9); versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449). |
 
 Statistical detection (`ailsa detect …`, used by the NMR-chemist agent) needs the
 full reference database with the **current schema**: with a database file on an
