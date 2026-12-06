@@ -56,12 +56,19 @@ def _run(work, input_name="in.smi", **env_extra):
     )
 
 
+def _exit_code(tmp, i) -> str:
+    """Exit code of part i; the file holds '<code> run=<run id>'."""
+    code, run = (tmp / "out" / f"pred.part{i}.exit").read_text().split()
+    assert run.startswith("run=")
+    return code
+
+
 def test_driver_runs_every_part(work):
     sp, tmp = work
     res = _run(work)
     assert res.returncode == 0, res.stderr
     for i in range(3):
-        assert (tmp / "out" / f"pred.part{i}.exit").read_text().strip() == "0"
+        assert _exit_code(tmp, i) == "0"
     lines = (sp / "STATUS").read_text().splitlines()
     assert len(lines) == 1 and lines[0].startswith("PREDICT exit=0 parts=3 ")
     assert len((tmp / "stub.log").read_text().splitlines()) == 3
@@ -95,8 +102,8 @@ def test_driver_failure_reported(work):
     sp, tmp = work
     res = _run(work, FAIL_PART="2")
     assert res.returncode != 0
-    assert (tmp / "out" / "pred.part2.exit").read_text().strip() != "0"
-    assert (tmp / "out" / "pred.part0.exit").read_text().strip() == "0"
+    assert _exit_code(tmp, 2) != "0"
+    assert _exit_code(tmp, 0) == "0"
     assert "exit=1" in (sp / "STATUS").read_text()
 
 
@@ -104,6 +111,38 @@ def test_driver_requires_env(work):
     res = _run(work, NPARTS=None)
     assert res.returncode == 2
     assert "NPARTS" in res.stderr
+
+
+@pytest.mark.parametrize("env", [{"JOBS": "0"}, {"JOBS": "x"}, {"NPARTS": "-1"},
+                                 {"PARTS": "1 a"}])
+def test_driver_validates_numbers(work, env):
+    res = _run(work, **env)
+    assert res.returncode == 2
+    assert not (work[1] / "stub.log").exists()
+
+
+def test_driver_refuses_to_overwrite_earlier_output(work):
+    sp, tmp = work
+    assert _run(work).returncode == 0
+    res = _run(work)
+    assert res.returncode == 3
+    assert "refusing to overwrite" in res.stderr
+    assert len((tmp / "stub.log").read_text().splitlines()) == 3  # nothing ran again
+    # a retry names its parts and may run
+    assert _run(work, PARTS="1").returncode == 0
+
+
+def test_driver_ignores_stale_exit_files(work):
+    """A part whose run never wrote its exit file is failed, whatever an earlier run left."""
+    sp, tmp = work
+    (tmp / "out").mkdir(exist_ok=True)
+    (tmp / "out" / "pred.part2.exit").write_text("0 run=earlier\n")
+    killer = sp / "killer.sbatch"
+    killer.write_text('#!/bin/bash\n[ "$SLURM_ARRAY_TASK_ID" = "2" ] && kill -9 "$PPID"\n'
+                      "exit 0\n")
+    res = _run(work, PARTS="2", SBATCH_FILE=str(killer))
+    assert res.returncode == 1
+    assert "failed=2" in (sp / "STATUS").read_text()
 
 
 def test_scripts_parse():
