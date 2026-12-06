@@ -358,9 +358,18 @@ def test_lists_named_comments_only(tmp_path, monkeypatch):
 
 
 def test_lists_id_regex(tmp_path, monkeypatch):
-    snap = make_snapshot(tmp_path, monkeypatch,
-                         [_issue(880, "CNP9999002 and CNP123.0 and CNP9999001.12"), _issue(1)], [])
-    assert mod.extract_lists(snap)["880"].ids == ["CNP9999001.12"]
+    text = "CNP9999002 and CNP123.0 and CNP9999001.12 and CNP99990031 and CNP9999002.0"
+    snap = make_snapshot(tmp_path, monkeypatch, [_issue(880, text), _issue(1)], [])
+    # a bare id means its ".0" parent; 8 digits are no id
+    assert mod.extract_lists(snap)["880"].ids == ["CNP9999002.0", "CNP9999001.12"]
+
+
+def test_guard_sees_bare_ids(tmp_path, monkeypatch):
+    issues = [_issue(99998, "please check CNP9999005 and CNP9999006"), _issue(1)]
+    snap = make_snapshot(tmp_path, monkeypatch, issues, [])
+    assert mod.unclassified_issues(snap) == [(99998, "t", 2)]
+    for n in (51, 483, 527, 720):
+        assert mod.ISSUE_CLASSES[n] == "other"
 
 
 def test_lists_tier_files(tmp_path, monkeypatch):

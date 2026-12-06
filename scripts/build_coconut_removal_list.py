@@ -58,6 +58,10 @@ class RemovalError(Exception):
 
 
 ID_RE = re.compile(r"CNP\d{7}\.\d+")
+# Issue texts also use the old form without the ".N" suffix. Such a bare id means the parent
+# entry ".0" (the same convention maps v5 names to dump identifiers); the constitution expansion
+# then reaches its stereo variants. The unclassified-issue guard sees bare ids as well.
+ID_ANY_RE = re.compile(r"CNP\d{7}(?!\d)(?:\.\d+)?")
 MAX_HEAVY_ATOMS = 120
 COUNTER_ION_MAX_HEAVY = 6
 
@@ -583,6 +587,10 @@ ISSUE_CLASSES: dict[int, str] = {
 for _n in (55, 57, 150, 170, 171, 233, 268, 269, 318, 357, 372, 373, 438, 506, 528, 532,
            737, 741, 775, 782, 875, 879):
     ISSUE_CLASSES[_n] = "other"
+# Threads that name ids only in the old form without ".N" (a curation question, a quotation
+# request, a source inquiry, a CSV duplicate); read in the same snapshot, none flags a non-NP.
+for _n in (51, 483, 527, 720):
+    ISSUE_CLASSES[_n] = "other"
 
 STRUCTURE_REPORT_ISSUES = (509, 554, 620, 771, 375)
 
@@ -621,8 +629,10 @@ def _sha256_text(text: str) -> str:
 
 
 def _ids_in(text: str | None) -> list[str]:
-    """Ordered unique COCONUT ids in ``text`` (regex only)."""
-    return list(dict.fromkeys(ID_RE.findall(text or "")))
+    """Ordered unique COCONUT ids in ``text`` (regex only); a bare id becomes its ".0" parent."""
+    return list(dict.fromkeys(
+        i if "." in i else f"{i}.0" for i in ID_ANY_RE.findall(text or "")
+    ))
 
 
 def _named_comment_ids(source: str) -> list[int]:
