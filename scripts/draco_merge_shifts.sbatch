@@ -9,27 +9,32 @@
 # Merge job for the shiftpred array (draco_predict_coconut.sbatch). Submit it with
 #   sbatch --parsable --dependency=afterok:<array job id> --output=... --export=ALL,... this-file
 # so that it starts only after every array task succeeded.
-# Required environment: AILSA_1081_DIR (work directory; bin/build_shift_sdf.py lives there),
-# SOURCE (source SDF), SOURCE_SHA256, PARTS_PREFIX (OUT_PREFIX of the array), NPARTS, OUT_DIR.
+# Required environment: AILSA_SP_DIR (work directory; bin/build_shift_sdf.py lives there),
+# STRUCTURE_SOURCE (provenance text for the structure source), SOURCE (source SDF), SOURCE_SHA256, PARTS_PREFIX (OUT_PREFIX of the array), NPARTS, OUT_DIR.
 # The array tasks write PARTS_PREFIX.part<I>.models.sha256; with --require-measured the merge
 # fails unless every part measured the support and conformal files it records.
-# Appends "MERGE exit=<code> <UTC time>" to $AILSA_1081_DIR/STATUS, also on failure.
+# Appends "MERGE exit=<code> <UTC time>" to $AILSA_SP_DIR/STATUS, also on failure.
 set -euo pipefail
 
-for v in AILSA_1081_DIR SOURCE SOURCE_SHA256 PARTS_PREFIX NPARTS OUT_DIR; do
+AILSA_SP_DIR="${AILSA_SP_DIR:-${AILSA_1081_DIR:-}}"
+export AILSA_SP_DIR
+
+for v in AILSA_SP_DIR STRUCTURE_SOURCE SOURCE SOURCE_SHA256 PARTS_PREFIX NPARTS OUT_DIR; do
   if [ -z "${!v:-}" ]; then
     echo "ERROR: environment variable $v is not set" >&2
     exit 2
   fi
 done
 
-trap 'rc=$?; echo "MERGE exit=$rc $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AILSA_1081_DIR/STATUS"' EXIT
+trap 'rc=$?; echo "MERGE exit=$rc $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AILSA_SP_DIR/STATUS"' EXIT
 
 mkdir -p "$OUT_DIR"
 
-"$AILSA_1081_DIR/spenv/bin/python" "$AILSA_1081_DIR/bin/build_shift_sdf.py" \
+"$AILSA_SP_DIR/spenv/bin/python" "$AILSA_SP_DIR/bin/build_shift_sdf.py" \
   --source "$SOURCE" \
   --source-sha256 "$SOURCE_SHA256" \
+  --structure-source "$STRUCTURE_SOURCE" \
+  --require-source-props \
   --parts-prefix "$PARTS_PREFIX" \
   --nparts "$NPARTS" \
   --out-sdf "$OUT_DIR/coconut_shiftpred.sdf.gz" \
