@@ -907,6 +907,7 @@ STATUS_COLUMNS = (
 DISP_REMOVED = "removed"
 DISP_KEPT = "checked and kept"
 DISP_KEPT_CONFLICT = "checked and kept, removed by another list"
+DISP_KEPT_DAMAGED = "checked and kept, removed by the structure check"
 DISP_NOT_IN_DUMP = "not in dump"
 # Constitution siblings (D-06) that do not meet their list's own criterion: every entry added by
 # the expansion is, by construction, not on the list itself. Removed under both policies unless
@@ -1162,25 +1163,32 @@ def build_removal(
         }
     union: set[int] = set().union(*expanded_by_list.values()) if expanded_by_list else set()
 
-    # kept entries (D-05): checked and kept unless another list removes the constitution
+    # damaged entries (D-08), entry level only; computed before the kept entries, which the
+    # structure check can remove as well
+    damaged: dict[int, list[str]] = {i: checks[i].reasons for i in approved_idx
+                                     if checks[i].reasons}
+
+    # kept entries (D-05): checked and kept unless another list or the structure check removes
+    # them (the removal wins, the conflict is listed)
     kept_flagged, kept_other, kept_tally = assign_dispositions(kept, entries, by_ident)
     kept_expanded = expand_by_constitution(kept_flagged, approved_by_block)
     kept_src = LIST_RULES[KEPT_ISSUE]["source_list"]
     kept_reason = "checked in issue #882 triage: keep"
-    conflicts = 0
+    conflicts = conflicts_damaged = 0
     for i in kept_flagged:
         if i in union:
             conflicts += 1
             disp = DISP_KEPT_CONFLICT
+        elif i in damaged:
+            conflicts += 1
+            conflicts_damaged += 1
+            disp = DISP_KEPT_DAMAGED
         else:
             disp = DISP_KEPT
         rows.append(_removed_row(entries[i], KEPT_ISSUE, kept_reason, kept_src, 0, disp))
     for ident, i in kept_other:
         rows.append(non_approved_row(ident, i, KEPT_ISSUE, kept_reason, kept_src))
 
-    # damaged entries (D-08), entry level only
-    damaged: dict[int, list[str]] = {i: checks[i].reasons for i in approved_idx
-                                     if checks[i].reasons}
     damage_src = f"structure check (RDKit {rdBase.rdkitVersion})"
     for i in approved_idx:
         if i in damaged:
@@ -1269,6 +1277,7 @@ def build_removal(
             **kept_tally,
             "entries_after_expansion": len(kept_expanded),
             "conflicts": conflicts,
+            "conflicts_structure_check": conflicts_damaged,
         },
         "union_entries": flagged_total,
         "union_constitutions": len({entries[i].inchi_key[:14] for i in union}),
@@ -1339,7 +1348,8 @@ def _counts_markdown(counts: dict, snap_meta: dict) -> str:
     k = counts["kept"]
     out += ["", f"Kept (issue 882, checked and kept): listed {k['listed']}, approved "
             f"{k['approved']}, after expansion {k['entries_after_expansion']}, conflicts "
-            f"{k['conflicts']}.", "",
+            f"{k['conflicts']} (of them removed by the structure check: "
+            f"{k['conflicts_structure_check']}).", "",
             f"Union of the lists: {counts['union_entries']} entries in "
             f"{counts['union_constitutions']} constitutions. Overlaps: {counts['overlaps']}.", "",
             "## Damaged entries (D-08, entry level)", "", "| reason | entries |", "|---|---|"]

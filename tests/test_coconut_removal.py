@@ -633,6 +633,27 @@ def test_expansion_kept_conflict(tmp_path, monkeypatch):
     assert res.counts["kept"]["conflicts"] == 1
 
 
+def test_kept_salt_entry_is_a_conflict(tmp_path, monkeypatch):
+    """A 'checked and kept' entry the structure check removes is not listed as kept (CR-02)."""
+    dump = mod.read_molecules(scenario_dump(tmp_path))
+    head = ["identifier", "only_lichen_database", "ldb_metabolite", "schembl_triage"]
+    files = {LICHEN: _csv_text(head, [[cid(2), "True", "", "keep"],
+                                      [cid(8), "True", "", "keep"]])}
+    snap = make_snapshot(tmp_path, monkeypatch, [_issue(1)], [], files)
+    res = mod.build_removal(dump, mod.check_entries(dump.entries), mod.extract_lists(snap),
+                            mod.extract_lichen_kept(snap))
+    salt = {r["issue"]: r["disposition"] for r in _rows_of(res, coconut_id=cid(2))}
+    assert salt == {"882": "checked and kept, removed by the structure check",
+                    "D-08": "removed"}
+    assert [r["disposition"] for r in _rows_of(res, coconut_id=cid(8))] == ["checked and kept"]
+    assert res.counts["kept"]["conflicts"] == 1
+    assert res.counts["kept"]["conflicts_structure_check"] == 1
+    clean = {r["identifier"] for r in res.clean_rows}
+    assert cid(2) not in clean and cid(8) in clean
+    # the kept row is documentation only; the DB table stores the damage row
+    assert [r[4] for r in _db_removed(tmp_path, res) if r[0] == cid(2)] == ["D-08"]
+
+
 def test_expansion_damage_entry_level(tmp_path, monkeypatch):
     _dump, res = scenario_result(tmp_path, monkeypatch)
     rows = _rows_of(res, coconut_id=cid(11))

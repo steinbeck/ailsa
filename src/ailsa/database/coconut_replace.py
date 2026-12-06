@@ -61,6 +61,7 @@ REMOVAL_DISPOSITIONS = (
 KEPT_DISPOSITIONS = (
     "checked and kept",
     "checked and kept, removed by another list",
+    "checked and kept, removed by the structure check",
     "kept: own natural-origin evidence (sibling of a flagged entry)",
     "kept: own natural-origin evidence (sibling of a flagged entry), "
     "removed by another list or the structure check",
