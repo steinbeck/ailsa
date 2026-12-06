@@ -253,7 +253,11 @@ def test_replace_writes_provenance(tmp_path: Path, tables: tuple[Path, Path]) ->
         assert key in report.provenance_keys_written
 
 
-def test_replace_rolls_back_on_duplicate_name(tmp_path: Path, tables: tuple[Path, Path]) -> None:
+def test_replace_rejects_duplicate_name_before_the_transaction(
+    tmp_path: Path, tables: tuple[Path, Path]
+) -> None:
+    """Validation (read_clean_table) refuses the duplicate before BEGIN; the rollback itself is
+    covered by test_replace_rolls_back_on_database_error."""
     db = make_db(tmp_path)
     dup = write_tsv(
         tmp_path / "dup.tsv.gz",
