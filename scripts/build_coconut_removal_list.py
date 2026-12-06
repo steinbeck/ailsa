@@ -1437,8 +1437,14 @@ def run_build(
     workers: int = 1,
     limit: int | None = None,
     sibling_policy: str = "remove-all",
+    allow_other_dump: bool = False,
 ) -> dict:
-    """Build removal table, clean table, status lookup, counts, manifest and provenance."""
+    """Build removal table, clean table, status lookup, counts, manifest and provenance.
+
+    The dump must be the pinned December 2026 release (``DUMP_BYTES``, ``DUMP_SHA256``, D-09)
+    unless another checksum is expected explicitly, ``allow_other_dump`` is set, or a
+    ``limit`` marks a smoke run.
+    """
     from rdkit import rdBase
 
     if sibling_policy not in SIBLING_POLICIES:
@@ -1446,12 +1452,20 @@ def run_build(
     out = Path(out_dir)
     if out.exists():
         raise RemovalError(f"{out} exists; refusing to overwrite")
+    expect = expect_dump_sha256 or (
+        None if (allow_other_dump or limit is not None) else DUMP_SHA256
+    )
+    if expect == DUMP_SHA256:
+        size = Path(dump_path).stat().st_size
+        if size != DUMP_BYTES:  # fail fast, before hashing 37 GB
+            raise RemovalError(
+                f"dump has {size} bytes, the pinned release has {DUMP_BYTES} (truncated or "
+                "another dump?); pass --allow-other-dump to build from another dump"
+            )
     started = _utc()
     dump = read_molecules(dump_path, limit=limit)
-    if expect_dump_sha256 and dump.sha256 != expect_dump_sha256:
-        raise RemovalError(
-            f"dump sha256 {dump.sha256} differs from the expected {expect_dump_sha256}"
-        )
+    if expect and dump.sha256 != expect:
+        raise RemovalError(f"dump sha256 {dump.sha256} differs from the expected {expect}")
     snap = load_snapshot(snapshot_dir)
     unclassified = unclassified_issues(snap)
     if unclassified:
@@ -1504,6 +1518,7 @@ def run_build(
             "etag": DUMP_ETAG, "last_modified": DUMP_LAST_MODIFIED,
             "read_bytes": dump.byte_count, "read_sha256": dump.sha256,
             "molecule_columns": dump.columns, "limit_molecules": limit,
+            "checked_sha256": expect, "allow_other_dump": allow_other_dump,
         },
         "snapshot": snap.meta,
         "snapshot_json_sha256": _sha256_file(snap.directory / "snapshot.json"),
@@ -1541,7 +1556,12 @@ def main(argv: list[str] | None = None) -> int:
     bld.add_argument("--dump", required=True)
     bld.add_argument("--snapshot-dir", required=True)
     bld.add_argument("--out-dir", required=True)
-    bld.add_argument("--expect-dump-sha256")
+    bld.add_argument("--expect-dump-sha256",
+                     help="expected sha256 of the dump (default: the pinned December 2026 "
+                     "release, which also fixes the byte count)")
+    bld.add_argument("--allow-other-dump", action="store_true",
+                     help="build from a dump other than the pinned release (no checksum check "
+                     "unless --expect-dump-sha256 is given)")
     bld.add_argument("--workers", type=int, default=1)
     bld.add_argument("--limit-molecules", type=int)
     bld.add_argument("--sibling-policy", choices=SIBLING_POLICIES, default="remove-all",
@@ -1555,7 +1575,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "build":
             run_build(args.dump, args.snapshot_dir, args.out_dir, args.expect_dump_sha256,
-                      args.workers, args.limit_molecules, args.sibling_policy)
+                      args.workers, args.limit_molecules, args.sibling_policy,
+                      args.allow_other_dump)
             return 0
         if Path(args.report).exists():
             raise RemovalError(f"{args.report} exists; refusing to overwrite")

@@ -742,7 +742,7 @@ def test_criteria_patterns():
     assert mod._criteria_one("[Fe]") == (False, False)
 
 
-def _build(tmp_path, monkeypatch, name="out", **kw):
+def _build(tmp_path, monkeypatch, name="out", pinned=False, **kw):
     dump = tmp_path / "dump.sql"
     if not dump.exists():
         scenario_dump(tmp_path)
@@ -750,6 +750,8 @@ def _build(tmp_path, monkeypatch, name="out", **kw):
     out = tmp_path / name
     args = ["build", "--dump", str(dump), "--snapshot-dir", str(tmp_path / "snap"),
             "--out-dir", str(out)]
+    if not pinned:
+        args.append("--allow-other-dump")  # the synthetic dump is not the pinned release
     for k, v in kw.items():
         args += [f"--{k.replace('_', '-')}", str(v)]
     return mod.main(args), out
@@ -835,13 +837,37 @@ def test_build_expect_sha256_mismatch(tmp_path, monkeypatch):
     assert not (out / "coconut-clean.tsv.gz").exists()
 
 
+def test_build_requires_the_pinned_dump_by_default(tmp_path, monkeypatch, capsys):
+    rc, out = _build(tmp_path, monkeypatch, "pinned", pinned=True)
+    assert rc == 1
+    assert "pinned release" in capsys.readouterr().err
+    assert not out.exists()
+    # an explicit expectation that matches, or a smoke run, needs no --allow-other-dump
+    real = hashlib.sha256((tmp_path / "dump.sql").read_bytes()).hexdigest()
+    rc, out = _build(tmp_path, monkeypatch, "explicit", pinned=True, expect_dump_sha256=real)
+    assert rc == 0
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["dump"]["checked_sha256"] == real
+    assert manifest["dump"]["allow_other_dump"] is False
+    rc, _out = _build(tmp_path, monkeypatch, "smoke", pinned=True, limit_molecules=100)
+    assert rc == 0
+
+
+def test_build_pinned_dump_size_checked_before_reading(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod, "read_molecules",
+                        lambda *a, **k: pytest.fail("dump read despite a wrong size"))
+    scenario_dump(tmp_path)
+    with pytest.raises(mod.RemovalError, match="bytes"):
+        mod.run_build(tmp_path / "dump.sql", tmp_path / "snap", tmp_path / "out")
+
+
 def test_build_unclassified_issue_stops(tmp_path, monkeypatch, capsys):
     dump = scenario_dump(tmp_path)
     issues = [_issue(878, cid(1)), _issue(77777, f"{cid(2)} {cid(3)}")]
     snap = make_snapshot(tmp_path, monkeypatch, issues, [])
     out = tmp_path / "out"
     rc = mod.main(["build", "--dump", str(dump), "--snapshot-dir", str(snap.directory),
-                   "--out-dir", str(out)])
+                   "--out-dir", str(out), "--allow-other-dump"])
     assert rc == 1
     assert "77777" in capsys.readouterr().err
     assert not out.exists()
@@ -863,7 +889,8 @@ def test_build_cli_sibling_policy(tmp_path, monkeypatch, capsys):
 def test_build_refuses_existing_out_dir(tmp_path, monkeypatch):
     _rc, out = _build(tmp_path, monkeypatch)
     assert mod.main(["build", "--dump", str(tmp_path / "dump.sql"),
-                     "--snapshot-dir", str(tmp_path / "snap"), "--out-dir", str(out)]) == 1
+                     "--snapshot-dir", str(tmp_path / "snap"), "--out-dir", str(out),
+                     "--allow-other-dump"]) == 1
 
 
 def test_build_reads_no_truth():
