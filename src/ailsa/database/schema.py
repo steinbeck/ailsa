@@ -6,6 +6,11 @@ import sqlite3
 SCHEMA_VERSION = 6
 
 # Compounds table - stores compound metadata
+# Atom order convention for COCONUT rows (reference DB version 6 on): ``smiles`` is the
+# COCONUT dump SMILES in the atom order of the molblock the shifts were predicted on, and
+# ``shifts.atom_index`` is the 1-based atom number in the parse order of that SMILES
+# (RDKit index = atom_index - 1). Up to version 5 the stored SMILES was canonical and did
+# not follow this order. Where a canonical SMILES is needed, canonicalise on the fly.
 CREATE_COMPOUNDS_TABLE = """
 CREATE TABLE IF NOT EXISTS compounds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -301,6 +301,54 @@ def test_replace_rejects_missing_db(tmp_path: Path, tables: tuple[Path, Path]) -
         replace_coconut_compounds(tmp_path / "nope.db", tables[0], tables[1], PROV)
 
 
+def test_stored_smiles_follows_the_shift_atom_order(tmp_path: Path) -> None:
+    """compounds.smiles is the dump SMILES, so 1-based atom_index points at its carbons (WR-01)."""
+    chem = pytest.importorskip("rdkit.Chem")
+    from ailsa.database.shiftpred_import import replace_coconut_shifts
+
+    db = make_db(tmp_path)
+    dump = {"CNP9999031.1": "OCC(=O)N", "CNP9999032.1": "c1ccccc1O"}  # not canonical
+    rows, sdf = [], ""
+    for n, (ident, smi) in enumerate(dump.items(), start=1):
+        mol = chem.MolFromSmiles(smi)
+        canonical = chem.MolToSmiles(mol)
+        assert canonical != smi
+        carbons = [a.GetIdx() + 1 for a in mol.GetAtoms() if a.GetSymbol() == "C"]
+        row = clean_row(ident, smi, chem.MolToInchiKey(mol), "CxHy", len(carbons), n)
+        row["canonical_smiles"] = canonical
+        rows.append(row)
+        block = chem.MolToMolBlock(mol).split("\n")
+        block[0] = ident
+        props = {
+            "COCONUT_ID": ident,
+            "SHIFTPRED_ATOMS": ";".join(str(a) for a in carbons),
+            "SHIFTPRED_SHIFTS": ";".join("50.00" for _ in carbons),
+            "SHIFTPRED_SIGMA": ";".join("1.00" for _ in carbons),
+            "SHIFTPRED_STATUS": ";".join("ok" for _ in carbons),
+            "SHIFTPRED_SUPPORT": ";".join("3" for _ in carbons),
+            "CARBON_H_COUNT": ";".join("1" for _ in carbons),
+        }
+        sdf += "\n".join(block) + "".join(f"> <{k}>\n{v}\n\n" for k, v in props.items())
+        sdf += "$$$$\n"
+    clean = write_tsv(tmp_path / "c.tsv.gz", CLEAN_COLUMNS, rows)
+    removed = write_tsv(tmp_path / "r.tsv.gz", REMOVED_COLUMNS, [])
+    replace_coconut_compounds(db, clean, removed, PROV)
+    (tmp_path / "derived.sdf").write_text(sdf)
+    replace_coconut_shifts(db, tmp_path / "derived.sdf",
+                           {"shifts_source": "shiftpred", "coconut_shiftpred_skipped": "0"})
+
+    got = q(db, "SELECT c.name, c.smiles, s.atom_index FROM shifts s JOIN compounds c "
+                "ON c.id = s.compound_id WHERE c.source = 'coconut' ORDER BY s.id")
+    assert {name for name, _s, _a in got} == set(dump)
+    for name, smiles, atom in got:
+        assert smiles == dump[name]
+        assert chem.MolFromSmiles(smiles).GetAtomWithIdx(atom - 1).GetSymbol() == "C"
+    # read against the canonical SMILES the same numbers would hit a heteroatom
+    canon = chem.MolFromSmiles(chem.MolToSmiles(chem.MolFromSmiles(dump["CNP9999031.1"])))
+    hits = {canon.GetAtomWithIdx(a - 1).GetSymbol() for n, _s, a in got if n == "CNP9999031.1"}
+    assert hits != {"C"}
+
+
 def test_charged_formula_kept(tmp_path: Path) -> None:
     db = make_db(tmp_path)
     clean = write_tsv(

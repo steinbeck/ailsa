@@ -97,7 +97,10 @@ def derive_identity(smiles: str, db_path: str | Path | None = None) -> dict[str,
       version 6 on, COCONUT rows carry the dump's standard InChIKey too. When
       both partitions hold the key, the non-COCONUT (named) row is preferred.
     * Path 2 (canonical-SMILES fallback, only if Path 1 misses) still covers
-      older DB files whose COCONUT keys are empty (smiles populated).
+      older DB files whose COCONUT keys are empty (smiles populated). From
+      version 6 on, COCONUT ``smiles`` is the dump SMILES in molblock atom
+      order (not canonical), so exact SMILES equality does not reach those
+      rows; Path 1 does, as every version-6 COCONUT row carries its key.
 
     Args:
         smiles: A solution SMILES string (semi-trusted CASE-pipeline output).

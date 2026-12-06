@@ -10,6 +10,12 @@ statistics that depend on them (``hose_stats``, ``bond_pair_stats``), fills the
 ``schema_meta``. NMRShiftDB compounds and shifts, ``schema_version`` and
 ``user_version`` stay untouched. The live reference database is refused.
 
+``compounds.smiles`` of a COCONUT row is the dump SMILES in the atom order of the
+molblock the shifts were predicted on (not RDKit's canonical SMILES, which reorders
+atoms): ``shifts.atom_index`` (1-based) is the atom number in this SMILES. Consumers
+that need a canonical form canonicalise on the fly; the identity lookup reaches these
+rows through their InChIKey.
+
 Shifts for the new compounds are imported afterwards with
 ``ailsa database import-shiftpred``; statistics are rebuilt after that.
 """
@@ -134,7 +140,12 @@ def _int(value: str, what: str, where: str) -> int:
 
 
 def read_clean_table(path: str | Path) -> list[tuple[str, str, str, str, int]]:
-    """Validated clean rows as (name, smiles, formula, inchi_key, carbon_count)."""
+    """Validated clean rows as (name, smiles, formula, inchi_key, carbon_count).
+
+    ``smiles`` is the dump SMILES (column ``dump_smiles``), not the canonical form: its parse
+    order is the atom order of the molblock the shifts were predicted on, so the 1-based
+    ``shifts.atom_index`` of a COCONUT row is the atom number in this SMILES.
+    """
     rows = _rows(Path(path), CLEAN_COLUMNS, "clean")
     seen: set[str] = set()
     out: list[tuple[str, str, str, str, int]] = []
@@ -149,13 +160,13 @@ def read_clean_table(path: str | Path) -> list[tuple[str, str, str, str, int]]:
         key = r["inchi_key"].strip()
         if len(key) != INCHIKEY_LENGTH:
             raise CoconutReplaceError(f"{where} ({ident}): InChIKey {key!r} is not 27 characters")
-        if not r["canonical_smiles"]:
-            raise CoconutReplaceError(f"{where} ({ident}): empty canonical SMILES")
+        if not r["dump_smiles"]:
+            raise CoconutReplaceError(f"{where} ({ident}): empty dump SMILES")
         if not r["formula"]:
             raise CoconutReplaceError(f"{where} ({ident}): empty formula")
         _int(r["molecule_id"], "molecule_id", where)
         carbons = _int(r["carbon_count"], "carbon_count", where)
-        out.append((ident, r["canonical_smiles"], r["formula"], key, carbons))
+        out.append((ident, r["dump_smiles"], r["formula"], key, carbons))
     return out
 
 
