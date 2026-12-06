@@ -222,6 +222,28 @@ def test_audit_sibling_conflict_is_a_removal(audit_inputs) -> None:
     assert pc["CASE9909"]["hit_issues"] == ""
 
 
+def test_audit_refuses_out_inside_the_repository(audit_inputs, capsys) -> None:
+    mod = _load()
+    repo = SCRIPT.parents[1]
+    inside = repo / "tmp-audit-must-not-exist"
+    for out in (inside, repo, repo / "tests" / "x" / ".." / "y"):
+        argv = _argv({**audit_inputs, "out": out})
+        assert mod.main(argv) == 2
+        assert "inside the repository" in capsys.readouterr().err
+        assert not out.exists() or out == repo
+    assert not inside.exists() and not (repo / "tests" / "y").exists()
+
+
+def test_audit_refuses_existing_outputs(audit_inputs, capsys) -> None:
+    mod = _load()
+    assert mod.main(_argv(audit_inputs)) == 0
+    before = (audit_inputs["out"] / "audit-per-case.tsv").read_bytes()
+    capsys.readouterr()
+    assert mod.main(_argv(audit_inputs)) == 2
+    assert "refusing to overwrite" in capsys.readouterr().err
+    assert (audit_inputs["out"] / "audit-per-case.tsv").read_bytes() == before
+
+
 def test_audit_name_scheme(audit_inputs) -> None:
     mod = _load()
     assert mod._dump_ids("CNP9999001") == ["CNP9999001", "CNP9999001.0"]

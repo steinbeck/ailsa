@@ -15,7 +15,8 @@ in the dump, draft in the dump, structure changed under the same COCONUT identif
 from the December dump. Answers hit by a removal row are reported, never put back.
 
 The per-case file holds benchmark identities and is written only under ``--out`` (a private
-folder). The summary JSON and the terminal output hold counts only. Paths are arguments.
+folder). ``--out`` inside the repository and an existing audit there are refused. The summary
+JSON and the terminal output hold counts only. Paths are arguments.
 """
 
 from __future__ import annotations
@@ -127,7 +128,27 @@ def _blocks(rows: list[dict[str, str]]) -> tuple[set[str], set[str]]:
     return allb, coco
 
 
+AUDIT_OUTPUTS = ("audit-per-case.tsv", "audit-summary.json")
+
+
+def _out_refusal(out: Path) -> str | None:
+    """Why ``--out`` must not be used: inside the public repository, or an existing audit."""
+    repo = HERE.parent.resolve()
+    target = out.resolve()
+    if target == repo or repo in target.parents:
+        return (f"refusing --out {out}: it lies inside the repository {repo}, and the per-case "
+                "file holds benchmark answer identities; use a private folder outside it")
+    existing = [n for n in AUDIT_OUTPUTS if (out / n).exists()]
+    if existing:
+        return f"refusing to overwrite {', '.join(existing)} in {out}; use a new folder"
+    return None
+
+
 def cmd_audit(args: argparse.Namespace) -> int:
+    refusal = _out_refusal(Path(args.out))
+    if refusal:
+        print(f"error: {refusal}", file=sys.stderr)
+        return 2
     gb = _load_by_path("grade_blind", HERE.parent / "tests" / "case-benchmark" / "grade_blind.py")
     truth = gb.load_truth(args.truth)
     excluded: set[str] = set()
