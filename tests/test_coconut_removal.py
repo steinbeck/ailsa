@@ -289,7 +289,24 @@ def _fake_fetcher(issues, comments):
     return fetch
 
 
-def make_snapshot(tmp_path, monkeypatch, issues, comments, files=None):
+NAMED_759 = (7458310578, 7458310959)
+
+
+def _complete(issues, comments):
+    """Add every list issue and the two named #759 comments that a test leaves out (empty)."""
+    have = {i["number"] for i in issues}
+    issues = list(issues)
+    for number in dict.fromkeys(r["issue"] for r in mod.LIST_RULES.values()):
+        if number not in have:
+            issues.append(_issue(number))
+    have_c = {c["id"] for c in comments}
+    comments = list(comments) + [_comment(n, 759, "") for n in NAMED_759 if n not in have_c]
+    return issues, comments
+
+
+def make_snapshot(tmp_path, monkeypatch, issues, comments, files=None, complete=True):
+    if complete:
+        issues, comments = _complete(issues, comments)
     files = dict(files or {})
     head = ["identifier"]
     files.setdefault(TIER1, _csv_text(head, []))
@@ -382,7 +399,7 @@ def test_lists_attachment_md5(tmp_path, monkeypatch):
 def test_snapshot_writes_manifest(tmp_path, monkeypatch):
     pr = {**_issue(3, f"{A}"), "pull_request": {"url": "u"}}
     issues = [_issue(878, f"{A}"), _issue(5, "none"), pr]
-    make_snapshot(tmp_path, monkeypatch, issues, [_comment(9, 878, f"{B}")])
+    make_snapshot(tmp_path, monkeypatch, issues, [_comment(9, 878, f"{B}")], complete=False)
     out = tmp_path / "snap"
     saved = json.loads((out / "issues.json").read_text())
     assert [i["number"] for i in saved] == [5, 878]  # sorted, pull request dropped
@@ -399,6 +416,31 @@ def test_snapshot_writes_manifest(tmp_path, monkeypatch):
     assert (out / "attachments" / TIER1).is_file()
     with pytest.raises(mod.RemovalError):
         mod.fetch_snapshot(out, fetcher=_fake_fetcher([], []), downloader=lambda u, d: None)
+
+
+def test_lists_missing_issue_stops(tmp_path, monkeypatch):
+    issues = [_issue(n) for n in (878, 880, 428, 759, 882, 354)]  # 881 missing
+    snap = make_snapshot(tmp_path, monkeypatch, issues,
+                         [_comment(n, 759, "") for n in NAMED_759], complete=False)
+    with pytest.raises(mod.RemovalError, match="issue #881 is not in the snapshot"):
+        mod.extract_lists(snap)
+
+
+def test_lists_missing_named_comment_stops(tmp_path, monkeypatch):
+    issues = [_issue(n) for n in (878, 880, 428, 759, 881, 882, 354)]
+    snap = make_snapshot(tmp_path, monkeypatch, issues, [_comment(7458310578, 759, f"{A}")],
+                         complete=False)
+    with pytest.raises(mod.RemovalError, match=r"\[7458310959\]"):
+        mod.extract_lists(snap)
+
+
+def test_snapshot_dedups_shifted_pages(tmp_path, monkeypatch):
+    issues = [_issue(878, f"{A}"), _issue(880), _issue(880), _issue(5)]  # 880 twice
+    for i in issues:  # page 1 ends and page 2 starts with the same issue
+        i["id"] = 1000 + i["number"]
+    snap = make_snapshot(tmp_path, monkeypatch, issues, [], complete=False)
+    numbers = [i["number"] for i in snap.issues]
+    assert numbers.count(880) == 1 and numbers == sorted(numbers)
 
 
 def test_lists_unclassified_issue(tmp_path, monkeypatch):

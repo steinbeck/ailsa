@@ -653,6 +653,7 @@ def fetch_snapshot(out_dir: str | Path, fetcher=_gh_fetch, downloader=_download_
 
     def pages(kind: str, query: str) -> list[dict]:
         items: list[dict] = []
+        seen: set[object] = set()
         for n in range(1, 2000):
             page = fetcher(f"repos/{REPO}/{query}&per_page=100&page={n}")
             if not page:
@@ -660,7 +661,14 @@ def fetch_snapshot(out_dir: str | Path, fetcher=_gh_fetch, downloader=_download_
             (out / "raw" / f"{kind}-{n:04d}.json").write_text(
                 json.dumps(page, sort_keys=True), encoding="utf-8"
             )
-            items.extend(page)
+            for item in page:
+                # an item created while paging shifts the newest-first pages: the same item
+                # can come twice; keep its first copy
+                key = item.get("id", item.get("number"))
+                if key in seen:
+                    continue
+                seen.add(key)
+                items.append(item)
         raise RemovalError(f"{kind}: more than 2000 pages")
 
     raw_issues = [i for i in pages("issues", "issues?state=all") if "pull_request" not in i]
@@ -825,14 +833,30 @@ def extract_lichen_kept(snap: Snapshot) -> list[str]:
 
 
 def extract_lists(snap: Snapshot) -> dict[str, ListExtract]:
-    """Read every locked removal list from the snapshot (D-02..D-07a)."""
+    """Read every locked removal list from the snapshot (D-02..D-07a).
+
+    A locked list never becomes empty or partial silently: a list issue missing from the
+    snapshot, or a named comment missing from its issue, stops the build.
+    """
     by_number = {i["number"]: i for i in snap.issues}
     out: dict[str, ListExtract] = {}
     for key, rule in LIST_RULES.items():
         src = rule["from"]
         issue = by_number.get(rule["issue"])
-        body_ids = _ids_in(issue["body"]) if issue else []
+        if issue is None:
+            raise RemovalError(
+                f"list {key}: issue #{rule['issue']} is not in the snapshot (paging gap?); "
+                "take a new snapshot"
+            )
+        body_ids = _ids_in(issue["body"])
         mine = [c for c in snap.comments if c["issue_number"] == rule["issue"]]
+        if src.startswith("comments:"):
+            absent = sorted(set(_named_comment_ids(src)) - {c["id"] for c in mine})
+            if absent:
+                raise RemovalError(
+                    f"list {key}: comment(s) {absent} of issue #{rule['issue']} are not in the "
+                    "snapshot (deleted or re-posted?)"
+                )
         elsewhere = 0
         if src == "body":
             ids = body_ids
@@ -858,8 +882,7 @@ def extract_lists(snap: Snapshot) -> dict[str, ListExtract]:
             ids = _csv_ids(rows, src.split(":", 1)[1])
         else:
             raise RemovalError(f"list {key}: unknown source {src!r}")
-        out[key] = ListExtract(key, ids, rule["reason"], rule["source_list"], elsewhere,
-                               issue is not None)
+        out[key] = ListExtract(key, ids, rule["reason"], rule["source_list"], elsewhere, True)
     return out
 
 
