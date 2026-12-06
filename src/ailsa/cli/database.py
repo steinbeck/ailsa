@@ -280,6 +280,7 @@ def info(db_path: Path | None) -> None:
                 click.echo(f"    {source or 'unknown'}: {count:,}")
 
         _echo_provenance(db.connection)
+        _echo_coconut_removed(db.connection)
 
 
 PROVENANCE_KEYS = (
@@ -293,6 +294,18 @@ PROVENANCE_KEYS = (
     "shiftpred_solvent",
     "shiftpred_support_semantics",
     "coconut_structure_source",
+    "coconut_release",
+    "coconut_dump_url",
+    "coconut_dump_sha256",
+    "coconut_dump_bytes",
+    "coconut_entries_approved",
+    "coconut_entries_removed",
+    "coconut_entries_removed_flagged",
+    "coconut_entries_removed_damaged",
+    "coconut_entries_in_db",
+    "coconut_removal_list_sha256",
+    "coconut_removal_snapshot_utc",
+    "coconut_rdkit_version",
     "coconut_shiftpred_skipped",
     "shifts_built_utc",
     "hose_stats_source",
@@ -317,6 +330,21 @@ def _echo_provenance(conn: sqlite3.Connection) -> None:
     click.echo("  Shift provenance:")
     for key in keys:
         click.echo(f"    {key}: {meta[key]}")
+
+
+def _echo_coconut_removed(conn: sqlite3.Connection) -> None:
+    """Print the removal counts of the ``coconut_removed`` table, if present."""
+    try:
+        total = conn.execute("SELECT COUNT(DISTINCT coconut_id) FROM coconut_removed").fetchone()
+        by_issue = conn.execute(
+            "SELECT issue, COUNT(DISTINCT coconut_id) FROM coconut_removed "
+            "GROUP BY issue ORDER BY issue"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return
+    click.echo(f"  COCONUT entries removed before import: {total[0]:,}")
+    for issue, n in by_issue:
+        click.echo(f"    issue {issue}: {n:,}")
 
 
 @database.command("import-shiftpred")
@@ -406,6 +434,81 @@ def import_shiftpred(
     for status, n in sorted(report.rows_by_status.items()):
         click.echo(f"  status {status}: {n:,}")
     click.echo(f"Provenance keys written:   {len(report.provenance_keys_written)}")
+
+
+@database.command("import-coconut")
+@click.option(
+    "--db",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="Database COPY to modify (the live reference database is refused).",
+)
+@click.option(
+    "--clean",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="Clean COCONUT table (gzip TSV) from scripts/build_coconut_removal_list.py build",
+)
+@click.option(
+    "--removed",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="Removal table (gzip TSV) from the same run",
+)
+@click.option(
+    "--provenance",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="db-provenance.json of the same run; stored in schema_meta.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    help="Output format (default: text).",
+)
+def import_coconut(
+    db: Path,
+    clean: Path,
+    removed: Path,
+    provenance: Path,
+    output_format: str,
+) -> None:
+    """Replace the COCONUT compounds of a database copy with the cleaned set.
+
+    Swaps the COCONUT compound set for the cleaned December 2026 set and fills
+    the coconut_removed table. COCONUT shifts, hose_stats and bond_pair_stats
+    are cleared: rebuild the statistics afterwards (generate-hose-stats with
+    merge_hose_stats.py, then generate-bond-pairs) and import the shifts of the
+    new compounds with import-shiftpred. NMRShiftDB rows and the schema version
+    stay unchanged. Everything runs in one transaction.
+    """
+    import dataclasses
+    import json
+
+    from ailsa.database.coconut_replace import CoconutReplaceError, replace_coconut_compounds
+
+    try:
+        prov = json.loads(provenance.read_text())
+        if not isinstance(prov, dict):
+            raise click.ClickException("provenance file must hold a JSON object")
+        report = replace_coconut_compounds(
+            db, clean, removed, {k: str(v) for k, v in prov.items()}
+        )
+    except (CoconutReplaceError, ValueError, OSError, sqlite3.Error) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    if output_format == "json":
+        click.echo(json.dumps(dataclasses.asdict(report), indent=2))
+        return
+    click.echo(f"COCONUT compounds deleted:  {report.coconut_compounds_deleted:,}")
+    click.echo(f"COCONUT shift rows deleted: {report.coconut_shift_rows_deleted:,}")
+    click.echo(f"HOSE rows deleted:          {report.hose_rows_deleted:,}")
+    click.echo(f"Bond-pair rows deleted:     {report.bond_pair_rows_deleted:,}")
+    click.echo(f"Compounds inserted:         {report.compounds_inserted:,}")
+    click.echo(f"Removal rows inserted:      {report.removed_rows_inserted:,}")
+    click.echo(f"Provenance keys written:    {len(report.provenance_keys_written)}")
 
 
 
