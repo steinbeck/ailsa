@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-06T16:07:19.509Z"
+last_updated: "2026-12-06T16:14:15.848Z"
 last_activity: 2026-12-06
 progress:
   total_phases: 13
   completed_phases: 8
   total_plans: 121
-  completed_plans: 106
+  completed_plans: 107
   percent: 62
 ---
 
@@ -25,7 +25,7 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108.2 (fresh-coconut-export-as-structure-source) — EXECUTING
-Plan: 5 of 19
+Plan: 6 of 19
 Status: Ready to execute
 
 **Resume here (2026-12-06) — Phase 108.1 COMPLETE (verification passed):**
@@ -1441,6 +1441,7 @@ PROV-01 re-analysis: 37.86 ppm is a CH, so the gate was reporting a wrong input 
 | Phase 108.1 P09 | 50 min | 3 tasks | 6 files |
 | Phase 108.2 P03 | 25min | 3 tasks | 8 files |
 | Phase 108.2 P04 | 20min | 3 tasks | 6 files |
+| Phase 108.2 P05 | 50min | 2 tasks | 2 files |
 
 ### Strategic Reference
 
@@ -1450,7 +1451,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-06T16:07:16.128Z
+Last session: 2026-12-06T16:14:12.042Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
