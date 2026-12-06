@@ -15,7 +15,8 @@ Inputs and outputs
   ``source --clean PATH --out-smi PATH --out-sdf PATH --report PATH [--workers N]`` reads the
   gzip TSV clean table (header = CLEAN_COLUMNS) and writes ``<dump SMILES> <identifier>`` lines
   and an SDF in identical order (title line = identifier; DUMP_SMILES and DUMP_INCHIKEY
-  properties), plus ``source-report.json``.
+  properties), plus ``source-report.json`` (its ``first_block_mismatch`` is an invariant: a
+  mismatch stops the run, so a written report always holds 0).
 
 Accounting rule
   Every approved entry of the dump is either in the clean table or listed in a removal list with
@@ -513,6 +514,8 @@ def write_source(
         "smi_sha256": _sha256_file(out_smi),
         "sdf_sha256": _sha256_file(out_sdf),
         "stereo_fragile": fragile,
+        # invariant, not a measurement: any first-block mismatch raises in _source_one, so a
+        # written report always says 0 (kept because the run checks read this key)
         "first_block_mismatch": 0,
         "rdkit_version": rdBase.rdkitVersion,
         "started_utc": started,
