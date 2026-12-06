@@ -58,6 +58,14 @@
 - [x] **SHIFT-04**: The switch is measured on AILSA's own data: re-ranking of the stored candidate sets of all 256 benchmark runs (rank 1, top 10, benchmark grading rule, graded locally), cross-check on the shiftpred lane's 142 sets, and dereplication at constitution level with unresolved stereochemistry counted; known weaknesses are reported and every regression gets a follow-up todo.
 - [x] **SHIFT-05**: Publication is prepared: figshare version 5 of the reference DB (record text names shiftpred and adds the version-4 paragraph) and a standalone Zenodo dataset of the shift values (CC BY 4.0); every text describing the DB carries the updated source credit and no public text names the commercial vendor; the owner's uploads and the push come last.
 
+### Fresh COCONUT source (COCO) — Phase 108.2, inserted 2026-12-06
+
+- [ ] **COCO-01**: The COCONUT part of the reference DB comes from the COCONUT December 2026 release (the full dump that holds all approved entries, frozen by checksum, with its public source confirmed); every approved entry is taken, stereoisomers and flat parents included; revoked entries never.
+- [ ] **COCO-02**: Before prediction, every entry flagged as not a natural product in the Steinbeck-Lab/coconut issues is removed at constitution level (the lists of #878, #880, #428, #759 and the #881 tiers 1 and 2a; the 1,520 Lichen Database entries of #882 with 12 kept; closed issues inventoried) and structurally damaged entries are sorted out; the removal list (COCONUT id, InChIKey, issue, reason) is rebuilt by a script in the repo and never shaped by benchmark answers.
+- [ ] **COCO-03**: The cleaned set gets shiftpred 1.2.0 accurate-tier shifts computed on Draco, and the reference DB is rebuilt from it (compounds, shifts with sigma/status/support, both `hose_stats` variants, `bond_pair_stats`, the removal table, provenance in the DB metadata); the NMRShiftDB part stays unchanged.
+- [ ] **COCO-04**: The DB-dependent measurements are redone, old structures against new (dereplication at constitution level with stereo-unresolved counts and every lost benchmark answer described locally with its reason, detection statistics in both variants with the shipped variant chosen by measurement, HOSE-path ranking on the 256 stored candidate sets), graded locally; the switch happens in any case and regressions get follow-up todos.
+- [ ] **COCO-05**: Publication is prepared: figshare version 6 of the reference DB and version 2.0 of the Zenodo shift dataset (with the removal list); every text describing the DB carries the new COCONUT credit and the version history, and no public text names the commercial vendor; the owner's uploads and the push come last.
+
 ### CASE workflow (FLOW)
 
 - [ ] **FLOW-01**: Coordinator and specialists coordinate along the route chosen in TEAM-01, with the direct channels (LSD engineer ↔ devil's advocate review loop, requests to the NMR chemist) described and logged; gates that can be enforced technically are enforced by hooks or scripts.
@@ -123,6 +131,11 @@
 | SHIFT-03 | 108.1 |
 | SHIFT-04 | 108.1 |
 | SHIFT-05 | 108.1 |
+| COCO-01 | 108.2 |
+| COCO-02 | 108.2 |
+| COCO-03 | 108.2 |
+| COCO-04 | 108.2 |
+| COCO-05 | 108.2 |
 | FLOW-01 | 109 |
 | FLOW-02 | 109 |
 | FLOW-03 | 109 |
