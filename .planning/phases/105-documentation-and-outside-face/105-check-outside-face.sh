@@ -344,6 +344,13 @@ if "AILSA" not in a.get("title", ""):
 desc = a.get("description", "")
 if "10.5281/zenodo.5336220" not in desc:
     problems.append("description lacks the COCONUT v5 structure-source DOI 10.5281/zenodo.5336220")
+# 2026-12 (Phase 108.2): from database version 6 on, the description carries the COCONUT 2.0 credit.
+try:
+    ver = int(str(a.get("version", 0)).split(".")[0])
+except ValueError:
+    ver = 0
+if ver >= 6 and ("10.1093/nar/gkae1063" not in desc or "December 2026" not in desc):
+    problems.append("description (version >= 6) lacks the COCONUT 2.0 credit (gkae1063, December 2026)")
 if "structures: from J.-M. Nuzillard" in desc:
     problems.append("description still credits the COCONUT structures to J.-M. Nuzillard")
 files = a.get("files") or []
@@ -494,7 +501,10 @@ D17_FILES=(
   scripts/zenodo_upload.py
   docs/infographics/build.py
   docs/infographics/deck.html
+  docs/COCONUT-CLEANING.md
 )
+# 2026-12 (Phase 108.2): the current structure source is COCONUT 2.0 (December 2026 release,
+# 10.1093/nar/gkae1063); 10.5281/zenodo.5336220 stays valid through the version-history sentence.
 M=""
 for f in "${D17_FILES[@]}"; do
   c="$(grep -c -F '10.5281/zenodo.5336220' "$f" 2>/dev/null || true)"
@@ -519,6 +529,24 @@ for f in "${D17_FILES[@]}"; do
   [ "${c:-0}" -eq 0 ] || M="$M $f"
 done
 if [ -n "$M" ]; then fail "12c COCONUT structures still credited to J.-M. Nuzillard in:$M"; else pass "12c no file that describes the reference DB credits the COCONUT structures to J.-M. Nuzillard"; fi
+
+# 12d. (Phase 108.2) the current credit: COCONUT 2.0 paper DOI and the release name in every file
+#      that describes the reference DB (joined into one line so a wrapped credit is found too).
+M=""
+for f in "${D17_FILES[@]}"; do
+  j="$(tr -s '\n ' ' ' < "$f" 2>/dev/null || true)"
+  printf '%s' "$j" | grep -q -F '10.1093/nar/gkae1063' || { M="$M $f"; continue; }
+  printf '%s' "$j" | grep -q -F 'December 2026 release' || M="$M $f"
+done
+if [ -n "$M" ]; then fail "12d COCONUT 2.0 credit (gkae1063, 'December 2026 release') missing in:$M"; else pass "12d COCONUT 2.0 credit in all ${#D17_FILES[@]} files that describe the reference DB"; fi
+
+# 12e. (Phase 108.2) the exact credit and history sentences, normalised, via the credit module.
+if CRED_OUT="$(python3 scripts/coconut_credit.py check --group docs 2>&1)"; then
+  pass "12e coconut_credit.py check --group docs"
+else
+  fail "12e coconut_credit.py check --group docs reports problems:"
+  printf '%s\n' "$CRED_OUT" | detail
+fi
 
 echo "== $FAILS failing check(s)"
 [ "$FAILS" -eq 0 ]
