@@ -35,6 +35,7 @@ import argparse
 import dataclasses
 import gzip
 import hashlib
+import json
 import multiprocessing
 import re
 import sys
@@ -361,16 +362,140 @@ def clean_row(entry: DumpEntry, check: StructureCheck) -> dict[str, str]:
     return row
 
 
+# ----------------------------------------------------------------------------------------------
+# aligned source files (`source` subcommand)
+
+
+def read_clean_table(path: str | Path) -> Iterator[dict[str, str]]:
+    """Yield the rows of a clean table (gzip TSV); the header must equal CLEAN_COLUMNS."""
+    with _open_text(path, "rt") as fh:
+        header = fh.readline().rstrip("\n").split("\t")
+        if tuple(header) != CLEAN_COLUMNS:
+            raise RemovalError(f"{path}: unexpected clean-table header {header!r}")
+        for line in fh:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) != len(CLEAN_COLUMNS):
+                raise RemovalError(f"{path}: malformed row {line.strip()!r}")
+            yield dict(zip(CLEAN_COLUMNS, parts, strict=True))
+
+
+def _molblock_for(mol, identifier: str) -> str:
+    """V2000 molblock of a 2D copy (wedges for stereo); title line = identifier."""
+    from rdkit import Chem
+    from rdkit.Chem import rdDepictor
+
+    m = Chem.Mol(mol)
+    rdDepictor.Compute2DCoords(m)
+    Chem.WedgeMolBonds(m, m.GetConformer())
+    lines = Chem.MolToMolBlock(m).split("\n")
+    lines[0] = identifier
+    return "\n".join(lines)
+
+
+def format_source_record(identifier: str, dump_smiles: str, dump_key: str, molblock: str) -> str:
+    del identifier  # the title line of the molblock carries it
+    if not molblock.endswith("\n"):
+        molblock += "\n"
+    return (
+        f"{molblock}> <DUMP_SMILES>\n{dump_smiles}\n\n"
+        f"> <DUMP_INCHIKEY>\n{dump_key}\n\n$$$$\n"
+    )
+
+
+def _source_one(row: dict[str, str]) -> tuple[str, str, bool]:
+    from rdkit import Chem, RDLogger
+
+    RDLogger.DisableLog("rdApp.*")
+    ident, smiles, key = row["identifier"], row["dump_smiles"], row["inchi_key"]
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise RemovalError(f"{ident}: dump SMILES does not parse")
+    block = _molblock_for(mol, ident)
+    back = Chem.MolFromMolBlock(block, removeHs=False)
+    if back is None:
+        raise RemovalError(f"{ident}: molblock does not parse")
+    if [a.GetSymbol() for a in back.GetAtoms()] != [a.GetSymbol() for a in mol.GetAtoms()]:
+        raise RemovalError(f"{ident}: molblock atom order differs from the SMILES parse order")
+    back_key = Chem.MolToInchiKey(back) or ""
+    if back_key[:14] != key[:14]:
+        raise RemovalError(f"{ident}: molblock InChIKey first block differs from the dump key")
+    fragile = back_key != key
+    return f"{smiles} {ident}\n", format_source_record(ident, smiles, key, block), fragile
+
+
+def write_source(
+    clean_path: str | Path,
+    out_smi: str | Path,
+    out_sdf: str | Path,
+    workers: int = 1,
+) -> dict:
+    """Write the aligned ``.smi`` and SDF (input order) and return the report dict."""
+    from rdkit import rdBase
+
+    for out in (out_smi, out_sdf):
+        if Path(out).exists():
+            raise RemovalError(f"{out} exists; refusing to overwrite")
+    started = _utc()
+    rows = read_clean_table(clean_path)
+    records = 0
+    fragile = 0
+
+    def run(results) -> None:
+        nonlocal records, fragile
+        with _open_text(out_smi, "xt") as smi_fh, _open_text(out_sdf, "xt") as sdf_fh:
+            for smi_line, sdf_rec, frag in results:
+                smi_fh.write(smi_line)
+                sdf_fh.write(sdf_rec)
+                records += 1
+                fragile += 1 if frag else 0
+
+    if workers <= 1:
+        run(_source_one(r) for r in rows)
+    else:
+        with multiprocessing.get_context("fork").Pool(workers) as pool:
+            run(pool.imap(_source_one, rows, chunksize=500))
+    return {
+        "records": records,
+        "smi_sha256": _sha256_file(out_smi),
+        "sdf_sha256": _sha256_file(out_sdf),
+        "stereo_fragile": fragile,
+        "first_block_mismatch": 0,
+        "rdkit_version": rdBase.rdkitVersion,
+        "started_utc": started,
+        "finished_utc": _utc(),
+    }
+
+
+def _sha256_file(path: str | Path) -> str:
+    sha = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_subparsers(dest="command", required=True)
-    parser.parse_args(argv)
+    sub = parser.add_subparsers(dest="command", required=True)
+    src = sub.add_parser("source", help="clean table -> aligned .smi and SDF")
+    src.add_argument("--clean", required=True)
+    src.add_argument("--out-smi", required=True)
+    src.add_argument("--out-sdf", required=True)
+    src.add_argument("--report", required=True)
+    src.add_argument("--workers", type=int, default=1)
+    args = parser.parse_args(argv)
+    try:
+        if Path(args.report).exists():
+            raise RemovalError(f"{args.report} exists; refusing to overwrite")
+        report = write_source(args.clean, args.out_smi, args.out_sdf, workers=args.workers)
+        with open(args.report, "x", encoding="utf-8") as fh:
+            json.dump(report, fh, indent=2)
+            fh.write("\n")
+    except RemovalError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except RemovalError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        sys.exit(1)
+    sys.exit(main())
