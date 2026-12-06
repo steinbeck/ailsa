@@ -47,7 +47,9 @@ Status: Ready to discuss (`/gsd-discuss-phase 108.2`); afterwards Phase 109
   Draco cleaned up (4.8 GB left: predictions, v5, measurements). Sheldon system SSD worn out — admins informed by mail.
 
 - Next: **Phase 108.2** (inserted 2026-12-06, owner: "gehen wir gleich an, nach einem Compact"): rebuild the COCONUT
-  part from a fresh export of the current COCONUT (old v5 had many structure problems) → `/gsd-discuss-phase 108.2`;
+  part from a fresh export of the current COCONUT (old v5 had many structure problems); before prediction remove all
+  non-NP structures flagged in the existing Steinbeck-Lab/coconut issues (owner 2026-12-06; ~35 curation issues) →
+  `/gsd-discuss-phase 108.2`;
   then Phase 109. Deferred by the owner (2026-12-06): passphrase for vitus `~/.ssh/id_ed25519` (Draco rules require
   passphrase-secured keys).
 
