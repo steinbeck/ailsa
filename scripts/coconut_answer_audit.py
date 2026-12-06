@@ -32,7 +32,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LIST_COLUMNS = ("name", "source", "inchi_key", "inchi_key_block1")
-DAMAGE_ISSUE = "D-08"
+# issue value of damaged entries; removal tables built before the rename used "D-08"
+DAMAGE_ISSUES = ("structure-check", "D-08")
 DISP_REMOVED = "removed"
 # rows that remove an entry (the second: constitution sibling not itself on the list)
 REMOVAL_DISPOSITIONS = (DISP_REMOVED, "removed by constitution, conflicts with list criterion")
@@ -185,10 +186,10 @@ def cmd_audit(args: argparse.Namespace) -> int:
 
     def reason_for(block: str) -> str:
         rem = removed_by_block.get(block, [])
-        lists = sorted({r["issue"] for r in rem if r["issue"] != DAMAGE_ISSUE})
+        lists = sorted({r["issue"] for r in rem if r["issue"] not in DAMAGE_ISSUES})
         if lists:
             return f"removed by {lists[0]}"
-        dam = sorted({r["reason"] for r in rem if r["issue"] == DAMAGE_ISSUE})
+        dam = sorted({r["reason"] for r in rem if r["issue"] in DAMAGE_ISSUES})
         if dam:
             return f"damaged: {dam[0]}"
         statuses = {s.upper() for s in status_by_block.get(block, set())}

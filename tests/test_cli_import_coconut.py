@@ -49,7 +49,7 @@ def _inputs(tmp_path: Path) -> tuple[Path, Path, Path]:
         [
             removed_row("CNP9999010", "removed", "878", 10),
             removed_row("CNP9999011", "removed", "878", 11),
-            removed_row("CNP9999012", "removed", "D-08", 12),
+            removed_row("CNP9999012", "removed", "structure-check", 12),
             removed_row("CNP9999013", "checked and kept", "880", 13),
         ],
     )
@@ -139,4 +139,4 @@ def test_info_shows_coconut_provenance(tmp_path: Path) -> None:
     assert len(positions) == len(NEW_KEYS)
     assert "COCONUT entries removed before import: 3" in out
     assert "issue 878: 2" in out
-    assert "issue D-08: 1" in out
+    assert "issue structure-check: 1" in out

@@ -695,25 +695,25 @@ def test_kept_salt_entry_is_a_conflict(tmp_path, monkeypatch):
                             mod.extract_lichen_kept(snap))
     salt = {r["issue"]: r["disposition"] for r in _rows_of(res, coconut_id=cid(2))}
     assert salt == {"882": "checked and kept, removed by the structure check",
-                    "D-08": "removed"}
+                    "structure-check": "removed"}
     assert [r["disposition"] for r in _rows_of(res, coconut_id=cid(8))] == ["checked and kept"]
     assert res.counts["kept"]["conflicts"] == 1
     assert res.counts["kept"]["conflicts_structure_check"] == 1
     clean = {r["identifier"] for r in res.clean_rows}
     assert cid(2) not in clean and cid(8) in clean
     # the kept row is documentation only; the DB table stores the damage row
-    assert [r[4] for r in _db_removed(tmp_path, res) if r[0] == cid(2)] == ["D-08"]
+    assert [r[4] for r in _db_removed(tmp_path, res) if r[0] == cid(2)] == ["structure-check"]
 
 
 def test_expansion_damage_entry_level(tmp_path, monkeypatch):
     _dump, res = scenario_result(tmp_path, monkeypatch)
     rows = _rows_of(res, coconut_id=cid(11))
     assert [(r["issue"], r["reason"], r["via_constitution"]) for r in rows] == [
-        ("D-08", "inchikey mismatch (stereo layer)", "0")]
+        ("structure-check", "inchikey mismatch (stereo layer)", "0")]
     assert rows[0]["source_list"].startswith("structure check (RDKit ")
     clean_ids = {r["identifier"] for r in res.clean_rows}
     assert {cid(12), cid(13)} <= clean_ids and cid(11) not in clean_ids
-    no_ident = _rows_of(res, issue="D-08", reason="no identifier")
+    no_ident = _rows_of(res, issue="structure-check", reason="no identifier")
     assert [r["coconut_id"] for r in no_ident] == ["(no identifier) molecule.id=15"]
 
 

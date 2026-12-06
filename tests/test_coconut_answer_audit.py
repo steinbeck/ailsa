@@ -108,7 +108,7 @@ def audit_inputs(tmp_path: Path):
     removed = tmp_path / "removed.tsv.gz"
     _write_gz(removed, REM_HDR, [
         _rrow("CNP9999002.0", "lost_removed", "881-tier1", "not a natural product"),
-        _rrow("CNP9999003.0", "lost_damaged", "D-08", "radical"),
+        _rrow("CNP9999003.0", "lost_damaged", "structure-check", "radical"),
         _rrow("CNP9999001.0", "present_both", "428", "hit but still present"),
         _rrow("CNP9999100.0", "gained", "882", "kept", "checked and kept"),
     ])
@@ -206,6 +206,15 @@ def test_audit_removal_hits_reported(audit_inputs) -> None:
     assert summary["removal_hits_total"] >= 3
     for k, v in before.items():
         assert audit_inputs[k].read_bytes() == v
+
+
+def test_audit_reads_the_old_damage_issue_value(audit_inputs) -> None:
+    mod = _load()
+    _write_gz(audit_inputs["removed"], REM_HDR, [
+        _rrow("CNP9999003.0", "lost_damaged", "D-08", "radical"),  # table built before the rename
+    ])
+    assert mod.main(_argv(audit_inputs)) == 0
+    assert _per_case(audit_inputs)["CASE9903"]["reason"] == "damaged: radical"
 
 
 def test_audit_sibling_conflict_is_a_removal(audit_inputs) -> None:

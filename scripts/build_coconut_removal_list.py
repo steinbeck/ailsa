@@ -960,7 +960,7 @@ EVIDENCE_TEXT = (
 )
 APPROVED = "APPROVED"
 KEPT_ISSUE = "882"
-DAMAGE_ISSUE = "D-08"
+DAMAGE_ISSUE = "structure-check"  # issue value of damaged entries (D-08)
 
 # Release facts of the December 2026 dump (RESEARCH Q1); the build compares the sha256 on request.
 DUMP_URL = "https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql"
@@ -1286,7 +1286,7 @@ def build_removal(
         seen_present.update(present)
         seen_caught.update(caught)
         reports[str(num)] = {"listed": len(ids), "present_in_dump": len(present),
-                             "caught_by_d08": len(caught)}
+                             "caught_by_structure_check": len(caught)}
     flagged_total = len(union)
     damaged_only = len(set(damaged) - union)
     counts = {
@@ -1332,7 +1332,7 @@ def build_removal(
         "structure_reports": {
             "issues": reports,
             "unique_present": len(seen_present),
-            "unique_caught_by_d08": len(seen_caught),
+            "unique_caught_by_structure_check": len(seen_caught),
         },
     }
     return BuildResult(rows, clean_rows, status_rows, counts)
@@ -1385,7 +1385,8 @@ def _counts_markdown(counts: dict, snap_meta: dict) -> str:
             f"{k['conflicts_structure_check']}).", "",
             f"Union of the lists: {counts['union_entries']} entries in "
             f"{counts['union_constitutions']} constitutions. Overlaps: {counts['overlaps']}.", "",
-            "## Damaged entries (D-08, entry level)", "", "| reason | entries |", "|---|---|"]
+            "## Damaged entries (structure check, entry level)", "", "| reason | entries |",
+            "|---|---|"]
     for r, n in counts["damaged"]["per_reason"].items():
         out.append(f"| {r} | {n} |")
     d = counts["damaged"]
@@ -1405,11 +1406,13 @@ def _counts_markdown(counts: dict, snap_meta: dict) -> str:
                    f"{c['clean_entries']} | {c['clean_constitutions']} |")
     sr = counts["structure_reports"]
     out += ["", "## Open structure reports", "",
-            "| issue | listed | present in dump | caught by D-08 |", "|---|---|---|---|"]
+            "| issue | listed | present in dump | caught by the structure check |",
+            "|---|---|---|---|"]
     for num, c in sr["issues"].items():
-        out.append(f"| {num} | {c['listed']} | {c['present_in_dump']} | {c['caught_by_d08']} |")
-    out += ["", f"Unique ids present: {sr['unique_present']}, caught by D-08: "
-            f"{sr['unique_caught_by_d08']}.", ""]
+        out.append(f"| {num} | {c['listed']} | {c['present_in_dump']} | "
+                   f"{c['caught_by_structure_check']} |")
+    out += ["", f"Unique ids present: {sr['unique_present']}, caught by the structure check: "
+            f"{sr['unique_caught_by_structure_check']}.", ""]
     other_nonnp = sorted(n for n, c in ISSUE_CLASSES.items() if c == "nonnp-other")
     out.append(f"Issues of class nonnp-other: {other_nonnp if other_nonnp else 'none'}.")
     return "\n".join(out) + "\n"
