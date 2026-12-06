@@ -13,6 +13,7 @@ from ailsa.database.coconut_replace import (
     CLEAN_COLUMNS,
     REMOVED_COLUMNS,
     CoconutReplaceError,
+    read_removed_table,
     replace_coconut_compounds,
 )
 from ailsa.database.finder import DatabaseFinder
@@ -193,6 +194,28 @@ def test_replace_fills_removed_table(tmp_path: Path, tables: tuple[Path, Path]) 
         "SELECT coconut_id, issue, via_constitution FROM coconut_removed ORDER BY coconut_id",
     )
     assert rows == [("CNP9999010", "878", 0), ("CNP9999011.1", "880", 0)]
+
+
+def test_read_removed_table_dispositions(tmp_path: Path) -> None:
+    sibling = removed_row("CNP9999020.1", "removed by constitution, conflicts with list criterion")
+    sibling["reason"] = "constitution sibling of an entry flagged for: x; not itself on the list"
+    path = write_tsv(
+        tmp_path / "r.tsv.gz",
+        REMOVED_COLUMNS,
+        [
+            removed_row("CNP9999010", "removed"),
+            sibling,
+            removed_row("CNP9999021.1",
+                        "kept: own natural-origin evidence (sibling of a flagged entry)"),
+            removed_row("CNP9999022.1", "checked and kept, removed by another list"),
+            removed_row("CNP9999023.1", "revoked in dump"),
+        ],
+    )
+    assert [r[0] for r in read_removed_table(path)] == ["CNP9999010", "CNP9999020.1"]
+    unknown = write_tsv(tmp_path / "u.tsv.gz", REMOVED_COLUMNS,
+                        [removed_row("CNP9999024.1", "maybe removed")])
+    with pytest.raises(CoconutReplaceError, match="unknown disposition"):
+        read_removed_table(unknown)
 
 
 def test_replace_writes_provenance(tmp_path: Path, tables: tuple[Path, Path]) -> None:

@@ -52,6 +52,14 @@ and flat parent) is removed with it.
 Ids named in an issue but missing from the dump are listed as "not in dump". If lists overlap, the
 removal wins and the overlap is counted.
 
+An entry that joins a list only through the constitution rule is not itself on that list (for issue
+882, for example, it may also come from other collections). It has its own row in the removal list,
+with its own reason and the disposition "removed by constitution, conflicts with list criterion",
+and it is counted per list. The build option `--sibling-policy keep-evidenced` keeps such an entry
+instead when COCONUT itself links one of its organisms to a citation (disposition "kept: own
+natural-origin evidence (sibling of a flagged entry)"); the default, `remove-all`, removes it. The
+counts below hold for `remove-all`.
+
 ## Removed as damaged
 
 Every approved structure is checked with RDKit. An entry is removed, with its reason, when it:

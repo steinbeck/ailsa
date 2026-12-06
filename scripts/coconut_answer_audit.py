@@ -33,6 +33,8 @@ HERE = Path(__file__).resolve().parent
 LIST_COLUMNS = ("name", "source", "inchi_key", "inchi_key_block1")
 DAMAGE_ISSUE = "D-08"
 DISP_REMOVED = "removed"
+# rows that remove an entry (the second: constitution sibling not itself on the list)
+REMOVAL_DISPOSITIONS = (DISP_REMOVED, "removed by constitution, conflicts with list criterion")
 REASONS = (
     "revoked in dump",
     "draft in dump",
@@ -145,7 +147,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
 
     removed_by_block: dict[str, list[dict[str, str]]] = {}
     for r in removed_rows:
-        if r.get("disposition") == DISP_REMOVED and r.get("inchi_key_block1"):
+        if r.get("disposition") in REMOVAL_DISPOSITIONS and r.get("inchi_key_block1"):
             removed_by_block.setdefault(r["inchi_key_block1"], []).append(r)
     status_by_block: dict[str, set[str]] = {}
     block_of_ident: dict[str, str] = {}

@@ -51,6 +51,21 @@ REMOVED_COLUMNS = (
 )
 
 REMOVED_DISPOSITION = "removed"
+# Dispositions of rows that are removals; only these go into ``coconut_removed``. The second one
+# marks a constitution sibling that is not itself on the list (removed by the D-06 expansion).
+REMOVAL_DISPOSITIONS = (
+    REMOVED_DISPOSITION,
+    "removed by constitution, conflicts with list criterion",
+)
+# Dispositions of rows that document an entry without removing it (Zenodo file only).
+KEPT_DISPOSITIONS = (
+    "checked and kept",
+    "checked and kept, removed by another list",
+    "kept: own natural-origin evidence (sibling of a flagged entry)",
+    "kept: own natural-origin evidence (sibling of a flagged entry), "
+    "removed by another list or the structure check",
+    "not in dump",
+)
 INCHIKEY_LENGTH = 27
 
 
@@ -146,18 +161,23 @@ def read_clean_table(path: str | Path) -> list[tuple[str, str, str, str, int]]:
 def read_removed_table(
     path: str | Path,
 ) -> list[tuple[str, int | None, str, str, str, str, str, int]]:
-    """Validated rows with disposition ``removed``.
+    """Validated rows whose disposition is a removal (:data:`REMOVAL_DISPOSITIONS`).
 
     Returns tuples (coconut_id, molecule_id, inchi_key, inchi_key_block1, issue, reason,
     source_list, via_constitution). Rows of one entry with the same issue and reason
-    (two lists) are merged; their source lists are joined with ``;``.
+    (two lists) are merged; their source lists are joined with ``;``. Rows that document a
+    kept or absent entry (:data:`KEPT_DISPOSITIONS`, ``<status> in dump``) are skipped; an
+    unknown disposition is an error, so builder and importer cannot drift apart silently.
     """
     rows = _rows(Path(path), REMOVED_COLUMNS, "removed")
     merged: dict[tuple[str, str, str], list[object]] = {}
     for n, r in enumerate(rows, start=1):
-        if r["disposition"] != REMOVED_DISPOSITION:
-            continue
         where = f"removed row {n}"
+        disp = r["disposition"]
+        if disp not in REMOVAL_DISPOSITIONS:
+            if disp in KEPT_DISPOSITIONS or disp.endswith(" in dump"):
+                continue
+            raise CoconutReplaceError(f"{where}: unknown disposition {disp!r}")
         cid = r["coconut_id"].strip()
         if not cid:
             raise CoconutReplaceError(f"{where}: empty coconut_id")
@@ -223,7 +243,8 @@ def replace_coconut_compounds(
     Args:
         db_path: Database copy to modify (the live reference DB is refused).
         clean_path: Clean COCONUT table (gzip or plain TSV).
-        removed_path: Removal table (gzip or plain TSV); only ``removed`` rows are stored.
+        removed_path: Removal table (gzip or plain TSV); only rows with a removal
+            disposition (:data:`REMOVAL_DISPOSITIONS`) are stored.
         provenance: Keys and values written verbatim into ``schema_meta``.
         batch_size: Rows per ``executemany`` call.
 

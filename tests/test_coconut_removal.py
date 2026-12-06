@@ -29,8 +29,9 @@ def _key(smiles: str) -> str:
     return Chem.MolToInchiKey(Chem.MolFromSmiles(smiles))
 
 
-def _dump_text(rows: list[dict[str, str]], cols: list[str]) -> str:
+def _dump_text(rows: list[dict[str, str]], cols: list[str], extra: str = "") -> str:
     out = [
+        *([extra] if extra else []),
         "-- PostgreSQL database dump",
         "COPY public.other (a, b) FROM stdin;",
         "1\tx",
@@ -132,6 +133,36 @@ def test_dump_collections(tmp_path):
     assert r.collections == {7: "Synthetic collection"}
     assert r.molecule_collections == {1: [7], 2: [7]}
     assert r.columns[0] == "id"
+    assert "molecule_organism" not in r.tables_seen and r.has_evidence(1) is False
+
+
+EVIDENCE_BLOCKS = "\n".join([
+    "COPY public.molecule_organism (id, organism_id, molecule_id, citation_ids) FROM stdin;",
+    "1\t10\t2\t[500]",
+    "2\t10\t3\t[]",
+    "3\t11\t5\t[999]",
+    "4\t12\t9\t[500,501]",
+    "5\t12\t6\t\\N",
+    "\\.",
+    "",
+    "COPY public.citations (id, doi) FROM stdin;",
+    "500\t10.1000/x",
+    "501\t\\N",
+    "\\.",
+    "",
+])
+
+
+def test_dump_evidence_tables(tmp_path):
+    p = tmp_path / "d.sql"
+    p.write_text(_dump_text([_row(1, "CNP9999001.1", "CCO")], COLS, EVIDENCE_BLOCKS))
+    r = mod.read_molecules(p)
+    assert {"molecule_organism", "citations"} <= r.tables_seen
+    assert r.organism_molecules == {2, 3, 5, 9, 6}
+    assert r.organism_citations == {2: {500}, 5: {999}, 9: {500, 501}}
+    assert r.citation_ids == {500, 501}
+    # organism with a citation present in the dump; [] and a dangling citation id are not
+    assert [m for m in (2, 3, 5, 6, 9) if r.has_evidence(m)] == [2, 9]
 
 
 def test_damaged_clean_molecule():
@@ -451,6 +482,13 @@ def _rows_of(res, **match):
     return [r for r in res.removed_rows if all(r[k] == v for k, v in match.items())]
 
 
+def _db_removed(tmp_path, res, tag="a"):
+    """The rows the DB import stores (read back through coconut_replace)."""
+    path = tmp_path / f"removed-{tag}.tsv.gz"
+    mod._write_tsv(path, mod.REMOVED_COLUMNS, res.removed_rows)
+    return cr.read_removed_table(path)
+
+
 def test_expansion_adds_siblings():
     got = mod.expand_by_constitution([1], {"B1": [1, 2, 3], "B2": [4]})
     assert got == {1: False, 2: True, 3: True}
@@ -458,9 +496,123 @@ def test_expansion_adds_siblings():
 
 def test_expansion_siblings_in_build(tmp_path, monkeypatch):
     _dump, res = scenario_result(tmp_path, monkeypatch)
-    rows = _rows_of(res, issue="878", disposition="removed")
-    assert {r["coconut_id"]: r["via_constitution"] for r in rows} == {
-        cid(1): "0", cid(3): "1", cid(14): "1"}  # revoked sibling (4) is not added
+    rows = _rows_of(res, issue="878")
+    assert {r["coconut_id"]: (r["via_constitution"], r["disposition"]) for r in rows} == {
+        cid(1): ("0", "removed"),
+        cid(3): ("1", mod.DISP_SIBLING_CONFLICT),
+        cid(14): ("1", mod.DISP_SIBLING_CONFLICT),
+    }  # revoked sibling (4) is not added
+
+
+def test_sibling_conflicts_listed_with_own_reason(tmp_path, monkeypatch):
+    _dump, res = scenario_result(tmp_path, monkeypatch)
+    sib = _rows_of(res, issue="878", coconut_id=cid(3))[0]
+    flagged = _rows_of(res, issue="878", coconut_id=cid(1))[0]
+    assert sib["reason"] != flagged["reason"]
+    assert sib["reason"] == (
+        "constitution sibling of an entry flagged for: "
+        f"{mod.LIST_RULES['878']['reason']}; not itself on the list")
+    c = res.counts["lists"]["878"]
+    assert (c["entries_after_expansion"], c["sibling_conflicts"], c["siblings_kept_evidence"],
+            c["entries_removed"]) == (3, 2, 0, 3)
+    assert res.counts["sibling_policy"] == "remove-all"
+    # both dispositions are removals for the DB table
+    assert {r[0] for r in _db_removed(tmp_path, res)} >= {cid(1), cid(3), cid(14)}
+
+
+def test_sibling_882_reason_names_the_failed_criterion(tmp_path, monkeypatch):
+    rows = []
+    for mid, smi in ((1, LAC_L), (2, LAC_D), (3, LAC_FLAT)):
+        r = _row(mid, cid(mid), smi)
+        r["standard_inchi_key"] = _key(smi)
+        rows.append(r)
+    p = tmp_path / "d.sql"
+    p.write_text(_dump_text(rows, COLS))
+    head = ["identifier", "only_lichen_database", "ldb_metabolite", "schembl_triage"]
+    lichen_csv = _csv_text(head, [[cid(1), "True", "", "tier1"], [cid(2), "False", "", ""]])
+    snap = make_snapshot(tmp_path, monkeypatch, [_issue(1)], [], {LICHEN: lichen_csv})
+    dump = mod.read_molecules(p)
+    lichen = {r["identifier"]: r for r in mod._read_csv(snap, LICHEN, mod._LICHEN_COLUMNS)}
+    res = mod.build_removal(dump, mod.check_entries(dump.entries), mod.extract_lists(snap),
+                            mod.extract_lichen_kept(snap), lichen=lichen)
+    reasons = {r["coconut_id"]: r["reason"] for r in _rows_of(res, issue="882")}
+    assert reasons[cid(1)] == mod.LIST_RULES["882"]["reason"]
+    assert reasons[cid(2)].endswith("not itself on the list (also in other COCONUT collections)")
+    assert reasons[cid(3)].endswith("(not in the Lichen Database collection)")
+    assert res.counts["lists"]["882"]["sibling_conflicts"] == 2
+
+
+# keep-evidenced scenario: (molecule id, smiles, stored key override)
+EVIDENCE_SCENARIO = [
+    (1, LAC_L, None),          # flagged by 878
+    (2, LAC_D, None),          # sibling, organism with a citation -> kept
+    (3, LAC_FLAT, None),       # sibling, organism without citation -> removed
+    (4, ALA_L, None),          # flagged by 880
+    (5, ALA_D, None),          # sibling, citation id not in the dump -> removed
+    (6, "CCO", None),          # clean
+    (8, BUT_S, None),          # flagged by 428
+    (9, BUT_R, _key(BUT_S)),   # sibling with evidence, but damaged (stereo-layer mismatch)
+]
+
+
+def evidence_result(tmp_path, monkeypatch, policy):
+    rows = []
+    for mid, smi, key in EVIDENCE_SCENARIO:
+        r = _row(mid, cid(mid), smi)
+        r["standard_inchi_key"] = key or _key(smi)
+        rows.append(r)
+    p = tmp_path / "d.sql"
+    p.write_text(_dump_text(rows, COLS, EVIDENCE_BLOCKS))
+    issues = [_issue(878, cid(1)), _issue(880, cid(4)), _issue(428, cid(8))]
+    snap = make_snapshot(tmp_path, monkeypatch, issues, [])
+    dump = mod.read_molecules(p)
+    res = mod.build_removal(dump, mod.check_entries(dump.entries), mod.extract_lists(snap),
+                            mod.extract_lichen_kept(snap), sibling_policy=policy)
+    return dump, res
+
+
+def test_keep_evidenced_keeps_siblings_with_own_evidence(tmp_path, monkeypatch):
+    _dump, res = evidence_result(tmp_path, monkeypatch, "keep-evidenced")
+    disp = {(r["issue"], r["coconut_id"]): r["disposition"] for r in res.removed_rows}
+    assert disp[("878", cid(2))] == mod.DISP_SIBLING_KEPT
+    assert disp[("878", cid(3))] == mod.DISP_SIBLING_CONFLICT
+    assert disp[("880", cid(5))] == mod.DISP_SIBLING_CONFLICT
+    assert disp[("428", cid(9))] == mod.DISP_SIBLING_KEPT_CONFLICT  # removed as damaged
+    kept_row = _rows_of(res, issue="878", coconut_id=cid(2))[0]
+    assert "own natural-origin evidence" in kept_row["reason"]
+    clean = {r["identifier"] for r in res.clean_rows}
+    assert clean == {cid(2), cid(6)}
+    c = res.counts
+    assert c["sibling_policy"] == "keep-evidenced"
+    assert c["evidence"] == {"approved_with_organism": 5,
+                             "approved_with_organism_and_citation": 2}
+    assert c["siblings"] == {"conflict_entries_removed": 2, "kept_for_evidence": 1,
+                             "kept_for_evidence_but_removed_otherwise": 1}
+    l878 = c["lists"]["878"]
+    assert (l878["sibling_conflicts"], l878["siblings_kept_evidence"],
+            l878["entries_removed"]) == (1, 1, 2)
+    # kept rows are not removals: the DB table never sees cid(2)
+    assert cid(2) not in {r[0] for r in _db_removed(tmp_path, res)}
+    assert {cid(3), cid(5), cid(9)} <= {r[0] for r in _db_removed(tmp_path, res, "b")}
+
+
+def test_remove_all_removes_every_sibling(tmp_path, monkeypatch):
+    _dump, res = evidence_result(tmp_path, monkeypatch, "remove-all")
+    sib = {r["coconut_id"]: r["disposition"] for r in res.removed_rows
+           if r["via_constitution"] == "1"}
+    assert sib == {cid(n): mod.DISP_SIBLING_CONFLICT for n in (2, 3, 5, 9)}
+    assert {r["identifier"] for r in res.clean_rows} == {cid(6)}
+    assert res.counts["siblings"]["kept_for_evidence"] == 0
+
+
+def test_keep_evidenced_needs_evidence_tables(tmp_path, monkeypatch):
+    dump = mod.read_molecules(scenario_dump(tmp_path))
+    snap = scenario_snapshot(tmp_path, monkeypatch)
+    with pytest.raises(mod.RemovalError, match="molecule_organism"):
+        mod.build_removal(dump, mod.check_entries(dump.entries), mod.extract_lists(snap),
+                          mod.extract_lichen_kept(snap), sibling_policy="keep-evidenced")
+    with pytest.raises(mod.RemovalError, match="unknown sibling policy"):
+        mod.build_removal(dump, [], {}, [], sibling_policy="keep-some")
 
 
 def test_expansion_ignores_revoked(tmp_path, monkeypatch):
@@ -475,7 +627,7 @@ def test_expansion_kept_conflict(tmp_path, monkeypatch):
     _dump, res = scenario_result(tmp_path, monkeypatch)
     assert [r["disposition"] for r in _rows_of(res, coconut_id=cid(8))] == ["checked and kept"]
     nine = {r["disposition"] for r in _rows_of(res, coconut_id=cid(9))}
-    assert nine == {"checked and kept, removed by another list", "removed"}
+    assert nine == {"checked and kept, removed by another list", mod.DISP_SIBLING_CONFLICT}
     clean_ids = {r["identifier"] for r in res.clean_rows}
     assert cid(8) in clean_ids and cid(9) not in clean_ids
     assert res.counts["kept"]["conflicts"] == 1
@@ -496,7 +648,8 @@ def test_expansion_damage_entry_level(tmp_path, monkeypatch):
 def test_build_accounting_in_result(tmp_path, monkeypatch):
     dump, res = scenario_result(tmp_path, monkeypatch)
     approved = dump.status_counts["APPROVED"]
-    removed_ids = {r["molecule_id"] for r in res.removed_rows if r["disposition"] == "removed"}
+    removed_ids = {r["molecule_id"] for r in res.removed_rows
+                   if r["disposition"] in mod.REMOVAL_DISPOSITIONS}
     assert len(res.clean_rows) + len(removed_ids) == approved == 12
     c = res.counts
     assert c["lists"]["878"]["entries_after_expansion"] == 3
@@ -550,7 +703,7 @@ def test_build_outputs_and_accounting(tmp_path, monkeypatch):
     _, removed = _read_tsv(out / "coconut-removed-entries.tsv.gz")
     _, status = _read_tsv(out / "coconut-status-lookup.tsv.gz")
     assert len(status) == len(SCENARIO)
-    removed_approved = {r[1] for r in removed if r[8] == "removed"}
+    removed_approved = {r[1] for r in removed if r[8] in mod.REMOVAL_DISPOSITIONS}
     assert len(clean) + len(removed_approved) == 12
     counts = json.loads((out / "counts.json").read_text())
     assert counts["dump_status_counts"] == {"APPROVED": 12, "REVOKED": 2, "DRAFT": 1}
@@ -577,8 +730,9 @@ def test_build_provenance_keys(tmp_path, monkeypatch):
         "coconut_release", "coconut_dump_url", "coconut_dump_sha256", "coconut_dump_bytes",
         "coconut_entries_approved", "coconut_entries_removed", "coconut_entries_removed_flagged",
         "coconut_entries_removed_damaged", "coconut_entries_in_db",
-        "coconut_removal_list_sha256", "coconut_removal_snapshot_utc", "coconut_rdkit_version",
-        "coconut_structure_source"])
+        "coconut_removal_list_sha256", "coconut_removal_snapshot_utc",
+        "coconut_removal_sibling_policy", "coconut_rdkit_version", "coconut_structure_source"])
+    assert prov["coconut_removal_sibling_policy"] == "remove-all"
     assert all(isinstance(v, str) for v in prov.values())
     removed_sha = hashlib.sha256((out / "coconut-removed-entries.tsv.gz").read_bytes())
     assert prov["coconut_removal_list_sha256"] == removed_sha.hexdigest()
@@ -619,6 +773,19 @@ def test_build_unclassified_issue_stops(tmp_path, monkeypatch, capsys):
     assert rc == 1
     assert "77777" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_build_cli_sibling_policy(tmp_path, monkeypatch, capsys):
+    rc, out = _build(tmp_path, monkeypatch, "kept", sibling_policy="keep-evidenced")
+    assert rc == 1  # the scenario dump has no organism/citation blocks
+    assert "molecule_organism" in capsys.readouterr().err
+    assert not out.exists()
+    with pytest.raises(SystemExit):
+        _build(tmp_path, monkeypatch, "bad", sibling_policy="keep-some")
+    rc, out = _build(tmp_path, monkeypatch, "default")
+    assert rc == 0
+    assert json.loads((out / "manifest.json").read_text())["sibling_policy"] == "remove-all"
+    assert "Sibling policy: remove-all" in (out / "counts.md").read_text()
 
 
 def test_build_refuses_existing_out_dir(tmp_path, monkeypatch):

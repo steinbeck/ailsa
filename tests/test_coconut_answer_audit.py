@@ -208,6 +208,20 @@ def test_audit_removal_hits_reported(audit_inputs) -> None:
         assert audit_inputs[k].read_bytes() == v
 
 
+def test_audit_sibling_conflict_is_a_removal(audit_inputs) -> None:
+    mod = _load()
+    _write_gz(audit_inputs["removed"], REM_HDR, [
+        _rrow("CNP9999002.0", "lost_removed", "882", "constitution sibling",
+              "removed by constitution, conflicts with list criterion"),
+        _rrow("CNP9999100.0", "gained", "878", "sibling with evidence",
+              "kept: own natural-origin evidence (sibling of a flagged entry)"),
+    ])
+    assert mod.main(_argv(audit_inputs)) == 0
+    pc = _per_case(audit_inputs)
+    assert pc["CASE9902"]["reason"] == "removed by 882"
+    assert pc["CASE9909"]["hit_issues"] == ""
+
+
 def test_audit_name_scheme(audit_inputs) -> None:
     mod = _load()
     assert mod._dump_ids("CNP9999001") == ["CNP9999001", "CNP9999001.0"]

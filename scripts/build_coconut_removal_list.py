@@ -23,6 +23,14 @@ Accounting rule
   radical, InChIKey mismatch (constitution), InChIKey mismatch (stereo layer). More than 120
   heavy atoms is a flag only: the entry stays, without shifts.
 
+Sibling policy (``build --sibling-policy``)
+  A list flags entries; the constitution expansion (D-06) adds every approved entry with the same
+  first InChIKey block. Such a sibling is not itself on the list, so it gets its own row and
+  reason. ``remove-all`` (default) removes it (disposition "removed by constitution, conflicts
+  with list criterion"); ``keep-evidenced`` keeps a sibling whose own organism rows in the dump
+  name a citation (``molecule_organism.citation_ids``), listed as "kept: own natural-origin
+  evidence (sibling of a flagged entry)". Both read only the dump and the public snapshot.
+
 Security rule
   Dump and issue text are untrusted input: standard-library parsing only, identifiers extracted
   by regular expression, nothing is evaluated. Run with ``python -I`` on downloaded data.
@@ -208,6 +216,16 @@ class DumpRead:
     columns: list[str]
     collections: dict[int, str]
     molecule_collections: dict[int, list[int]]
+    # natural-origin evidence (COPY public.molecule_organism and public.citations): molecules
+    # with at least one organism row, and per molecule the citation ids its organism rows name
+    organism_molecules: set[int] = dataclasses.field(default_factory=set)
+    organism_citations: dict[int, set[int]] = dataclasses.field(default_factory=dict)
+    citation_ids: set[int] = dataclasses.field(default_factory=set)
+    tables_seen: set[str] = dataclasses.field(default_factory=set)
+
+    def has_evidence(self, molecule_id: int) -> bool:
+        """True when an organism row of the molecule names a citation present in the dump."""
+        return any(c in self.citation_ids for c in self.organism_citations.get(molecule_id, ()))
 
 
 def _entry(row: dict[str, str | None]) -> DumpEntry:
@@ -229,7 +247,13 @@ _TABLES = {
     "molecules": _MOLECULE_COLUMNS,
     "collections": ("id", "title"),
     "collection_molecule": ("collection_id", "molecule_id"),
+    # natural-origin evidence: organism of a molecule with the citations that report it
+    # (citation_ids holds a list such as "[72906]" or "[1315,75756]"; "[]" = no citation)
+    "molecule_organism": ("molecule_id", "citation_ids"),
+    "citations": ("id",),
 }
+
+_INT_RE = re.compile(r"\d+")
 
 
 def read_molecules(path: str | Path, *, limit: int | None = None) -> DumpRead:
@@ -240,6 +264,10 @@ def read_molecules(path: str | Path, *, limit: int | None = None) -> DumpRead:
     status_counts: dict[str, int] = {}
     collections: dict[int, str] = {}
     mol_coll: dict[int, list[int]] = {}
+    org_mols: set[int] = set()
+    org_cits: dict[int, set[int]] = {}
+    citation_ids: set[int] = set()
+    seen: set[str] = set()
     mol_columns: list[str] = []
     table: str | None = None
     cols: list[str] = []
@@ -256,6 +284,7 @@ def read_molecules(path: str | Path, *, limit: int | None = None) -> DumpRead:
                     missing = [c for c in _TABLES[table] if c not in cols]
                     if missing:
                         raise RemovalError(f"COPY public.{table}: columns {missing} not in header")
+                    seen.add(table)
                     if table == "molecules":
                         mol_columns = cols
                 continue
@@ -271,14 +300,23 @@ def read_molecules(path: str | Path, *, limit: int | None = None) -> DumpRead:
                 status_counts[e.status] = status_counts.get(e.status, 0) + 1
             elif table == "collections":
                 collections[int(row["id"] or 0)] = row["title"] or ""
-            else:
+            elif table == "collection_molecule":
                 mol_coll.setdefault(int(row["molecule_id"] or 0), []).append(
                     int(row["collection_id"] or 0)
                 )
+            elif table == "molecule_organism":
+                mid = int(row["molecule_id"] or 0)
+                org_mols.add(mid)
+                cits = {int(x) for x in _INT_RE.findall(row["citation_ids"] or "")}
+                if cits:
+                    org_cits.setdefault(mid, set()).update(cits)
+            else:  # citations
+                citation_ids.add(int(row["id"] or 0))
     if not mol_columns:
         raise RemovalError("no COPY public.molecules block in the dump")
     return DumpRead(
-        entries, status_counts, nbytes, sha.hexdigest(), mol_columns, collections, mol_coll
+        entries, status_counts, nbytes, sha.hexdigest(), mol_columns, collections, mol_coll,
+        org_mols, org_cits, citation_ids, seen,
     )
 
 
@@ -870,6 +908,22 @@ DISP_REMOVED = "removed"
 DISP_KEPT = "checked and kept"
 DISP_KEPT_CONFLICT = "checked and kept, removed by another list"
 DISP_NOT_IN_DUMP = "not in dump"
+# Constitution siblings (D-06) that do not meet their list's own criterion: every entry added by
+# the expansion is, by construction, not on the list itself. Removed under both policies unless
+# ``keep-evidenced`` keeps it for its own natural-origin evidence in the dump.
+DISP_SIBLING_CONFLICT = "removed by constitution, conflicts with list criterion"
+DISP_SIBLING_KEPT = "kept: own natural-origin evidence (sibling of a flagged entry)"
+DISP_SIBLING_KEPT_CONFLICT = (
+    "kept: own natural-origin evidence (sibling of a flagged entry), "
+    "removed by another list or the structure check"
+)
+# Dispositions whose rows are removals (stored in the DB table coconut_removed).
+REMOVAL_DISPOSITIONS = (DISP_REMOVED, DISP_SIBLING_CONFLICT)
+SIBLING_POLICIES = ("remove-all", "keep-evidenced")
+EVIDENCE_TEXT = (
+    "own natural-origin evidence in COCONUT: an organism of the entry is linked to a citation "
+    "(table molecule_organism, column citation_ids)"
+)
 APPROVED = "APPROVED"
 KEPT_ISSUE = "882"
 DAMAGE_ISSUE = "D-08"
@@ -991,6 +1045,29 @@ def assign_dispositions(
     return flagged, other, tally
 
 
+def _sibling_detail(key: str, ident: str, lichen: dict[str, dict[str, str]]) -> str:
+    """Which part of the issue #882 selection a constitution sibling fails (D-05)."""
+    if key != KEPT_ISSUE:
+        return ""
+    row = lichen.get(ident)
+    if row is None:
+        return "not in the Lichen Database collection"
+    if (row.get("only_lichen_database") or "").strip() != "True":
+        return "also in other COCONUT collections"
+    if (row.get("ldb_metabolite") or "").strip():
+        return "a Lichen Database metabolite"
+    if (row.get("schembl_triage") or "").strip() == "keep":
+        return "kept in the issue #882 triage"
+    return ""
+
+
+def _sibling_reason(key: str, ex: ListExtract, ident: str,
+                    lichen: dict[str, dict[str, str]]) -> str:
+    detail = _sibling_detail(key, ident, lichen)
+    text = f"constitution sibling of an entry flagged for: {ex.reason}; not itself on the list"
+    return f"{text} ({detail})" if detail else text
+
+
 def build_removal(
     dump: DumpRead,
     checks: list[StructureCheck],
@@ -998,10 +1075,29 @@ def build_removal(
     kept: list[str],
     structure_reports: dict[int, list[str]] | None = None,
     workers: int = 1,
+    sibling_policy: str = "remove-all",
+    lichen: dict[str, dict[str, str]] | None = None,
 ) -> BuildResult:
-    """Combine the issue lists, constitution expansion and the damage verdicts (D-02..D-08)."""
+    """Combine the issue lists, constitution expansion and the damage verdicts (D-02..D-08).
+
+    ``sibling_policy`` decides about entries the constitution expansion (D-06) adds to a list:
+    ``remove-all`` removes every one of them, ``keep-evidenced`` keeps those with their own
+    natural-origin evidence in the dump (``DumpRead.has_evidence``). Under both policies every
+    such sibling gets its own row and reason, so the conflict with the list criterion is listed.
+    ``lichen`` maps identifiers to their rows of the issue #882 attachment (reason details).
+    """
     from rdkit import rdBase
 
+    if sibling_policy not in SIBLING_POLICIES:
+        raise RemovalError(f"unknown sibling policy {sibling_policy!r}")
+    if sibling_policy == "keep-evidenced" and not {"molecule_organism", "citations"} <= (
+        dump.tables_seen
+    ):
+        raise RemovalError(
+            "sibling policy keep-evidenced needs the COPY blocks public.molecule_organism and "
+            "public.citations, which the dump does not hold"
+        )
+    lichen = lichen or {}
     entries = dump.entries
     approved_idx = [i for i, e in enumerate(entries) if e.status == APPROVED]
     by_ident: dict[str, int] = {}
@@ -1025,15 +1121,30 @@ def build_removal(
 
     rows: list[dict[str, str]] = []
     list_counts: dict[str, dict] = {}
-    expanded_by_list: dict[str, set[int]] = {}
+    expanded_by_list: dict[str, set[int]] = {}  # entries each list removes
+    kept_sibling_rows: list[tuple[int, int]] = []  # (row position, entry index)
+    sibling_conflict_entries: set[int] = set()
     for key, ex in lists.items():
         flagged, other, tally = assign_dispositions(ex.ids, entries, by_ident)
         expanded = expand_by_constitution(flagged, approved_by_block)
-        expanded_by_list[key] = set(expanded)
+        removes = set(flagged)
+        conflicts = kept_evidence = 0
         for i in flagged:
             rows.append(_removed_row(entries[i], key, ex.reason, ex.source_list, 0, DISP_REMOVED))
         for i in sorted(e for e, via in expanded.items() if via):
-            rows.append(_removed_row(entries[i], key, ex.reason, ex.source_list, 1, DISP_REMOVED))
+            reason = _sibling_reason(key, ex, entries[i].identifier or "", lichen)
+            if sibling_policy == "keep-evidenced" and dump.has_evidence(entries[i].molecule_id):
+                kept_sibling_rows.append((len(rows), i))
+                rows.append(_removed_row(entries[i], key, f"{reason}; {EVIDENCE_TEXT}",
+                                         ex.source_list, 1, DISP_SIBLING_KEPT))
+                kept_evidence += 1
+            else:
+                rows.append(_removed_row(entries[i], key, reason, ex.source_list, 1,
+                                         DISP_SIBLING_CONFLICT))
+                removes.add(i)
+                sibling_conflict_entries.add(i)
+                conflicts += 1
+        expanded_by_list[key] = removes
         for ident, i in other:
             rows.append(non_approved_row(ident, i, key, ex.reason, ex.source_list))
         list_counts[key] = {
@@ -1044,6 +1155,9 @@ def build_removal(
             **tally,
             "entries_after_expansion": len(expanded),
             "constitutions_after_expansion": len({entries[i].inchi_key[:14] for i in expanded}),
+            "sibling_conflicts": conflicts,
+            "siblings_kept_evidence": kept_evidence,
+            "entries_removed": len(removes),
             "mentioned_elsewhere": ex.mentioned_elsewhere,
         }
     union: set[int] = set().union(*expanded_by_list.values()) if expanded_by_list else set()
@@ -1074,6 +1188,15 @@ def build_removal(
                                      0, DISP_REMOVED))
 
     removed_set = union | set(damaged)
+    # a sibling kept for its evidence under one list can still be removed by another list or
+    # as damaged: then its kept row says so
+    kept_sibling_conflicts: set[int] = set()
+    for pos, i in kept_sibling_rows:
+        if i in removed_set:
+            rows[pos]["disposition"] = DISP_SIBLING_KEPT_CONFLICT
+            kept_sibling_conflicts.add(i)
+    kept_siblings = {i for _pos, i in kept_sibling_rows} - kept_sibling_conflicts
+    evidence_approved = [i for i in approved_idx if dump.has_evidence(entries[i].molecule_id)]
     clean_idx = [i for i in approved_idx if i not in removed_set]
     clean_set = set(clean_idx)
     clean_rows = [clean_row(entries[i], checks[i]) for i in clean_idx]
@@ -1128,6 +1251,17 @@ def build_removal(
     counts = {
         "dump_status_counts": dict(sorted(dump.status_counts.items())),
         "approved_entries": len(approved_idx),
+        "sibling_policy": sibling_policy,
+        "evidence": {
+            "approved_with_organism": sum(
+                1 for i in approved_idx if entries[i].molecule_id in dump.organism_molecules),
+            "approved_with_organism_and_citation": len(evidence_approved),
+        },
+        "siblings": {
+            "conflict_entries_removed": len(sibling_conflict_entries),
+            "kept_for_evidence": len(kept_siblings),
+            "kept_for_evidence_but_removed_otherwise": len(kept_sibling_conflicts),
+        },
         "lists": list_counts,
         "kept": {
             "listed": len(kept),
@@ -1179,15 +1313,29 @@ def _counts_markdown(counts: dict, snap_meta: dict) -> str:
            f"({snap_meta['issue_count']} issues, {snap_meta['comment_count']} comments).", "",
            f"Dump status counts: {counts['dump_status_counts']}; approved entries: "
            f"{counts['approved_entries']}.", "", "## Removal lists", "",
+           f"Sibling policy: {counts['sibling_policy']}. Every entry the constitution expansion "
+           "adds to a list is not itself on that list; it has its own row (disposition "
+           f"'{DISP_SIBLING_CONFLICT}' when removed, '{DISP_SIBLING_KEPT}' when kept for its "
+           "own natural-origin evidence).", "",
            "| list | issue | listed | approved | not in dump | revoked | draft | "
-           "entries after expansion | constitutions | mentioned elsewhere |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
+           "entries after expansion | constitutions | sibling conflicts | siblings kept | "
+           "entries removed | mentioned elsewhere |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for key, c in counts["lists"].items():
         out.append(
             f"| {key} | {c['issue']}{'' if c['issue_found'] else ' (not in snapshot)'} | "
             f"{c['listed']} | {c['approved']} | {c['not_in_dump']} | {c['revoked_in_dump']} | "
             f"{c['draft_in_dump']} | {c['entries_after_expansion']} | "
-            f"{c['constitutions_after_expansion']} | {c['mentioned_elsewhere']} |")
+            f"{c['constitutions_after_expansion']} | {c['sibling_conflicts']} | "
+            f"{c['siblings_kept_evidence']} | {c['entries_removed']} | "
+            f"{c['mentioned_elsewhere']} |")
+    s, ev = counts["siblings"], counts["evidence"]
+    out += ["", f"Siblings: {s['conflict_entries_removed']} entries removed against their "
+            f"list criterion, {s['kept_for_evidence']} kept for their own evidence "
+            f"({s['kept_for_evidence_but_removed_otherwise']} more kept by the policy but "
+            "removed by another list or the structure check). Approved entries with an organism: "
+            f"{ev['approved_with_organism']}; with an organism linked to a citation: "
+            f"{ev['approved_with_organism_and_citation']}."]
     k = counts["kept"]
     out += ["", f"Kept (issue 882, checked and kept): listed {k['listed']}, approved "
             f"{k['approved']}, after expansion {k['entries_after_expansion']}, conflicts "
@@ -1245,10 +1393,13 @@ def run_build(
     expect_dump_sha256: str | None = None,
     workers: int = 1,
     limit: int | None = None,
+    sibling_policy: str = "remove-all",
 ) -> dict:
     """Build removal table, clean table, status lookup, counts, manifest and provenance."""
     from rdkit import rdBase
 
+    if sibling_policy not in SIBLING_POLICIES:
+        raise RemovalError(f"unknown sibling policy {sibling_policy!r}")
     out = Path(out_dir)
     if out.exists():
         raise RemovalError(f"{out} exists; refusing to overwrite")
@@ -1265,8 +1416,13 @@ def run_build(
         raise RemovalError(f"issues mentioning COCONUT ids without a class: {listing}")
     lists = extract_lists(snap)
     kept = extract_lichen_kept(snap)
+    lichen = {
+        (r.get("identifier") or "").strip(): r
+        for r in _read_csv(snap, "lichen_database_entries.csv", _LICHEN_COLUMNS)
+    }
     checks = check_entries(dump.entries, workers)
-    res = build_removal(dump, checks, lists, kept, _structure_report_ids(snap), workers)
+    res = build_removal(dump, checks, lists, kept, _structure_report_ids(snap), workers,
+                        sibling_policy, lichen)
 
     out.mkdir(parents=True)
     removed_path = out / "coconut-removed-entries.tsv.gz"
@@ -1290,6 +1446,7 @@ def run_build(
         "coconut_entries_in_db": str(counts["clean"]["entries"]),
         "coconut_removal_list_sha256": removed_sha,
         "coconut_removal_snapshot_utc": snap.meta["snapshot_utc"],
+        "coconut_removal_sibling_policy": sibling_policy,
         "coconut_rdkit_version": rdBase.rdkitVersion,
         "coconut_structure_source": (
             f"{COCONUT_RELEASE}: full SQL dump coconut-dump-12-2026.sql (sha256 {dump.sha256}), "
@@ -1310,6 +1467,8 @@ def run_build(
         "attachments_md5": snap.meta["attachments_md5"],
         "issue_classes": {str(n): c for n, c in sorted(ISSUE_CLASSES.items())},
         "list_rules": LIST_RULES,
+        "sibling_policy": sibling_policy,
+        "dump_tables_read": sorted(dump.tables_seen),
         "outputs_sha256": {
             p.name: _sha256_file(p) for p in sorted(out.iterdir()) if p.is_file()
         },
@@ -1342,6 +1501,10 @@ def main(argv: list[str] | None = None) -> int:
     bld.add_argument("--expect-dump-sha256")
     bld.add_argument("--workers", type=int, default=1)
     bld.add_argument("--limit-molecules", type=int)
+    bld.add_argument("--sibling-policy", choices=SIBLING_POLICIES, default="remove-all",
+                     help="constitution siblings that are not themselves on a list: remove all "
+                     "(default) or keep those with own natural-origin evidence in the dump "
+                     "(an organism linked to a citation)")
     args = parser.parse_args(argv)
     try:
         if args.command == "snapshot":
@@ -1349,7 +1512,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "build":
             run_build(args.dump, args.snapshot_dir, args.out_dir, args.expect_dump_sha256,
-                      args.workers, args.limit_molecules)
+                      args.workers, args.limit_molecules, args.sibling_policy)
             return 0
         if Path(args.report).exists():
             raise RemovalError(f"{args.report} exists; refusing to overwrite")
