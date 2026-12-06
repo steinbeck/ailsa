@@ -621,10 +621,72 @@ Plans:
 **Goal:** The reference DB's COCONUT part is rebuilt from a fresh export of the current COCONUT instead of the old COCONUT v5 structures (read so far from the file distributed with the shift dataset doi:10.5281/zenodo.6561449; v5 had many structure problems): the export's format, licence and identifiers (`CNP…`) are clarified; **before prediction the export is cleaned: every structure flagged as not a natural product in the existing COCONUT GitHub issues (Steinbeck-Lab/coconut, e.g. the `curation`/`data curation` issues on synthetic compounds, pesticides, biocides, industrial chemicals, SCHEMBL-annotated entries, revocations — open and closed) is removed, with the removal list (CNP id, issue number, reason) kept as a documented artefact** (owner, 2026-12-06); shiftpred 1.2.0 predictions are recomputed on Draco with the existing pipeline, the DB is rebuilt (compounds, shifts, HOSE and bond-pair statistics), the measurements that depend on the DB (dereplication, detection statistics) are redone, and figshare version 6 and version 2.0 of the Zenodo shift dataset are published (owner uploads last). Inserted 2026-12-06 on the owner's proposal.
 **Requirements**: COCO-01, COCO-02, COCO-03, COCO-04, COCO-05
 **Depends on:** Phase 108.1
-**Plans:** 0 plans
+**Plans:** 19 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 108.2 to break down)
+**Wave 1**
+
+- [ ] 108.2-01-PLAN.md — cleaning script part 1: SQL-dump reader (all statuses, whole-file sha256), damaged-structure check, aligned .smi/SDF source writer
+- [ ] 108.2-02-PLAN.md — merge carries the dump SMILES/InChIKey and takes the structure-source line; SMILES-route job files; local per-part prediction driver
+- [ ] 108.2-03-PLAN.md — DB code: `coconut_removed` table, COCONUT compound replacement on a copy, `ailsa database import-coconut`, provenance keys, identity lookup order
+- [ ] 108.2-04-PLAN.md — host tooling: hose part run checks, local hose-part driver, tracked full-DB check script
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 108.2-05-PLAN.md — cleaning script part 2: issue snapshot, locked removal lists, constitution expansion, dispositions, issue inventory, `build` subcommand
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 108.2-06-PLAN.md — Sheldon: issue snapshot frozen, removal list and structure check on the December 2026 dump, counts verified, source files, Ponder copies; public method and count table
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 108.2-07-PLAN.md — Sheldon: accurate-tier env check, smoke prediction and merge, SMILES-route positive control, full prediction and merge started
+
+**Wave 5** *(runs while the prediction computes)*
+
+- [ ] 108.2-08-PLAN.md — removal list in the Zenodo export; local lost-answer audit
+
+**Wave 6**
+
+- [ ] 108.2-09-PLAN.md — Sheldon: v6 build stage on a copy (compounds, removal table, shifts, bond pairs, checks); both hose_stats variants started
+
+**Wave 7** *(runs while the hose parts compute)*
+
+- [ ] 108.2-10-PLAN.md — credit module with check and one-command licence switch; new credit and history in docs, deck and record metadata; outside-face check extended
+
+**Wave 8**
+
+- [ ] 108.2-11-PLAN.md — Sheldon: hose merge and install, detection statistics, pre-stated variant decision, final v6 file and backup; HOSE ranking arms started (day-long, holds nothing up)
+
+**Wave 9**
+
+- [ ] 108.2-12-PLAN.md — Sheldon: dereplication v5 vs v6, moved environments, HOSE error, stereo families, compound lists; copies to vitus
+
+**Wave 10**
+
+- [ ] 108.2-13-PLAN.md — local grading, lost-answer audit, removal hits, measurement report, regression todos
+- [ ] 108.2-14-PLAN.md — version-6 DB live on Sheldon (by copy) and vitus; figshare zip staged; parity DB fields
+
+**Wave 11**
+
+- [ ] 108.2-15-PLAN.md — Zenodo 2.0 package and figshare version-6 texts in both licence wordings; md5 pin; record metadata
+
+**Wave 12**
+
+- [ ] 108.2-16-PLAN.md — DB numbers in docs and deck; skill credit and counts (hash list regenerated); download help
+
+**Wave 13**
+
+- [ ] 108.2-17-PLAN.md — phase gate: suite/ruff/mypy, blocked-module sweeps, checks on both hosts, parity without waivers, artefact-DB consistency, push-range dry run
+
+**Wave 14**
+
+- [ ] 108.2-18-PLAN.md — HOSE ranking arms graded locally; measurement report and BENCHMARK.md completed
+
+**Wave 15** *(final: owner actions)*
+
+- [ ] 108.2-19-PLAN.md — owner: licence wording, Zenodo 2.0 and figshare version 6 uploads, push decision; then licence switch if needed, API checks, download pointer, DOI, real download, final gate and parity, push range ready
 
 #### Phase 109: Rework the CASE workflow
 
