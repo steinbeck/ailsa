@@ -27,8 +27,10 @@ FIGSHARE_API_URL = "https://api.figshare.com/v2/articles/31073554"
 DATABASE_ARCHIVE_NAME = "ailsa-derep.db.zip"
 # md5 of the prepared current archive (ailsa-derep.db.zip). Used whenever the figshare API
 # gives no checksum, so nothing is ever extracted unverified. This is the md5 of the
-# figshare version-5 archive, and DATABASE_URL names that file (id 72269005).
-DATABASE_MD5 = "ed0584048d8006192dcebeec3e7867d5"
+# figshare version-6 archive (staged, not yet published). DATABASE_URL still names the
+# version-5 file (id 72269005) until the owner publishes version 6, so the md5 check fails
+# loudly (never silently accepts the old archive) until the URL is switched to the new file.
+DATABASE_MD5 = "0b8cfadb1c373ed3b6c355cfbe274d5c"
 # PKG-05: the default output/lookup path uses the new filename, but an
 # existing data/reference/lucy-ng-derep.db keeps resolving — see
 # DatabaseFinder.resolve_default_derep_path() and its uses below.
