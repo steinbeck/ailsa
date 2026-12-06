@@ -363,7 +363,8 @@ def test_snapshot_writes_manifest(tmp_path, monkeypatch):
     assert meta["comments_sha256"] == hashlib.sha256(
         (out / "comments.json").read_bytes()).hexdigest()
     assert set(meta["attachments_md5"]) == {TIER1, TIER2A, LICHEN}
-    assert meta["lists"]["878"]["comment_ids"] == [9]
+    assert meta["lists"]["878"]["comment_ids"] == []  # body-only list
+    assert meta["lists"]["878"]["body_sha256"] == hashlib.sha256(A.encode()).hexdigest()
     assert (out / "attachments" / TIER1).is_file()
     with pytest.raises(mod.RemovalError):
         mod.fetch_snapshot(out, fetcher=_fake_fetcher([], []), downloader=lambda u, d: None)
