@@ -25,8 +25,26 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108.2 (fresh-coconut-export-as-structure-source) — EXECUTING
-Plan: 18 of 19
-Status: Ready to execute
+Plan: 18 and 20 of 20 open, then 19 (owner wave)
+Status: Waiting on (a) the HOSE re-rank arm on Sheldon and (b) the owner's sibling-policy answer (D-17)
+
+**Resume here (2026-12-07 ~00:30) — Phase 108.2, plans 01–17 done, review fixed:**
+
+- Done: plans 01–17 (SUMMARYs), v6 DB live on Sheldon and vitus (pre-review build, md5 a3bfaae7…), figshare zip and
+  Zenodo 2.0 package staged (pre-review; plan 20 regenerates both), gate passed, code review `108.2-REVIEW.md`
+  (2 critical, 9 warnings) fixed in `9ee7421e..8a0c59b2` (`108.2-REVIEW-FIX.md`), todo for the DB-path atom-index base.
+- Running: HOSE re-rank arm `hose-v6` on Sheldon (PID 1249771, 902 units, started 2026-12-06 20:37Z, ~1 day; status
+  `/mnt/raid_drive/chris/ailsa-1082/rerank/hose-v6.status`, ends with `exit=`). A local background wait re-invokes the
+  lane; then run plan 18 (grading on vitus).
+- Plan 20 (gap plan, rebuild after the review fixes): Task 1 done (both removal lists, re-merges, 12 returning entries
+  predicted; `r2/STATUS-plan20.md` on Sheldon). PAUSED until the owner answers D-17: `keep-evidenced` (recommended;
+  12 constitution siblings with their own organism+citation in COCONUT stay: 10 from #759, 1 #878, 1 #428) or
+  `remove-all` (original D-06, 21,078 removed). Write D-17 into 108.2-CONTEXT.md, then re-spawn plan 20 (starts at
+  Task 2).
+- Then plan 19 (owner wave: licence wording CC0 vs CC BY 4.0, Zenodo 2.0 upload as new version of 24872452, figshare
+  v6 upload, push), then code-review re-check, verifier, phase close.
+- Do not touch `ailsa-1082/db/ailsa-derep-v6.db` / `db/ailsa-derep-v5.db` while the arm runs. Ponder copies go
+  directly from Sheldon (`stein@ponder.uni-jena.de`). Requirements COCO-01..05 stay unticked until verification.
 
 **Resume here (2026-12-06) — Phase 108.1 COMPLETE (verification passed):**
 
