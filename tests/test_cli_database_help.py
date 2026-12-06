@@ -31,7 +31,10 @@ def test_download_help_carries_credit() -> None:
     # Click wraps long URLs at hyphens, so compare with all whitespace removed.
     out = "".join(_help().split())
     assert "".join(_current_credit().split()) in out
-    assert "gkae1063" in out
+    # literal essentials, not loaded from the source under test
+    assert "doi:10.1093/nar/gkae1063" in out
+    assert "December2026release" in out
+    assert "https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql" in out
     assert "Nuzillard" not in out
     assert "predicted" in out
     assert "shiftpred" in out

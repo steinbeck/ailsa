@@ -17,6 +17,21 @@ def _good(licence: str = "cc0") -> str:
     return f"Intro.\n\n{cc.current_credit(licence)}\n\n{cc.HISTORY_SENTENCE}\n"
 
 
+def test_current_credit_literal_essentials():
+    """One literal check, independent of the module under test: a wrong sentence in the single
+    credit source must not pass every test that loads its text."""
+    for licence in cc.LICENCE_PHRASES:
+        text = cc.current_credit(licence)
+        assert "COCONUT 2.0, December 2026 release" in text
+        assert "Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025)" in text
+        assert "doi:10.1093/nar/gkae1063" in text
+        assert ("https://coconut.s3.uni-jena.de/prod/downloads/2026-12/"
+                "coconut-dump-12-2026.sql") in text
+        assert "shiftpred 1.2.0" in text and "not measured" in text
+    assert "doi:10.5281/zenodo.5336220" in cc.HISTORY_SENTENCE
+    assert "doi:10.5281/zenodo.6561449" in cc.HISTORY_SENTENCE
+
+
 def test_current_credit_formats():
     a = cc.current_credit("cc0")
     assert "licence: CC0 as stated on the COCONUT download page" in a
