@@ -8,8 +8,8 @@ Purpose
 
 Subcommands
   source     clean table -> aligned ``.smi`` and SDF (this file, Plan 01)
-  snapshot   issue snapshot (added by Plan 05)
-  build      removal lists and clean table from the dump (added by Plan 05)
+  snapshot   freeze the Steinbeck-Lab/coconut issues, comments and attachments (read only)
+  build      removal lists, clean table, status lookup, counts, manifest, provenance
 
 Inputs and outputs
   ``source --clean PATH --out-smi PATH --out-sdf PATH --report PATH [--workers N]`` reads the
@@ -539,6 +539,13 @@ ISSUE_CLASSES: dict[int, str] = {
     771: "structure-report", 375: "structure-report",
 }
 
+# Data-correction and support threads that mention single ids (species, citation, name, link and
+# stereo corrections; none flags an entry as not a natural product). Titles read in the real
+# snapshot of 2026-12-06 (580 issues, 309 comments); each stays unapplied.
+for _n in (55, 57, 150, 170, 171, 233, 268, 269, 318, 357, 372, 373, 438, 506, 528, 532,
+           737, 741, 775, 782, 875, 879):
+    ISSUE_CLASSES[_n] = "other"
+
 STRUCTURE_REPORT_ISSUES = (509, 554, 620, 771, 375)
 
 _ISSUE_URL_RE = re.compile(r"/issues/(\d+)$")
@@ -833,6 +840,490 @@ def unclassified_issues(snap: Snapshot) -> list[tuple[int, str, int]]:
     return sorted(found)
 
 
+# ----------------------------------------------------------------------------------------------
+# removal build (`build` subcommand)
+
+REMOVED_COLUMNS = (
+    "coconut_id",
+    "molecule_id",
+    "inchi_key",
+    "inchi_key_block1",
+    "issue",
+    "reason",
+    "source_list",
+    "via_constitution",
+    "disposition",
+)
+
+STATUS_COLUMNS = (
+    "identifier",
+    "molecule_id",
+    "status",
+    "inchi_key",
+    "inchi_key_block1",
+    "is_parent",
+    "has_stereo",
+    "is_placeholder",
+)
+
+DISP_REMOVED = "removed"
+DISP_KEPT = "checked and kept"
+DISP_KEPT_CONFLICT = "checked and kept, removed by another list"
+DISP_NOT_IN_DUMP = "not in dump"
+APPROVED = "APPROVED"
+KEPT_ISSUE = "882"
+DAMAGE_ISSUE = "D-08"
+
+# Release facts of the December 2026 dump (RESEARCH Q1); the build compares the sha256 on request.
+DUMP_URL = "https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql"
+DUMP_BYTES = 37876916409
+DUMP_SHA256 = "0eca8a2248bbfe56d076ff3d8bfabe0f5d31486682733490b937062b767e0fba"
+DUMP_ETAG = "5cf46ffb3bc9dcb04054c683d44d7f8d-4516"
+DUMP_LAST_MODIFIED = "2026-12-01"
+COCONUT_RELEASE = "COCONUT 2.0, December 2026 release"
+
+FLUORANTHENE_CORE = "c1cc2cccc3-c4ccccc4-c(c1)c23"
+_core_pattern = None
+
+
+def expand_by_constitution(flagged_ids, approved_by_block: dict) -> dict:
+    """Entry id -> via_constitution for every approved entry of a flagged constitution (D-06).
+
+    ``flagged_ids`` are approved entries; ``approved_by_block`` maps the first InChIKey block to
+    the approved entries sharing it. Flagged entries come first (False), siblings after (True).
+    """
+    block_of = {e: b for b, members in approved_by_block.items() for e in members}
+    out: dict = {}
+    for e in flagged_ids:
+        out.setdefault(e, False)
+    for e in list(out):
+        for sib in approved_by_block.get(block_of.get(e, ""), []):
+            out.setdefault(sib, True)
+    return out
+
+
+def _coconut_id(entry: DumpEntry) -> str:
+    return entry.identifier or f"(no identifier) molecule.id={entry.molecule_id}"
+
+
+def _removed_row(entry: DumpEntry, issue: str, reason: str, source_list: str, via: int,
+                 disposition: str) -> dict[str, str]:
+    return {
+        "coconut_id": _coconut_id(entry),
+        "molecule_id": str(entry.molecule_id),
+        "inchi_key": entry.inchi_key,
+        "inchi_key_block1": entry.inchi_key[:14],
+        "issue": issue,
+        "reason": reason,
+        "source_list": source_list,
+        "via_constitution": str(via),
+        "disposition": disposition,
+    }
+
+
+def _criteria_one(smiles: str) -> tuple[bool, bool]:
+    """(contains fluorine, contains the fluoranthene core) for a canonical SMILES."""
+    global _core_pattern
+    need_f, need_core = "F" in smiles, "c" in smiles
+    if not (need_f or need_core):
+        return False, False
+    from rdkit import Chem, RDLogger
+
+    RDLogger.DisableLog("rdApp.*")
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return False, False
+    fluorine = need_f and any(a.GetAtomicNum() == 9 for a in mol.GetAtoms())
+    core = False
+    if need_core:
+        if _core_pattern is None:
+            _core_pattern = Chem.MolFromSmarts(FLUORANTHENE_CORE)
+        core = mol.HasSubstructMatch(_core_pattern)
+    return fluorine, core
+
+
+@dataclasses.dataclass
+class BuildResult:
+    removed_rows: list[dict[str, str]]
+    clean_rows: list[dict[str, str]]
+    status_rows: list[dict[str, str]]
+    counts: dict
+
+
+def _criteria_counts(entries, flags, approved_idx, clean_set) -> dict:
+    out: dict = {}
+    for name, pos in (("fluorine", 0), ("fluoranthene_core", 1)):
+        a = [i for i in approved_idx if flags[i][pos]]
+        c = [i for i in a if i in clean_set]
+        out[name] = {
+            "approved_entries": len(a),
+            "approved_constitutions": len({entries[i].inchi_key[:14] for i in a}),
+            "clean_entries": len(c),
+            "clean_constitutions": len({entries[i].inchi_key[:14] for i in c}),
+        }
+    return out
+
+
+def assign_dispositions(
+    ids: list[str], entries: list[DumpEntry], by_ident: dict[str, int]
+) -> tuple[list[int], list[tuple[str, int | None]], dict[str, int]]:
+    """Split listed ids into approved entries and ids without removal (dispositions).
+
+    Returns (approved entry indices, [(id, entry index or None)] for ids that are revoked, draft
+    or absent in the dump, tally). None of these is an error.
+    """
+    flagged: list[int] = []
+    other: list[tuple[str, int | None]] = []
+    tally = {"not_in_dump": 0, "revoked_in_dump": 0, "draft_in_dump": 0,
+             "other_status_in_dump": 0}
+    for ident in ids:
+        i = by_ident.get(ident)
+        if i is None:
+            other.append((ident, None))
+            tally["not_in_dump"] += 1
+        elif entries[i].status == APPROVED:
+            flagged.append(i)
+        else:
+            other.append((ident, i))
+            status = entries[i].status.lower()
+            tally[f"{status}_in_dump" if status in ("revoked", "draft")
+                  else "other_status_in_dump"] += 1
+    return flagged, other, tally
+
+
+def build_removal(
+    dump: DumpRead,
+    checks: list[StructureCheck],
+    lists: dict[str, ListExtract],
+    kept: list[str],
+    structure_reports: dict[int, list[str]] | None = None,
+    workers: int = 1,
+) -> BuildResult:
+    """Combine the issue lists, constitution expansion and the damage verdicts (D-02..D-08)."""
+    from rdkit import rdBase
+
+    entries = dump.entries
+    approved_idx = [i for i, e in enumerate(entries) if e.status == APPROVED]
+    by_ident: dict[str, int] = {}
+    for i, e in enumerate(entries):
+        if not e.identifier:
+            continue
+        cur = by_ident.get(e.identifier)
+        if cur is None or (entries[cur].status != APPROVED and e.status == APPROVED):
+            by_ident[e.identifier] = i
+    approved_by_block: dict[str, list[int]] = {}
+    for i in approved_idx:
+        approved_by_block.setdefault(entries[i].inchi_key[:14], []).append(i)
+
+    def non_approved_row(ident: str, i: int | None, issue: str, reason: str, src: str) -> dict:
+        if i is None:
+            return {"coconut_id": ident, "molecule_id": "", "inchi_key": "",
+                    "inchi_key_block1": "", "issue": issue, "reason": reason, "source_list": src,
+                    "via_constitution": "0", "disposition": DISP_NOT_IN_DUMP}
+        e = entries[i]
+        return _removed_row(e, issue, reason, src, 0, f"{e.status.lower()} in dump")
+
+    rows: list[dict[str, str]] = []
+    list_counts: dict[str, dict] = {}
+    expanded_by_list: dict[str, set[int]] = {}
+    for key, ex in lists.items():
+        flagged, other, tally = assign_dispositions(ex.ids, entries, by_ident)
+        expanded = expand_by_constitution(flagged, approved_by_block)
+        expanded_by_list[key] = set(expanded)
+        for i in flagged:
+            rows.append(_removed_row(entries[i], key, ex.reason, ex.source_list, 0, DISP_REMOVED))
+        for i in sorted(e for e, via in expanded.items() if via):
+            rows.append(_removed_row(entries[i], key, ex.reason, ex.source_list, 1, DISP_REMOVED))
+        for ident, i in other:
+            rows.append(non_approved_row(ident, i, key, ex.reason, ex.source_list))
+        list_counts[key] = {
+            "issue": LIST_RULES[key]["issue"] if key in LIST_RULES else None,
+            "issue_found": ex.issue_found,
+            "listed": len(ex.ids),
+            "approved": len(flagged),
+            **tally,
+            "entries_after_expansion": len(expanded),
+            "constitutions_after_expansion": len({entries[i].inchi_key[:14] for i in expanded}),
+            "mentioned_elsewhere": ex.mentioned_elsewhere,
+        }
+    union: set[int] = set().union(*expanded_by_list.values()) if expanded_by_list else set()
+
+    # kept entries (D-05): checked and kept unless another list removes the constitution
+    kept_flagged, kept_other, kept_tally = assign_dispositions(kept, entries, by_ident)
+    kept_expanded = expand_by_constitution(kept_flagged, approved_by_block)
+    kept_src = LIST_RULES[KEPT_ISSUE]["source_list"]
+    kept_reason = "checked in issue #882 triage: keep"
+    conflicts = 0
+    for i in kept_flagged:
+        if i in union:
+            conflicts += 1
+            disp = DISP_KEPT_CONFLICT
+        else:
+            disp = DISP_KEPT
+        rows.append(_removed_row(entries[i], KEPT_ISSUE, kept_reason, kept_src, 0, disp))
+    for ident, i in kept_other:
+        rows.append(non_approved_row(ident, i, KEPT_ISSUE, kept_reason, kept_src))
+
+    # damaged entries (D-08), entry level only
+    damaged: dict[int, list[str]] = {i: checks[i].reasons for i in approved_idx
+                                     if checks[i].reasons}
+    damage_src = f"structure check (RDKit {rdBase.rdkitVersion})"
+    for i in approved_idx:
+        if i in damaged:
+            rows.append(_removed_row(entries[i], DAMAGE_ISSUE, "; ".join(damaged[i]), damage_src,
+                                     0, DISP_REMOVED))
+
+    removed_set = union | set(damaged)
+    clean_idx = [i for i in approved_idx if i not in removed_set]
+    clean_set = set(clean_idx)
+    clean_rows = [clean_row(entries[i], checks[i]) for i in clean_idx]
+    status_rows = [
+        {
+            "identifier": e.identifier or "",
+            "molecule_id": str(e.molecule_id),
+            "status": e.status,
+            "inchi_key": e.inchi_key,
+            "inchi_key_block1": e.inchi_key[:14],
+            "is_parent": "1" if e.is_parent else "0",
+            "has_stereo": "1" if e.has_stereo else "0",
+            "is_placeholder": "1" if e.is_placeholder else "0",
+        }
+        for e in entries
+    ]
+
+    # criteria counted, not applied (D-07)
+    smiles = [checks[i].canonical_smiles for i in approved_idx]
+    if workers <= 1:
+        found = [_criteria_one(s) for s in smiles]
+    else:
+        with multiprocessing.get_context("fork").Pool(workers) as pool:
+            found = list(pool.imap(_criteria_one, smiles, chunksize=5000))
+    flags = dict(zip(approved_idx, found, strict=True))
+    criteria = _criteria_counts(entries, flags, approved_idx, clean_set)
+
+    per_reason = {r: sum(1 for i in damaged if r in damaged[i]) for r in DAMAGE_REASONS}
+    per_collection: dict[str, int] = {}
+    for i in damaged:
+        for c in dump.molecule_collections.get(entries[i].molecule_id, []):
+            title = dump.collections.get(c, f"collection {c}")
+            per_collection[title] = per_collection.get(title, 0) + 1
+    keys = list(expanded_by_list)
+    overlaps = {
+        f"{a}&{b}": len(expanded_by_list[a] & expanded_by_list[b])
+        for n, a in enumerate(keys) for b in keys[n + 1:]
+        if expanded_by_list[a] & expanded_by_list[b]
+    }
+    reports: dict[str, dict] = {}
+    seen_present: set[int] = set()
+    seen_caught: set[int] = set()
+    for num, ids in sorted((structure_reports or {}).items()):
+        present = [by_ident[x] for x in ids if x in by_ident]
+        caught = [i for i in present if i in damaged]
+        seen_present.update(present)
+        seen_caught.update(caught)
+        reports[str(num)] = {"listed": len(ids), "present_in_dump": len(present),
+                             "caught_by_d08": len(caught)}
+    flagged_total = len(union)
+    damaged_only = len(set(damaged) - union)
+    counts = {
+        "dump_status_counts": dict(sorted(dump.status_counts.items())),
+        "approved_entries": len(approved_idx),
+        "lists": list_counts,
+        "kept": {
+            "listed": len(kept),
+            "approved": len(kept_flagged),
+            **kept_tally,
+            "entries_after_expansion": len(kept_expanded),
+            "conflicts": conflicts,
+        },
+        "union_entries": flagged_total,
+        "union_constitutions": len({entries[i].inchi_key[:14] for i in union}),
+        "overlaps": overlaps,
+        "damaged": {
+            "entries": len(damaged),
+            "per_reason": per_reason,
+            "also_flagged": len(set(damaged) & union),
+            "per_collection": dict(sorted(per_collection.items())),
+        },
+        "removed": {"flagged": flagged_total, "damaged_only": damaged_only,
+                    "total": flagged_total + damaged_only},
+        "clean": {
+            "entries": len(clean_idx),
+            "over_120_heavy_atoms": sum(1 for i in clean_idx if checks[i].over_120),
+            "multi_component": sum(1 for i in clean_idx if "." in checks[i].canonical_smiles),
+        },
+        "criteria": criteria,
+        "structure_reports": {
+            "issues": reports,
+            "unique_present": len(seen_present),
+            "unique_caught_by_d08": len(seen_caught),
+        },
+    }
+    return BuildResult(rows, clean_rows, status_rows, counts)
+
+
+def _write_tsv(path: Path, columns: tuple[str, ...], rows: list[dict[str, str]]) -> None:
+    with _open_text(path, "xt") as fh:
+        fh.write("\t".join(columns) + "\n")
+        for r in rows:
+            vals = [r[c] for c in columns]
+            for c, v in zip(columns, vals, strict=True):
+                if "\t" in v or "\n" in v:
+                    raise RemovalError(f"{path.name}: field {c} has a tab or newline")
+            fh.write("\t".join(vals) + "\n")
+
+
+def _counts_markdown(counts: dict, snap_meta: dict) -> str:
+    out = ["# COCONUT cleaning counts", "",
+           f"Issue snapshot: {snap_meta['snapshot_utc']} "
+           f"({snap_meta['issue_count']} issues, {snap_meta['comment_count']} comments).", "",
+           f"Dump status counts: {counts['dump_status_counts']}; approved entries: "
+           f"{counts['approved_entries']}.", "", "## Removal lists", "",
+           "| list | issue | listed | approved | not in dump | revoked | draft | "
+           "entries after expansion | constitutions | mentioned elsewhere |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
+    for key, c in counts["lists"].items():
+        out.append(
+            f"| {key} | {c['issue']}{'' if c['issue_found'] else ' (not in snapshot)'} | "
+            f"{c['listed']} | {c['approved']} | {c['not_in_dump']} | {c['revoked_in_dump']} | "
+            f"{c['draft_in_dump']} | {c['entries_after_expansion']} | "
+            f"{c['constitutions_after_expansion']} | {c['mentioned_elsewhere']} |")
+    k = counts["kept"]
+    out += ["", f"Kept (issue 882, checked and kept): listed {k['listed']}, approved "
+            f"{k['approved']}, after expansion {k['entries_after_expansion']}, conflicts "
+            f"{k['conflicts']}.", "",
+            f"Union of the lists: {counts['union_entries']} entries in "
+            f"{counts['union_constitutions']} constitutions. Overlaps: {counts['overlaps']}.", "",
+            "## Damaged entries (D-08, entry level)", "", "| reason | entries |", "|---|---|"]
+    for r, n in counts["damaged"]["per_reason"].items():
+        out.append(f"| {r} | {n} |")
+    d = counts["damaged"]
+    out += ["", f"Damaged entries: {d['entries']} (also on a list: {d['also_flagged']}). "
+            f"Per collection: {d['per_collection']}.", "",
+            "## Totals", "",
+            f"Removed: {counts['removed']['flagged']} flagged, "
+            f"{counts['removed']['damaged_only']} damaged only, {counts['removed']['total']} in "
+            f"total. Clean: {counts['clean']['entries']} (over 120 heavy atoms: "
+            f"{counts['clean']['over_120_heavy_atoms']}, multi-component: "
+            f"{counts['clean']['multi_component']}).", "",
+            "## Criteria counted, not applied", "",
+            "| criterion | approved entries | approved constitutions | clean entries | "
+            "clean constitutions |", "|---|---|---|---|---|"]
+    for name, c in counts["criteria"].items():
+        out.append(f"| {name} | {c['approved_entries']} | {c['approved_constitutions']} | "
+                   f"{c['clean_entries']} | {c['clean_constitutions']} |")
+    sr = counts["structure_reports"]
+    out += ["", "## Open structure reports", "",
+            "| issue | listed | present in dump | caught by D-08 |", "|---|---|---|---|"]
+    for num, c in sr["issues"].items():
+        out.append(f"| {num} | {c['listed']} | {c['present_in_dump']} | {c['caught_by_d08']} |")
+    out += ["", f"Unique ids present: {sr['unique_present']}, caught by D-08: "
+            f"{sr['unique_caught_by_d08']}.", ""]
+    other_nonnp = sorted(n for n, c in ISSUE_CLASSES.items() if c == "nonnp-other")
+    out.append(f"Issues of class nonnp-other: {other_nonnp if other_nonnp else 'none'}.")
+    return "\n".join(out) + "\n"
+
+
+def _structure_report_ids(snap: Snapshot) -> dict[int, list[str]]:
+    out: dict[int, list[str]] = {}
+    for num in STRUCTURE_REPORT_ISSUES:
+        issue = next((i for i in snap.issues if i["number"] == num), None)
+        if issue is None:
+            continue
+        ids = _ids_in(issue["body"])
+        for c in snap.comments:
+            if c["issue_number"] == num:
+                ids.extend(_ids_in(c["body"]))
+        out[num] = list(dict.fromkeys(ids))
+    return out
+
+
+def run_build(
+    dump_path: str | Path,
+    snapshot_dir: str | Path,
+    out_dir: str | Path,
+    expect_dump_sha256: str | None = None,
+    workers: int = 1,
+    limit: int | None = None,
+) -> dict:
+    """Build removal table, clean table, status lookup, counts, manifest and provenance."""
+    from rdkit import rdBase
+
+    out = Path(out_dir)
+    if out.exists():
+        raise RemovalError(f"{out} exists; refusing to overwrite")
+    started = _utc()
+    dump = read_molecules(dump_path, limit=limit)
+    if expect_dump_sha256 and dump.sha256 != expect_dump_sha256:
+        raise RemovalError(
+            f"dump sha256 {dump.sha256} differs from the expected {expect_dump_sha256}"
+        )
+    snap = load_snapshot(snapshot_dir)
+    unclassified = unclassified_issues(snap)
+    if unclassified:
+        listing = ", ".join(f"#{n} ({t!r}, {c} ids)" for n, t, c in unclassified)
+        raise RemovalError(f"issues mentioning COCONUT ids without a class: {listing}")
+    lists = extract_lists(snap)
+    kept = extract_lichen_kept(snap)
+    checks = check_entries(dump.entries, workers)
+    res = build_removal(dump, checks, lists, kept, _structure_report_ids(snap), workers)
+
+    out.mkdir(parents=True)
+    removed_path = out / "coconut-removed-entries.tsv.gz"
+    _write_tsv(removed_path, REMOVED_COLUMNS, res.removed_rows)
+    _write_tsv(out / "coconut-clean.tsv.gz", CLEAN_COLUMNS, res.clean_rows)
+    _write_tsv(out / "coconut-status-lookup.tsv.gz", STATUS_COLUMNS, res.status_rows)
+    counts = res.counts
+    (out / "counts.json").write_text(json.dumps(counts, indent=1, sort_keys=True) + "\n",
+                                     encoding="utf-8")
+    (out / "counts.md").write_text(_counts_markdown(counts, snap.meta), encoding="utf-8")
+    removed_sha = _sha256_file(removed_path)
+    provenance = {
+        "coconut_release": COCONUT_RELEASE,
+        "coconut_dump_url": DUMP_URL,
+        "coconut_dump_sha256": dump.sha256,
+        "coconut_dump_bytes": str(dump.byte_count),
+        "coconut_entries_approved": str(counts["approved_entries"]),
+        "coconut_entries_removed": str(counts["removed"]["total"]),
+        "coconut_entries_removed_flagged": str(counts["removed"]["flagged"]),
+        "coconut_entries_removed_damaged": str(counts["removed"]["damaged_only"]),
+        "coconut_entries_in_db": str(counts["clean"]["entries"]),
+        "coconut_removal_list_sha256": removed_sha,
+        "coconut_removal_snapshot_utc": snap.meta["snapshot_utc"],
+        "coconut_rdkit_version": rdBase.rdkitVersion,
+        "coconut_structure_source": (
+            f"{COCONUT_RELEASE}: full SQL dump coconut-dump-12-2026.sql (sha256 {dump.sha256}), "
+            "all approved entries minus the removals listed in table coconut_removed"
+        ),
+    }
+    (out / "db-provenance.json").write_text(json.dumps(provenance, indent=1, sort_keys=True) + "\n",
+                                            encoding="utf-8")
+    manifest = {
+        "dump": {
+            "url": DUMP_URL, "expected_bytes": DUMP_BYTES, "expected_sha256": DUMP_SHA256,
+            "etag": DUMP_ETAG, "last_modified": DUMP_LAST_MODIFIED,
+            "read_bytes": dump.byte_count, "read_sha256": dump.sha256,
+            "molecule_columns": dump.columns, "limit_molecules": limit,
+        },
+        "snapshot": snap.meta,
+        "snapshot_json_sha256": _sha256_file(snap.directory / "snapshot.json"),
+        "attachments_md5": snap.meta["attachments_md5"],
+        "issue_classes": {str(n): c for n, c in sorted(ISSUE_CLASSES.items())},
+        "list_rules": LIST_RULES,
+        "outputs_sha256": {
+            p.name: _sha256_file(p) for p in sorted(out.iterdir()) if p.is_file()
+        },
+        "rdkit_version": rdBase.rdkitVersion,
+        "python_version": sys.version.split()[0],
+        "script_sha256": _sha256_file(__file__),
+        "started_utc": started,
+        "finished_utc": _utc(),
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n",
+                                       encoding="utf-8")
+    return counts
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -844,10 +1335,21 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--out-sdf", required=True)
     src.add_argument("--report", required=True)
     src.add_argument("--workers", type=int, default=1)
+    bld = sub.add_parser("build", help="removal lists and clean table from the dump")
+    bld.add_argument("--dump", required=True)
+    bld.add_argument("--snapshot-dir", required=True)
+    bld.add_argument("--out-dir", required=True)
+    bld.add_argument("--expect-dump-sha256")
+    bld.add_argument("--workers", type=int, default=1)
+    bld.add_argument("--limit-molecules", type=int)
     args = parser.parse_args(argv)
     try:
         if args.command == "snapshot":
             fetch_snapshot(args.out_dir)
+            return 0
+        if args.command == "build":
+            run_build(args.dump, args.snapshot_dir, args.out_dir, args.expect_dump_sha256,
+                      args.workers, args.limit_molecules)
             return 0
         if Path(args.report).exists():
             raise RemovalError(f"{args.report} exists; refusing to overwrite")

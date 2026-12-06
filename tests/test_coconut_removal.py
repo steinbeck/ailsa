@@ -518,10 +518,12 @@ def test_criteria_patterns():
 
 
 def _build(tmp_path, monkeypatch, name="out", **kw):
-    dump = scenario_dump(tmp_path)
-    snap = scenario_snapshot(tmp_path, monkeypatch)
+    dump = tmp_path / "dump.sql"
+    if not dump.exists():
+        scenario_dump(tmp_path)
+        scenario_snapshot(tmp_path, monkeypatch)
     out = tmp_path / name
-    args = ["build", "--dump", str(dump), "--snapshot-dir", str(snap.directory),
+    args = ["build", "--dump", str(dump), "--snapshot-dir", str(tmp_path / "snap"),
             "--out-dir", str(out)]
     for k, v in kw.items():
         args += [f"--{k.replace('_', '-')}", str(v)]
@@ -621,10 +623,8 @@ def test_build_unclassified_issue_stops(tmp_path, monkeypatch, capsys):
 
 def test_build_refuses_existing_out_dir(tmp_path, monkeypatch):
     _rc, out = _build(tmp_path, monkeypatch)
-    dump = scenario_dump(tmp_path / "again") if False else tmp_path / "dump.sql"
-    snap = tmp_path / "snap"
-    assert mod.main(["build", "--dump", str(dump), "--snapshot-dir", str(snap),
-                     "--out-dir", str(out)]) == 1
+    assert mod.main(["build", "--dump", str(tmp_path / "dump.sql"),
+                     "--snapshot-dir", str(tmp_path / "snap"), "--out-dir", str(out)]) == 1
 
 
 def test_build_reads_no_truth():
