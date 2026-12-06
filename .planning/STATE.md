@@ -29,6 +29,23 @@ Phase: 109
 Plan: Not started
 Status: Ready to plan
 
+**Resume here (2026-12-06) — Phase 108.1 COMPLETE (verification passed):**
+- Pushed `995ed732..c3968de5` (2026-12-05, owner's yes). Phase-close commits after that are local (push needs the owner's yes).
+- Public: figshare item 31073554 **version 5** (file id 72269005, md5 ed0584048d8006192dcebeec3e7867d5; full description
+  re-published 2026-12-06) and the standalone **Zenodo shift dataset doi:10.5281/zenodo.24872452** (description
+  corrected; version field and related identifiers still empty — optional, with the next version).
+- **Credit rule (owner, 2026-12-05):** COCONUT structures are credited to COCONUT v5 (Sorokina & Steinbeck,
+  doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al. 2021, doi:10.1186/s13321-020-00478-9); Nuzillard's dataset only
+  supplied the shifts of DB versions 1–4 (history sentence). Outside-face check 12/12c enforce it.
+- Results (108.1-MEASUREMENT.md): rank 1 on 202 graded benchmark runs 139 (old) → 148 (shiftpred fast/accurate),
+  top 10 unchanged; 142-set check 0.965 vs 0.866; rebuilt HOSE table ≈ old.
+- Hosts: v5 live on vitus (`~/ailsa-db/ailsa-derep.db`, symlinks) and Sheldon (old v4 kept as `ailsa-derep-v4.db`).
+  Benchmark run folders backed up on Sheldon, Ponder and vitus (`~/ailsa-backup/backup-sheldon-2026-12-04/`).
+  Draco cleaned up (4.8 GB left: predictions, v5, measurements). Sheldon system SSD worn out — admins informed by mail.
+- Next: owner's proposal (2026-12-05) to rebuild the structure source from a fresh export of the current COCONUT
+  (old v5 had many problems) as its own small phase; then Phase 109. Open owner decision: passphrase for vitus
+  `~/.ssh/id_ed25519` (Draco rules require passphrase-secured keys).
+
 **Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
 
 **Update 2026-12-05 ~14:10 local: plan 13 COMPLETE** — all six re-rank arms exit=0 (`hose-new-all` 12:04 UTC), no orphans, outputs copied to `sheldon-out/` with equal sha256, shifts DB quick_check ok. Next: plan 14 (local grading). The block below is the earlier state.
