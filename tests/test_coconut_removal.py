@@ -374,3 +374,260 @@ def test_lists_unclassified_issue(tmp_path, monkeypatch):
     issues = [_issue(878, f"{A}"), _issue(99999, f"{B} {C}"), _issue(1)]
     snap = make_snapshot(tmp_path, monkeypatch, issues, [_comment(1, 99999, f"{D}")])
     assert mod.unclassified_issues(snap) == [(99999, "t", 3)]
+
+
+# ----------------------------------------------------------------------------------------------
+# Plan 05: expansion, dispositions, build outputs
+
+import gzip  # noqa: E402
+
+from ailsa.database import coconut_replace as cr  # noqa: E402
+
+ALA_L, ALA_D, ALA_FLAT = "C[C@H](N)C(=O)O", "C[C@@H](N)C(=O)O", "CC(N)C(=O)O"
+LAC_L, LAC_D, LAC_FLAT = "C[C@H](O)C(=O)O", "C[C@@H](O)C(=O)O", "CC(O)C(=O)O"
+BUT_R, BUT_S = "C[C@H](O)CC", "C[C@@H](O)CC"
+SALT = "CCCCCCCCCC(=O)[O-].[Na+]"
+
+
+def cid(n: int) -> str:
+    return f"CNP99990{n:02d}.1"
+
+
+ABSENT = "CNP9999099.1"
+
+# (molecule id, smiles, status, stored key override, identifier override)
+SCENARIO = [
+    (1, ALA_L, "APPROVED", None, None),
+    (2, SALT, "APPROVED", None, None),
+    (3, ALA_FLAT, "APPROVED", None, None),
+    (4, ALA_D, "REVOKED", None, None),
+    (5, "CCO", "APPROVED", None, None),
+    (6, "CCCC", "REVOKED", None, None),
+    (7, "CCCCC", "DRAFT", None, None),
+    (8, "CCCCCC", "APPROVED", None, None),
+    (9, BUT_R, "APPROVED", None, None),
+    (10, BUT_S, "APPROVED", None, None),
+    (11, LAC_L, "APPROVED", _key(LAC_D), None),
+    (12, LAC_D, "APPROVED", None, None),
+    (13, LAC_FLAT, "APPROVED", None, None),
+    (14, ALA_D, "APPROVED", None, None),
+    (15, "CCCCCCO", "APPROVED", None, "\\N"),
+]
+
+
+def scenario_dump(tmp_path) -> Path:
+    rows = []
+    for mid, smi, status, key, ident in SCENARIO:
+        r = _row(mid, ident or cid(mid), smi, status)
+        r["standard_inchi_key"] = key or _key(smi)
+        rows.append(r)
+    p = tmp_path / "dump.sql"
+    p.write_text(_dump_text(rows, COLS))
+    return p
+
+
+def scenario_snapshot(tmp_path, monkeypatch):
+    issues = [_issue(878, f"flag {cid(1)}"), _issue(880, f"{cid(6)} {ABSENT}"),
+              _issue(428, f"{cid(7)}")]
+    files = {
+        TIER1: _csv_text(["identifier"], [[cid(10)]]),
+        LICHEN: _csv_text(["identifier", "only_lichen_database", "ldb_metabolite",
+                           "schembl_triage"],
+                          [[cid(8), "True", "", "keep"], [cid(9), "True", "", "keep"]]),
+    }
+    return make_snapshot(tmp_path, monkeypatch, issues, [], files)
+
+
+def scenario_result(tmp_path, monkeypatch):
+    dump = mod.read_molecules(scenario_dump(tmp_path))
+    snap = scenario_snapshot(tmp_path, monkeypatch)
+    checks = mod.check_entries(dump.entries)
+    lists = mod.extract_lists(snap)
+    res = mod.build_removal(dump, checks, lists, mod.extract_lichen_kept(snap))
+    return dump, res
+
+
+def _rows_of(res, **match):
+    return [r for r in res.removed_rows if all(r[k] == v for k, v in match.items())]
+
+
+def test_expansion_adds_siblings():
+    got = mod.expand_by_constitution([1], {"B1": [1, 2, 3], "B2": [4]})
+    assert got == {1: False, 2: True, 3: True}
+
+
+def test_expansion_siblings_in_build(tmp_path, monkeypatch):
+    _dump, res = scenario_result(tmp_path, monkeypatch)
+    rows = _rows_of(res, issue="878", disposition="removed")
+    assert {r["coconut_id"]: r["via_constitution"] for r in rows} == {
+        cid(1): "0", cid(3): "1", cid(14): "1"}  # revoked sibling (4) is not added
+
+
+def test_expansion_ignores_revoked(tmp_path, monkeypatch):
+    _dump, res = scenario_result(tmp_path, monkeypatch)
+    assert [r["disposition"] for r in _rows_of(res, coconut_id=cid(6))] == ["revoked in dump"]
+    assert [r["disposition"] for r in _rows_of(res, coconut_id=ABSENT)] == ["not in dump"]
+    assert [r["disposition"] for r in _rows_of(res, coconut_id=cid(7))] == ["draft in dump"]
+    assert _rows_of(res, coconut_id=cid(4)) == []
+
+
+def test_expansion_kept_conflict(tmp_path, monkeypatch):
+    _dump, res = scenario_result(tmp_path, monkeypatch)
+    assert [r["disposition"] for r in _rows_of(res, coconut_id=cid(8))] == ["checked and kept"]
+    nine = {r["disposition"] for r in _rows_of(res, coconut_id=cid(9))}
+    assert nine == {"checked and kept, removed by another list", "removed"}
+    clean_ids = {r["identifier"] for r in res.clean_rows}
+    assert cid(8) in clean_ids and cid(9) not in clean_ids
+    assert res.counts["kept"]["conflicts"] == 1
+
+
+def test_expansion_damage_entry_level(tmp_path, monkeypatch):
+    _dump, res = scenario_result(tmp_path, monkeypatch)
+    rows = _rows_of(res, coconut_id=cid(11))
+    assert [(r["issue"], r["reason"], r["via_constitution"]) for r in rows] == [
+        ("D-08", "inchikey mismatch (stereo layer)", "0")]
+    assert rows[0]["source_list"].startswith("structure check (RDKit ")
+    clean_ids = {r["identifier"] for r in res.clean_rows}
+    assert {cid(12), cid(13)} <= clean_ids and cid(11) not in clean_ids
+    no_ident = _rows_of(res, issue="D-08", reason="no identifier")
+    assert [r["coconut_id"] for r in no_ident] == ["(no identifier) molecule.id=15"]
+
+
+def test_build_accounting_in_result(tmp_path, monkeypatch):
+    dump, res = scenario_result(tmp_path, monkeypatch)
+    approved = dump.status_counts["APPROVED"]
+    removed_ids = {r["molecule_id"] for r in res.removed_rows if r["disposition"] == "removed"}
+    assert len(res.clean_rows) + len(removed_ids) == approved == 12
+    c = res.counts
+    assert c["lists"]["878"]["entries_after_expansion"] == 3
+    assert c["lists"]["880"]["revoked_in_dump"] == 1 and c["lists"]["880"]["not_in_dump"] == 1
+    assert c["lists"]["428"]["draft_in_dump"] == 1
+    assert c["union_entries"] == 5 and c["union_constitutions"] == 2
+    assert c["removed"] == {"flagged": 5, "damaged_only": 3, "total": 8}
+    assert c["clean"]["entries"] == 4
+    assert c["damaged"]["per_reason"]["counter-ion"] == 1
+    assert c["damaged"]["entries"] == 3
+    assert c["damaged"]["per_collection"] == {"Synthetic collection": 1}
+
+
+def test_criteria_patterns():
+    assert mod._criteria_one("c1ccc2c(c1)-c1cccc3cccc-2c13") == (False, True)
+    assert mod._criteria_one("c1ccc2ccccc2c1") == (False, False)
+    assert mod._criteria_one("CF") == (True, False)
+    assert mod._criteria_one("[Fe]") == (False, False)
+
+
+def _build(tmp_path, monkeypatch, name="out", **kw):
+    dump = scenario_dump(tmp_path)
+    snap = scenario_snapshot(tmp_path, monkeypatch)
+    out = tmp_path / name
+    args = ["build", "--dump", str(dump), "--snapshot-dir", str(snap.directory),
+            "--out-dir", str(out)]
+    for k, v in kw.items():
+        args += [f"--{k.replace('_', '-')}", str(v)]
+    return mod.main(args), out
+
+
+def _read_tsv(path: Path):
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    header = lines[0].split("\t")
+    return header, [line.split("\t") for line in lines[1:] if line]
+
+
+OUTPUTS = ["coconut-removed-entries.tsv.gz", "coconut-clean.tsv.gz",
+           "coconut-status-lookup.tsv.gz", "counts.json", "counts.md", "manifest.json",
+           "db-provenance.json"]
+
+
+def test_build_outputs_and_accounting(tmp_path, monkeypatch):
+    rc, out = _build(tmp_path, monkeypatch)
+    assert rc == 0
+    assert sorted(p.name for p in out.iterdir()) == sorted(OUTPUTS)
+    _, clean = _read_tsv(out / "coconut-clean.tsv.gz")
+    _, removed = _read_tsv(out / "coconut-removed-entries.tsv.gz")
+    _, status = _read_tsv(out / "coconut-status-lookup.tsv.gz")
+    assert len(status) == len(SCENARIO)
+    removed_approved = {r[1] for r in removed if r[8] == "removed"}
+    assert len(clean) + len(removed_approved) == 12
+    counts = json.loads((out / "counts.json").read_text())
+    assert counts["dump_status_counts"] == {"APPROVED": 12, "REVOKED": 2, "DRAFT": 1}
+    assert counts["clean"]["entries"] == len(clean)
+    md = (out / "counts.md").read_text()
+    assert "878" in md and "CNP99990" not in md
+
+
+def test_build_header_contract(tmp_path, monkeypatch):
+    _rc, out = _build(tmp_path, monkeypatch)
+    assert tuple(_read_tsv(out / "coconut-clean.tsv.gz")[0]) == cr.CLEAN_COLUMNS
+    assert tuple(_read_tsv(out / "coconut-removed-entries.tsv.gz")[0]) == cr.REMOVED_COLUMNS
+    assert tuple(_read_tsv(out / "coconut-status-lookup.tsv.gz")[0]) == mod.STATUS_COLUMNS
+    assert mod.REMOVED_COLUMNS == cr.REMOVED_COLUMNS and mod.CLEAN_COLUMNS == cr.CLEAN_COLUMNS
+    # the DB replacement reads both tables back
+    assert len(cr.read_clean_table(out / "coconut-clean.tsv.gz")) == 4
+    assert cr.read_removed_table(out / "coconut-removed-entries.tsv.gz")
+
+
+def test_build_provenance_keys(tmp_path, monkeypatch):
+    _rc, out = _build(tmp_path, monkeypatch)
+    prov = json.loads((out / "db-provenance.json").read_text())
+    assert sorted(prov) == sorted([
+        "coconut_release", "coconut_dump_url", "coconut_dump_sha256", "coconut_dump_bytes",
+        "coconut_entries_approved", "coconut_entries_removed", "coconut_entries_removed_flagged",
+        "coconut_entries_removed_damaged", "coconut_entries_in_db",
+        "coconut_removal_list_sha256", "coconut_removal_snapshot_utc", "coconut_rdkit_version",
+        "coconut_structure_source"])
+    assert all(isinstance(v, str) for v in prov.values())
+    removed_sha = hashlib.sha256((out / "coconut-removed-entries.tsv.gz").read_bytes())
+    assert prov["coconut_removal_list_sha256"] == removed_sha.hexdigest()
+    assert prov["coconut_entries_removed_flagged"] == "5"
+    assert prov["coconut_entries_removed_damaged"] == "3"
+    assert prov["coconut_entries_removed"] == "8" and prov["coconut_entries_in_db"] == "4"
+
+
+def test_build_reproducible(tmp_path, monkeypatch):
+    _rc, a = _build(tmp_path, monkeypatch, "a")
+    _rc, b = _build(tmp_path, monkeypatch, "b")
+    for name in OUTPUTS:
+        if name == "manifest.json":
+            continue
+        assert (a / name).read_bytes() == (b / name).read_bytes(), name
+    ma = json.loads((a / "manifest.json").read_text())
+    mb = json.loads((b / "manifest.json").read_text())
+    for m in (ma, mb):
+        m.pop("started_utc")
+        m.pop("finished_utc")
+    assert ma == mb
+
+
+def test_build_expect_sha256_mismatch(tmp_path, monkeypatch):
+    rc, out = _build(tmp_path, monkeypatch, expect_dump_sha256="0" * 64)
+    assert rc == 1
+    assert not (out / "coconut-removed-entries.tsv.gz").exists()
+    assert not (out / "coconut-clean.tsv.gz").exists()
+
+
+def test_build_unclassified_issue_stops(tmp_path, monkeypatch, capsys):
+    dump = scenario_dump(tmp_path)
+    issues = [_issue(878, cid(1)), _issue(77777, f"{cid(2)} {cid(3)}")]
+    snap = make_snapshot(tmp_path, monkeypatch, issues, [])
+    out = tmp_path / "out"
+    rc = mod.main(["build", "--dump", str(dump), "--snapshot-dir", str(snap.directory),
+                   "--out-dir", str(out)])
+    assert rc == 1
+    assert "77777" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_build_refuses_existing_out_dir(tmp_path, monkeypatch):
+    _rc, out = _build(tmp_path, monkeypatch)
+    dump = scenario_dump(tmp_path / "again") if False else tmp_path / "dump.sql"
+    snap = tmp_path / "snap"
+    assert mod.main(["build", "--dump", str(dump), "--snapshot-dir", str(snap),
+                     "--out-dir", str(out)]) == 1
+
+
+def test_build_reads_no_truth():
+    text = SCRIPT.read_text()
+    for word in ("truth", "benchmark-grading", "grade_blind"):
+        assert word not in text
