@@ -52,6 +52,13 @@ Status: Ready to discuss (`/gsd-discuss-phase 108.2`); afterwards Phase 109
   `/gsd-discuss-phase 108.2`;
   then Phase 109. Deferred by the owner (2026-12-06): passphrase for vitus `~/.ssh/id_ed25519` (Draco rules require
   passphrase-secured keys).
+- Running: nothing (Sheldon, Draco and Ponder idle for this lane). Local commits not pushed yet: the 108.2 roadmap
+  entries (`917869af`, `fb01d4b9`) — push needs the owner's yes, best together with the next work.
+- Pitfalls of this phase: the uni VPN on vitus cuts Tailscale (owner cannot reach the lane while it is up); `srun`
+  without `-n 1` ran commands twice on Draco; SQLite on Draco `/work` (BeeGFS) is ~100x slower — copy DBs to the
+  node-local `/scratch` in the job; Python envs belong in Draco `/home`, not `/work` (URZ rules); Sheldon's system SSD
+  is worn out (keep work and uv caches on the RAID); ranking-harness `imap` writes in order, so its counter lags;
+  re-ranking with the old HOSE path takes about a day for the 256 runs, the shiftpred arms a few hours.
 
 **Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
 
