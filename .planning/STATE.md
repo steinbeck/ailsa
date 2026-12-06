@@ -2,16 +2,15 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: ready_to_plan
-last_updated: 2026-12-06T13:08:51.250Z
-last_activity: 2026-12-05
+status: planning
+last_updated: "2026-12-06T13:17:19.228Z"
+last_activity: 2026-12-06
 progress:
-  total_phases: 12
+  total_phases: 13
   completed_phases: 8
   total_plans: 102
   completed_plans: 102
-  percent: 67
-stopped_at: Phase 108.1 complete (18/18) — ready to discuss Phase 109
+  percent: 62
 ---
 
 # lucy-ng State
@@ -25,26 +24,32 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 
 ## Current Position
 
-Phase: 109
+Phase: 108.2 (fresh COCONUT export as structure source, inserted 2026-12-06)
 Plan: Not started
-Status: Ready to plan
+Status: Ready to discuss (`/gsd-discuss-phase 108.2`); afterwards Phase 109
 
 **Resume here (2026-12-06) — Phase 108.1 COMPLETE (verification passed):**
+
 - Pushed `995ed732..c3968de5` (2026-12-05, owner's yes). Phase-close commits after that are local (push needs the owner's yes).
 - Public: figshare item 31073554 **version 5** (file id 72269005, md5 ed0584048d8006192dcebeec3e7867d5; full description
   re-published 2026-12-06) and the standalone **Zenodo shift dataset doi:10.5281/zenodo.24872452** (description
   corrected; version field and related identifiers still empty — optional, with the next version).
+
 - **Credit rule (owner, 2026-12-05):** COCONUT structures are credited to COCONUT v5 (Sorokina & Steinbeck,
   doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al. 2021, doi:10.1186/s13321-020-00478-9); Nuzillard's dataset only
   supplied the shifts of DB versions 1–4 (history sentence). Outside-face check 12/12c enforce it.
+
 - Results (108.1-MEASUREMENT.md): rank 1 on 202 graded benchmark runs 139 (old) → 148 (shiftpred fast/accurate),
   top 10 unchanged; 142-set check 0.965 vs 0.866; rebuilt HOSE table ≈ old.
+
 - Hosts: v5 live on vitus (`~/ailsa-db/ailsa-derep.db`, symlinks) and Sheldon (old v4 kept as `ailsa-derep-v4.db`).
   Benchmark run folders backed up on Sheldon, Ponder and vitus (`~/ailsa-backup/backup-sheldon-2026-12-04/`).
   Draco cleaned up (4.8 GB left: predictions, v5, measurements). Sheldon system SSD worn out — admins informed by mail.
-- Next: owner's proposal (2026-12-05) to rebuild the structure source from a fresh export of the current COCONUT
-  (old v5 had many problems) as its own small phase; then Phase 109. Open owner decision: passphrase for vitus
-  `~/.ssh/id_ed25519` (Draco rules require passphrase-secured keys).
+
+- Next: **Phase 108.2** (inserted 2026-12-06, owner: "gehen wir gleich an, nach einem Compact"): rebuild the COCONUT
+  part from a fresh export of the current COCONUT (old v5 had many structure problems) → `/gsd-discuss-phase 108.2`;
+  then Phase 109. Deferred by the owner (2026-12-06): passphrase for vitus `~/.ssh/id_ed25519` (Draco rules require
+  passphrase-secured keys).
 
 **Update 2026-12-04 ~14:15 (plan 10 done except runtime): WAITING ON four re-rank arms on Sheldon** (`hose-v4`, `fast`, `accurate`, `accurate-solvent`; status `/mnt/raid_drive/chris/ailsa-1081/rerank/<label>.status`, job table in `ailsa-1081/STATUS.md`). Harness = CLI verified; accurate env is `venv-accurate3`; Sheldon has a bad block in `/home/chris/.cache/uv` and was rebooted twice today. See `108.1-10-SUMMARY.md`.
 
@@ -1281,6 +1286,7 @@ file on a host where several people have root; a technical account is being cons
 - v10.1 roadmap created (2026-07-21): phases 101-103, continuing numbering from the last v10.0 phase (100). Derived from 8 requirements (JC-01..04, JCLI-01..02, JVAL-01..02) following the suggested three-stage shape from the milestone brief: reader (no external binary, highest-risk = ppm-axis correctness) → CLI/bridge/QC reuse (mechanically low-risk — reuses Phase-99 unchanged) → end-to-end validation on `C20H32O2-jcamp` (partly human-gated). 8/8 requirements mapped, no orphans. v10.0's Phase-100 PARTIAL section is preserved unchanged as historical record; v10.1 does not touch or supersede it.
 - Phase 106.1 inserted after Phase 106: Run record core: release R0a of the web-interface specification (structured run record, workspace per run); must land before Phases 109 and 110
 - Phase 108.1 inserted after Phase 108: Licence-clean 13C shifts with shiftpred (owner decision 2026-12-02)
+- Phase 108.2 inserted after Phase 108.1: Fresh COCONUT export as structure source (owner proposal 2026-12-05)
 
 ### Key Decisions (2026-08, outside any milestone)
 

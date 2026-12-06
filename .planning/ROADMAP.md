@@ -228,6 +228,7 @@ prose: `docs/SKILLS.md`. Inserted as Phase 105.1. Background research:
 - [x] **Phase 107: Evaluation bench and team-mode spike** — fixed ~25-dataset evaluation sample, per-run mechanics report, Mac/compute-host parity check, and a decided route for running the agent team unattended (completed 2026-11-29)
 - [x] **Phase 108: Foundation** — full reference DB on the compute host (figshare checked), silent `detect hhb` defect fixed, fragment DB decided, prerequisite checks cover every capability the skill relies on, devil's-advocate checks and sanitiser as scripts (completed 2026-12-01)
 - [x] **Phase 108.1: Licence-clean 13C shifts with shiftpred (INSERTED 2026-12-02)** — (completed 2026-12-06) ranking and prediction use shiftpred 1.2.0 (posterior order); reference DB rebuilt with shiftpred COCONUT shifts and HOSE statistics; measured on the benchmark (rank 1 +4 points); figshare version 5 and the Zenodo shift dataset published
+- [ ] **Phase 108.2: Fresh COCONUT export as structure source (INSERTED 2026-12-06)** — COCONUT part of the reference DB rebuilt from a current COCONUT export (shiftpred recomputed), DB-dependent measurements redone, figshare version 6 and Zenodo shift dataset version 2.0
 - [ ] **Phase 109: Rework the CASE workflow** — coordination along the route chosen in Phase 107, use of statistics/fragments per Phase 108, rules kept only with evidence
 - [ ] **Phase 110: Comparison run** — new skill vs the measured old configuration on the evaluation sample (ablations per open decision 2)
 - [ ] **Phase 111: Repository and hosts** — GitHub repo renamed with a redirect, local folder/LaunchAgent/remotes/compute-host checkout/auto-memory moved, planning documents speak the new name, a `v11.0` release tag; then the deferred PyPI upload
@@ -614,6 +615,16 @@ Plans:
 **Wave 10** *(final: owner actions)*
 
 - [x] 108.1-18-PLAN.md — owner uploads Zenodo dataset and figshare version 5 (human action); API checks, download pin, DOI into docs, real download, final gate and parity, push range ready
+
+### Phase 108.2: Fresh COCONUT export as structure source (INSERTED)
+
+**Goal:** The reference DB's COCONUT part is rebuilt from a fresh export of the current COCONUT instead of the old COCONUT v5 structures (read so far from the file distributed with the shift dataset doi:10.5281/zenodo.6561449; v5 had many structure problems): the export's format, licence and identifiers (`CNP…`) are clarified, shiftpred 1.2.0 predictions are recomputed on Draco with the existing pipeline, the DB is rebuilt (compounds, shifts, HOSE and bond-pair statistics), the measurements that depend on the DB (dereplication, detection statistics) are redone, and figshare version 6 and version 2.0 of the Zenodo shift dataset are published (owner uploads last). Inserted 2026-12-06 on the owner's proposal.
+**Requirements**: TBD
+**Depends on:** Phase 108.1
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 108.2 to break down)
 
 #### Phase 109: Rework the CASE workflow
 
