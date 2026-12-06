@@ -7,10 +7,15 @@
 #SBATCH --job-name=sp-merge
 #
 # Merge job for the shiftpred array (draco_predict_coconut.sbatch). Submit it with
-#   sbatch --parsable --dependency=afterok:<array job id> --output=... --export=ALL,... this-file
+#   sbatch --parsable --dependency=afterok:<array job id> --output=... --export=ALL this-file
 # so that it starts only after every array task succeeded.
 # Required environment: AILSA_SP_DIR (work directory; bin/build_shift_sdf.py lives there),
 # STRUCTURE_SOURCE (provenance text for the structure source), SOURCE (source SDF), SOURCE_SHA256, PARTS_PREFIX (OUT_PREFIX of the array), NPARTS, OUT_DIR.
+# Export these variables in the shell and submit with plain --export=ALL: Slurm splits an
+# --export=ALL,NAME=value list at commas, and the STRUCTURE_SOURCE text contains commas.
+# coconut_structure_source is written twice into the database: by import-coconut (from
+# db-provenance.json) and by import-shiftpred (from this merge's provenance), the last one
+# wins. Pass the coconut_structure_source text of db-provenance.json as STRUCTURE_SOURCE.
 # The array tasks write PARTS_PREFIX.part<I>.models.sha256; with --require-measured the merge
 # fails unless every part measured the support and conformal files it records.
 # Appends "MERGE exit=<code> <UTC time>" to $AILSA_SP_DIR/STATUS, also on failure.
