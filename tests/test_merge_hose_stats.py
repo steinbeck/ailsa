@@ -257,3 +257,89 @@ def test_split_rejects_truncated_input(tmp_path: Path) -> None:
     src.write_text(_fake_sdf(3) + "partial\n  fake\n")
     with pytest.raises(mod.MergeError, match="inside a record"):
         mod.split_sdf(src, tmp_path / "parts", 2)
+
+
+# --------------------------------------------------------------------------- check-runs
+
+
+def _part(tmp_path: Path, name: str, records: int, *, seed: int, compounds=None, failed=0,
+          exit_code=0, shifts_delta=0, rows_delta=0, write_exit=True) -> tuple[Path, Path]:
+    sdf = tmp_path / f"{name}.sdf"
+    sdf.write_text("".join(f"rec{i}\n\n\n$$$$\n" for i in range(records)))
+    db = _build_db(tmp_path / f"{name}.db", _observations(seed=seed, n_chunks=1))
+    con = sqlite3.connect(db)
+    rows, total = con.execute("SELECT COUNT(*), SUM(count) FROM hose_stats").fetchone()
+    con.close()
+    comp = records - failed if compounds is None else compounds
+    (tmp_path / f"{name}.log").write_text(
+        "noise\n"
+        f"Generation complete: compounds={comp}, failed={failed}, "
+        f"shifts={total + shifts_delta}, total_stats={rows + rows_delta}\n"
+    )
+    if write_exit:
+        (tmp_path / f"{name}.exit").write_text(f"{exit_code}\n")
+    return sdf, db
+
+
+def _tasks(tmp_path: Path, parts: list[tuple[Path, Path]]) -> Path:
+    tf = tmp_path / "tasks.txt"
+    tf.write_text("".join(f"{s} {d} all\n" for s, d in parts))
+    return tf
+
+
+def _run_check(mod, tmp_path: Path, parts, expect: int):
+    rep = tmp_path / "rep.json"
+    rc = mod.main(
+        ["check-runs", "--tasks", str(_tasks(tmp_path, parts)), "--expect-records", str(expect),
+         "--report", str(rep)]
+    )
+    return rc, json.loads(rep.read_text())
+
+
+def test_check_runs_ok(tmp_path: Path) -> None:
+    mod = _load()
+    parts = [_part(tmp_path, "a", 2, seed=1), _part(tmp_path, "b", 3, seed=2)]
+    rc, rep = _run_check(mod, tmp_path, parts, 5)
+    assert rc == 0 and rep["ok"] and rep["covered"] == 5
+    assert all(p["ok"] for p in rep["parts"])
+
+
+def test_check_runs_missing_exit_or_nonzero(tmp_path: Path) -> None:
+    mod = _load()
+    parts = [
+        _part(tmp_path, "a", 2, seed=1, write_exit=False),
+        _part(tmp_path, "b", 3, seed=2, exit_code=1),
+    ]
+    rc, rep = _run_check(mod, tmp_path, parts, 5)
+    assert rc == 1 and not rep["ok"]
+    assert [p["ok"] for p in rep["parts"]] == [False, False]
+    assert all(p["problem"] for p in rep["parts"])
+
+
+def test_check_runs_read_shortfall(tmp_path: Path) -> None:
+    mod = _load()
+    parts = [_part(tmp_path, "a", 4, seed=1, compounds=3)]
+    rc, rep = _run_check(mod, tmp_path, parts, 4)
+    assert rc == 1 and "records" in rep["parts"][0]["problem"]
+
+
+def test_check_runs_failed_records(tmp_path: Path) -> None:
+    mod = _load()
+    parts = [_part(tmp_path, "a", 4, seed=1, failed=1)]
+    rc, rep = _run_check(mod, tmp_path, parts, 4)
+    assert rc == 1 and "failed" in rep["parts"][0]["problem"]
+
+
+def test_check_runs_db_mismatch(tmp_path: Path) -> None:
+    mod = _load()
+    rc, _ = _run_check(mod, tmp_path, [_part(tmp_path, "a", 2, seed=1, rows_delta=1)], 2)
+    assert rc == 1
+    rc, _ = _run_check(mod, tmp_path, [_part(tmp_path, "b", 2, seed=1, shifts_delta=1)], 2)
+    assert rc == 1
+
+
+def test_check_runs_coverage(tmp_path: Path) -> None:
+    mod = _load()
+    parts = [_part(tmp_path, "a", 2, seed=1), _part(tmp_path, "b", 3, seed=2)]
+    rc, rep = _run_check(mod, tmp_path, parts, 6)
+    assert rc == 1 and rep["covered"] == 5 and rep["expected"] == 6

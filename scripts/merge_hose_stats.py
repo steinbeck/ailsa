@@ -23,6 +23,10 @@ part boundaries it agrees up to floating-point rounding.
 Subcommands
   split    SDF (plain or .gz) -> parts of N records each (part00000.sdf, ...) + manifest.json
   merge    finished part databases, in record order -> one database with the merged hose_stats
+  check-runs  before a merge: every part run exited 0, read all records of its SDF (log line
+           ``Generation complete`` with compounds + failed = records, failed = 0), and its
+           database agrees with the log (rows = total_stats, sum(count) = shifts); the parts
+           together cover --expect-records; JSON report, exit 1 on any failure
   compare  hose_stats of two databases: same keys, integer columns exactly, mean/std/m2 within
            a relative tolerance; writes a JSON report, exit 1 on any difference
   install  replace hose_stats of a database COPY with a merged table and copy the
@@ -41,6 +45,7 @@ import gzip
 import hashlib
 import json
 import math
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -278,6 +283,99 @@ def merge_parts(part_dbs: list[Path], out_db: Path) -> dict:
     }
 
 
+# --------------------------------------------------------------------------- check-runs
+
+_COMPLETE_RE = re.compile(
+    r"Generation complete: compounds=(\d+), failed=(\d+), shifts=(\d+), total_stats=(\d+)"
+)
+
+
+def _count_records(sdf: Path) -> int:
+    n = 0
+    with _open_text(sdf) as fh:
+        for line in fh:
+            if line.rstrip("\r\n").rstrip() == "$$$$":
+                n += 1
+    return n
+
+
+def _check_one_run(sdf: Path, db: Path) -> dict:
+    base = db.with_suffix("") if db.suffix == ".db" else db
+    res: dict = {"sdf": str(sdf), "db": str(db), "records": None, "compounds": None,
+                 "failed": None, "shifts": None, "rows": None, "sum_count": None,
+                 "ok": False, "problem": ""}
+    exit_file = Path(f"{base}.exit")
+    log_file = Path(f"{base}.log")
+    if not exit_file.is_file():
+        res["problem"] = "exit file missing"
+        return res
+    if exit_file.read_text().strip() != "0":
+        res["problem"] = f"exit file is {exit_file.read_text().strip()!r}, not 0"
+        return res
+    if not sdf.is_file():
+        res["problem"] = "sdf missing"
+        return res
+    res["records"] = _count_records(sdf)
+    if not log_file.is_file():
+        res["problem"] = "log missing"
+        return res
+    matches = _COMPLETE_RE.findall(log_file.read_text(errors="replace"))
+    if not matches:
+        res["problem"] = "no 'Generation complete' line in log"
+        return res
+    compounds, failed, shifts, total_stats = (int(x) for x in matches[-1])
+    res.update(compounds=compounds, failed=failed, shifts=shifts)
+    if compounds <= 0:
+        res["problem"] = "compounds is 0"
+        return res
+    if failed != 0:
+        res["problem"] = f"failed records: {failed}"
+        return res
+    if compounds + failed != res["records"]:
+        res["problem"] = (
+            f"read {compounds + failed} of {res['records']} records (compounds + failed != records)"
+        )
+        return res
+    try:
+        con = _connect_ro(db)
+    except MergeError as exc:
+        res["problem"] = str(exc)
+        return res
+    try:
+        rows, sum_count = con.execute("SELECT COUNT(*), SUM(count) FROM hose_stats").fetchone()
+    except sqlite3.Error as exc:
+        res["problem"] = f"hose_stats unreadable: {exc}"
+        return res
+    finally:
+        con.close()
+    res["rows"], res["sum_count"] = rows, sum_count or 0
+    if rows != total_stats:
+        res["problem"] = f"db rows {rows} != total_stats {total_stats}"
+    elif (sum_count or 0) != shifts:
+        res["problem"] = f"db sum(count) {sum_count} != shifts {shifts}"
+    else:
+        res["ok"] = True
+    return res
+
+
+def check_runs(tasks: Path, expect_records: int) -> dict:
+    """Prove every part run read its whole input; see the module docstring."""
+    parts = []
+    for line in tasks.read_text().splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        if len(fields) != 3:
+            raise MergeError(f"bad task line (need '<sdf> <db> <variant>'): {line!r}")
+        parts.append(_check_one_run(Path(fields[0]), Path(fields[1])))
+    if not parts:
+        raise MergeError("no tasks in task file")
+    covered = sum(p["records"] or 0 for p in parts if p["ok"])
+    ok = all(p["ok"] for p in parts) and covered == expect_records
+    return {"parts": parts, "covered": covered, "expected": expect_records, "ok": ok,
+            "checked_utc": _utc()}
+
+
 # --------------------------------------------------------------------------- compare
 
 
@@ -483,6 +581,11 @@ def main(argv: list[str] | None = None) -> int:
     mp.add_argument("--report", type=Path, default=None)
     mp.add_argument("parts", type=Path, nargs="+")
 
+    kp = sub.add_parser("check-runs", help="verify finished part runs before merging")
+    kp.add_argument("--tasks", type=Path, required=True)
+    kp.add_argument("--expect-records", type=int, required=True)
+    kp.add_argument("--report", type=Path, default=None)
+
     cp = sub.add_parser("compare", help="compare hose_stats of two databases")
     cp.add_argument("a", type=Path)
     cp.add_argument("b", type=Path)
@@ -504,6 +607,10 @@ def main(argv: list[str] | None = None) -> int:
             # keep the given order: it must be record order for the fold to match the serial run
             _emit(merge_parts(list(args.parts), args.out), args.report)
             return 0
+        if args.cmd == "check-runs":
+            rep = check_runs(args.tasks, args.expect_records)
+            _emit(rep, args.report)
+            return 0 if rep["ok"] else 1
         if args.cmd == "compare":
             rep = compare_dbs(args.a, args.b, args.rel_tol, args.abs_tol)
             _emit(rep, args.report)
