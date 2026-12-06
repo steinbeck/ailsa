@@ -252,7 +252,7 @@ def _fake_fetcher(issues, comments):
 
     def fetch(path: str) -> list:
         kind = "comments" if "/issues/comments" in path else "issues"
-        page = int(path.split("page=")[1].split("&")[0]) - 1
+        page = int(path.rsplit("&page=", 1)[1]) - 1
         return pages[kind][page] if page < len(pages[kind]) else []
 
     return fetch
@@ -354,7 +354,7 @@ def test_snapshot_writes_manifest(tmp_path, monkeypatch):
     make_snapshot(tmp_path, monkeypatch, issues, [_comment(9, 878, f"{B}")])
     out = tmp_path / "snap"
     saved = json.loads((out / "issues.json").read_text())
-    assert [i["number"] for i in saved] == [878, 5]
+    assert [i["number"] for i in saved] == [5, 878]  # sorted, pull request dropped
     comments = json.loads((out / "comments.json").read_text())
     assert comments[0]["issue_number"] == 878 and comments[0]["id"] == 9
     meta = json.loads((out / "snapshot.json").read_text())

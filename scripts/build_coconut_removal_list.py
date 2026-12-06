@@ -32,6 +32,7 @@ The script reads no benchmark or grading data.
 from __future__ import annotations
 
 import argparse
+import csv
 import dataclasses
 import gzip
 import hashlib
@@ -474,9 +475,369 @@ def _sha256_file(path: str | Path) -> str:
     return sha.hexdigest()
 
 
+# ----------------------------------------------------------------------------------------------
+# issue snapshot (`snapshot` subcommand) and removal lists
+
+REPO = "Steinbeck-Lab/coconut"
+
+# Issue attachments (public), pinned by md5 (RESEARCH Q2, Pitfall 4).
+ATTACHMENTS: dict[str, tuple[str, str]] = {
+    "anhang_tier1_high_confidence.csv": (
+        "https://github.com/user-attachments/files/35938825/anhang_tier1_high_confidence.csv",
+        "e79aa652c4be692df5029e955f331d4c",
+    ),
+    "anhang_tier2a_probable.csv": (
+        "https://github.com/user-attachments/files/35938828/anhang_tier2a_probable.csv",
+        "d6ffa83137646a1c0d8ce9759e96f72f",
+    ),
+    "lichen_database_entries.csv": (
+        "https://github.com/user-attachments/files/35938799/lichen_database_entries.csv",
+        "ddbac4d81d260dd9edb79917c8396ec2",
+    ),
+}
+
+# One entry per removal list. ``from``: body | body+comments | comments:<id>,<id> |
+# attachment:<file> | lichen:<file> (D-02..D-07a). The key is the ``issue`` value of the
+# removed table.
+LIST_RULES: dict[str, dict] = {
+    "878": {"issue": 878, "from": "body", "source_list": "issue #878 body",
+            "reason": "pesticide, biocide or industrial chemical (issue #878)"},
+    "880": {"issue": 880, "from": "body", "source_list": "issue #880 body",
+            "reason": "synthetic flavour modifier (issue #880)"},
+    "428": {"issue": 428, "from": "body+comments", "source_list": "issue #428 body and comments",
+            "reason": "synthetic drug named in the discussion (issue #428)"},
+    "759": {"issue": 759, "from": "comments:7458310578,7458310959",
+            "source_list": "issue #759 comments 7458310578 and 7458310959",
+            "reason": "synthetic drug (issue #759)"},
+    "881-tier1": {"issue": 881, "from": "attachment:anhang_tier1_high_confidence.csv",
+                  "source_list": "issue #881 attachment tier 1",
+                  "reason": "SCHEMBL triage tier 1, high-confidence synthetic (issue #881)"},
+    "881-tier2a": {"issue": 881, "from": "attachment:anhang_tier2a_probable.csv",
+                   "source_list": "issue #881 attachment tier 2a",
+                   "reason": "SCHEMBL triage tier 2a, probably synthetic (issue #881)"},
+    "882": {"issue": 882, "from": "lichen:lichen_database_entries.csv",
+            "source_list": "issue #882 attachment lichen database entries",
+            "reason": "Lichen Database import without natural-origin evidence (issue #882)"},
+    "closed-354": {"issue": 354, "from": "body+comments",
+                   "source_list": "closed issue #354 body and comments",
+                   "reason": "deactivation requested in closed issue #354"},
+}
+
+# Every issue whose text mentions a COCONUT id needs a class; an unclassified one stops the build
+# (D-01, D-07). Classes: nonnp-list, not-applied (#345, D-04), closed-explicit, closed-criterion,
+# closed-no-ids, structure-report, nonnp-other (id-flagging non-NP issue posted after the research),
+# other (data-correction and support threads).
+ISSUE_CLASSES: dict[int, str] = {
+    878: "nonnp-list", 880: "nonnp-list", 428: "nonnp-list", 759: "nonnp-list",
+    881: "nonnp-list", 882: "nonnp-list",
+    345: "not-applied",
+    354: "closed-explicit",
+    356: "closed-criterion", 96: "closed-criterion", 184: "closed-criterion",
+    53: "closed-criterion",
+    173: "closed-no-ids", 186: "closed-no-ids", 410: "closed-no-ids",
+    509: "structure-report", 554: "structure-report", 620: "structure-report",
+    771: "structure-report", 375: "structure-report",
+}
+
+STRUCTURE_REPORT_ISSUES = (509, 554, 620, 771, 375)
+
+_ISSUE_URL_RE = re.compile(r"/issues/(\d+)$")
+
+
+def _gh_fetch(path: str) -> list:
+    """GET one REST page with ``gh api`` (authenticated, read only)."""
+    import subprocess
+
+    proc = subprocess.run(
+        ["gh", "api", path], check=True, capture_output=True, timeout=60, text=True
+    )
+    return json.loads(proc.stdout)
+
+
+def _download_file(url: str, dest: str | Path) -> None:
+    import urllib.request
+
+    if not url.startswith("https://"):
+        raise RemovalError(f"refusing non-https download: {url}")
+    with urllib.request.urlopen(url, timeout=60) as resp, open(dest, "xb") as fh:  # noqa: S310
+        fh.write(resp.read())
+
+
+def _md5_file(path: str | Path) -> str:
+    md5 = hashlib.md5()  # noqa: S324 - integrity pin published with the attachment, not security
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            md5.update(chunk)
+    return md5.hexdigest()
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _ids_in(text: str | None) -> list[str]:
+    """Ordered unique COCONUT ids in ``text`` (regex only)."""
+    return list(dict.fromkeys(ID_RE.findall(text or "")))
+
+
+def _named_comment_ids(source: str) -> list[int]:
+    return [int(x) for x in source.split(":", 1)[1].split(",")]
+
+
+def _rule_comment_ids(rule: dict, comments: list[dict]) -> list[int]:
+    """Comment ids a list rule takes ids from."""
+    src = rule["from"]
+    mine = [c["id"] for c in comments if c["issue_number"] == rule["issue"]]
+    if src == "body+comments":
+        return mine
+    if src.startswith("comments:"):
+        named = _named_comment_ids(src)
+        return [c for c in named if c in mine]
+    return []
+
+
+def fetch_snapshot(out_dir: str | Path, fetcher=_gh_fetch, downloader=_download_file) -> Path:
+    """Freeze the issues (open and closed), all comments and the attachments into a new folder."""
+    out = Path(out_dir)
+    if out.exists():
+        raise RemovalError(f"{out} exists; refusing to overwrite")
+    started = _utc()
+    out.mkdir(parents=True)
+    (out / "raw").mkdir()
+    (out / "attachments").mkdir()
+
+    def pages(kind: str, query: str) -> list[dict]:
+        items: list[dict] = []
+        for n in range(1, 2000):
+            page = fetcher(f"repos/{REPO}/{query}&per_page=100&page={n}")
+            if not page:
+                return items
+            (out / "raw" / f"{kind}-{n:04d}.json").write_text(
+                json.dumps(page, sort_keys=True), encoding="utf-8"
+            )
+            items.extend(page)
+        raise RemovalError(f"{kind}: more than 2000 pages")
+
+    raw_issues = [i for i in pages("issues", "issues?state=all") if "pull_request" not in i]
+    issues = sorted(
+        (
+            {
+                "number": int(i["number"]),
+                "title": i.get("title") or "",
+                "state": i.get("state") or "",
+                "labels": sorted(
+                    (lab["name"] if isinstance(lab, dict) else str(lab))
+                    for lab in i.get("labels") or []
+                ),
+                "created_at": i.get("created_at"),
+                "closed_at": i.get("closed_at"),
+                "body": i.get("body") or "",
+            }
+            for i in raw_issues
+        ),
+        key=lambda i: i["number"],
+    )
+    numbers = {i["number"] for i in issues}
+    comments: list[dict] = []
+    for c in pages("comments", "issues/comments?"):
+        m = _ISSUE_URL_RE.search(c.get("issue_url") or "")
+        if not m:
+            raise RemovalError(f"comment {c.get('id')}: no issue number in issue_url")
+        if int(m.group(1)) not in numbers:
+            continue  # comment on a pull request
+        comments.append(
+            {
+                "id": int(c["id"]),
+                "issue_number": int(m.group(1)),
+                "created_at": c.get("created_at"),
+                "body": c.get("body") or "",
+            }
+        )
+    comments.sort(key=lambda c: c["id"])
+    issues_text = json.dumps(issues, indent=1, sort_keys=True) + "\n"
+    comments_text = json.dumps(comments, indent=1, sort_keys=True) + "\n"
+    (out / "issues.json").write_text(issues_text, encoding="utf-8")
+    (out / "comments.json").write_text(comments_text, encoding="utf-8")
+
+    att_md5: dict[str, str] = {}
+    for name, (url, pinned) in ATTACHMENTS.items():
+        dest = out / "attachments" / name
+        downloader(url, dest)
+        got = _md5_file(dest)
+        if got != pinned:
+            raise RemovalError(f"attachment {name}: md5 {got} differs from the pinned {pinned}")
+        att_md5[name] = got
+
+    by_number = {i["number"]: i for i in issues}
+    lists_meta: dict[str, dict] = {}
+    for key, rule in LIST_RULES.items():
+        issue = by_number.get(rule["issue"])
+        lists_meta[key] = {
+            "issue": rule["issue"],
+            "body_sha256": _sha256_text(issue["body"]) if issue else None,
+            "comment_ids": _rule_comment_ids(rule, comments),
+        }
+    meta = {
+        "snapshot_utc": started,
+        "repo": REPO,
+        "issue_count": len(issues),
+        "comment_count": len(comments),
+        "issues_sha256": _sha256_text(issues_text),
+        "comments_sha256": _sha256_text(comments_text),
+        "attachments_md5": att_md5,
+        "lists": lists_meta,
+    }
+    (out / "snapshot.json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n",
+                                       encoding="utf-8")
+    return out
+
+
+@dataclasses.dataclass
+class Snapshot:
+    directory: Path
+    issues: list[dict]
+    comments: list[dict]
+    meta: dict
+
+
+def _check_attachment(path: Path, name: str) -> None:
+    pinned = ATTACHMENTS[name][1]
+    if not path.is_file():
+        raise RemovalError(f"attachment {name} missing in the snapshot")
+    got = _md5_file(path)
+    if got != pinned:
+        raise RemovalError(f"attachment {name}: md5 {got} differs from the pinned {pinned}")
+
+
+def load_snapshot(directory: str | Path) -> Snapshot:
+    """Read a frozen snapshot offline and re-check checksums and attachment md5 (replay)."""
+    d = Path(directory)
+    try:
+        meta = json.loads((d / "snapshot.json").read_text(encoding="utf-8"))
+        issues_text = (d / "issues.json").read_text(encoding="utf-8")
+        comments_text = (d / "comments.json").read_text(encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        raise RemovalError(f"snapshot {d} unreadable: {exc}") from exc
+    if _sha256_text(issues_text) != meta.get("issues_sha256"):
+        raise RemovalError("issues.json does not match the sha256 in snapshot.json")
+    if _sha256_text(comments_text) != meta.get("comments_sha256"):
+        raise RemovalError("comments.json does not match the sha256 in snapshot.json")
+    for name in ATTACHMENTS:
+        _check_attachment(d / "attachments" / name, name)
+    return Snapshot(d, json.loads(issues_text), json.loads(comments_text), meta)
+
+
+@dataclasses.dataclass
+class ListExtract:
+    key: str
+    ids: list[str]
+    reason: str
+    source_list: str
+    mentioned_elsewhere: int
+    issue_found: bool = True
+
+
+def _read_csv(snap: Snapshot, name: str, needed: list[str]) -> list[dict[str, str]]:
+    path = snap.directory / "attachments" / name
+    _check_attachment(path, name)
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        missing = [c for c in needed if c not in (reader.fieldnames or [])]
+        if missing:
+            raise RemovalError(f"attachment {name}: column(s) {missing} missing")
+        return list(reader)
+
+
+def _csv_ids(rows: list[dict[str, str]], name: str) -> list[str]:
+    ids: list[str] = []
+    for r in rows:
+        ident = (r.get("identifier") or "").strip()
+        if not ident:
+            continue
+        if not ID_RE.fullmatch(ident):
+            raise RemovalError(f"attachment {name}: identifier {ident!r} is not a COCONUT id")
+        ids.append(ident)
+    return list(dict.fromkeys(ids))
+
+
+_LICHEN_COLUMNS = ["identifier", "only_lichen_database", "ldb_metabolite", "schembl_triage"]
+
+
+def _lichen_rows(snap: Snapshot) -> list[dict[str, str]]:
+    name = "lichen_database_entries.csv"
+    rows = _read_csv(snap, name, _LICHEN_COLUMNS)
+    return [
+        r for r in rows
+        if (r["only_lichen_database"] or "").strip() == "True"
+        and not (r["ldb_metabolite"] or "").strip()
+    ]
+
+
+def extract_lichen_kept(snap: Snapshot) -> list[str]:
+    """Lichen-only entries with ``schembl_triage == keep``: checked and kept (D-05)."""
+    rows = [r for r in _lichen_rows(snap) if (r["schembl_triage"] or "").strip() == "keep"]
+    return _csv_ids(rows, "lichen_database_entries.csv")
+
+
+def extract_lists(snap: Snapshot) -> dict[str, ListExtract]:
+    """Read every locked removal list from the snapshot (D-02..D-07a)."""
+    by_number = {i["number"]: i for i in snap.issues}
+    out: dict[str, ListExtract] = {}
+    for key, rule in LIST_RULES.items():
+        src = rule["from"]
+        issue = by_number.get(rule["issue"])
+        body_ids = _ids_in(issue["body"]) if issue else []
+        mine = [c for c in snap.comments if c["issue_number"] == rule["issue"]]
+        elsewhere = 0
+        if src == "body":
+            ids = body_ids
+            others = {i for c in mine for i in _ids_in(c["body"])}
+            elsewhere = len(others - set(ids))
+        elif src == "body+comments":
+            ids = list(dict.fromkeys(body_ids + [i for c in mine for i in _ids_in(c["body"])]))
+        elif src.startswith("comments:"):
+            named = set(_named_comment_ids(src))
+            ids = list(dict.fromkeys(
+                i for c in mine if c["id"] in named for i in _ids_in(c["body"])
+            ))
+            others = set(body_ids) | {
+                i for c in mine if c["id"] not in named for i in _ids_in(c["body"])
+            }
+            elsewhere = len(others - set(ids))
+        elif src.startswith("attachment:"):
+            name = src.split(":", 1)[1]
+            ids = _csv_ids(_read_csv(snap, name, ["identifier"]), name)
+        elif src.startswith("lichen:"):
+            rows = [r for r in _lichen_rows(snap)
+                    if (r["schembl_triage"] or "").strip() != "keep"]
+            ids = _csv_ids(rows, src.split(":", 1)[1])
+        else:
+            raise RemovalError(f"list {key}: unknown source {src!r}")
+        out[key] = ListExtract(key, ids, rule["reason"], rule["source_list"], elsewhere,
+                               issue is not None)
+    return out
+
+
+def unclassified_issues(snap: Snapshot) -> list[tuple[int, str, int]]:
+    """Issues mentioning COCONUT ids that have no class in ISSUE_CLASSES (number, title, ids)."""
+    found: list[tuple[int, str, int]] = []
+    for issue in snap.issues:
+        if issue["number"] in ISSUE_CLASSES:
+            continue
+        ids = set(_ids_in(issue["body"]))
+        for c in snap.comments:
+            if c["issue_number"] == issue["number"]:
+                ids.update(_ids_in(c["body"]))
+        if ids:
+            found.append((issue["number"], issue["title"], len(ids)))
+    return sorted(found)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    snp = sub.add_parser("snapshot", help="freeze issues, comments and attachments")
+    snp.add_argument("--out-dir", required=True)
     src = sub.add_parser("source", help="clean table -> aligned .smi and SDF")
     src.add_argument("--clean", required=True)
     src.add_argument("--out-smi", required=True)
@@ -485,6 +846,9 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--workers", type=int, default=1)
     args = parser.parse_args(argv)
     try:
+        if args.command == "snapshot":
+            fetch_snapshot(args.out_dir)
+            return 0
         if Path(args.report).exists():
             raise RemovalError(f"{args.report} exists; refusing to overwrite")
         report = write_source(args.clean, args.out_smi, args.out_sdf, workers=args.workers)
