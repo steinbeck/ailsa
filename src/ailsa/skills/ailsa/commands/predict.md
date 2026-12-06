@@ -12,7 +12,7 @@ status per carbon.
 
 The reference database holds COCONUT natural products with predicted 13C shifts and NMRShiftDB
 entries with measured 13C shifts.
-COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 </objective>
 
 <process>
@@ -69,7 +69,7 @@ Parse the JSON output and present results to the user.
 - Note: "Consider the range given by sigma rather than the point estimate."
 
 **Only with `--backend hose`:** atoms without a HOSE-code match have no prediction; the HOSE tables
-(7.9M entries) may not cover unusual functional groups or rare substitution patterns.
+(8.0M entries) may not cover unusual functional groups or rare substitution patterns.
 </step>
 
 </process>

@@ -13,7 +13,7 @@ description: "Overview of the AILSA commands and when to use each. Use when: whi
 → `/ailsa:predict "<smiles>"` — shiftpred based 13C shift prediction
 
 **I have a 13C spectrum and want to check if the compound is in the database**
-→ `/ailsa:dereplicate <bruker_path> <formula>` — Match spectrum against 928K compounds
+→ `/ailsa:dereplicate <bruker_path> <formula>` — Match spectrum against 1.11M compounds
 
 **I want to prepare an NMR dataset for blind CASE evaluation**
 → `/ailsa:sanitise <dataset_path>` — Remove compound names, CAS numbers, structure files
@@ -34,9 +34,9 @@ description: "Overview of the AILSA commands and when to use each. Use when: whi
 
 ## Reference Database
 
-Dereplication and prediction use one reference database of 928K compounds: COCONUT natural
+Dereplication and prediction use one reference database of 1.11M compounds: COCONUT natural
 products with predicted 13C shifts and NMRShiftDB entries with measured 13C shifts.
-COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 ## Quick Start
 

@@ -10,9 +10,9 @@ Run 13C dereplication by calling the ailsa CLI, matching an observed spectrum
 against the compound database. Accept either a Bruker experiment path or a
 comma-separated shift list, plus a molecular formula. Present ranked matches.
 
-The reference database holds 928K compounds: COCONUT natural products with predicted 13C shifts
+The reference database holds 1.11M compounds: COCONUT natural products with predicted 13C shifts
 and NMRShiftDB entries with measured 13C shifts.
-COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
 
 Stereoisomers get identical predicted shifts, so a tie is expected. Each match carries a
 `tie_group`, and `top_tie_group_size` counts the matches tied with the top one: report the tie
@@ -80,11 +80,11 @@ No exact match found. Top candidates:
 ```
 
 **If 0 matches returned (no compounds with this formula in database):**
-- Report: "No compounds with formula [formula] found in the database (928K compounds from COCONUT + NMRShiftDB)."
+- Report: "No compounds with formula [formula] found in the database (1.11M compounds from COCONUT + NMRShiftDB)."
 - Suggest troubleshooting steps:
   1. "Check formula spelling — common mistakes: lowercase letters (element symbols start with a capital: `C<n>H<m>`, not `c<n>h<m>`), missing element counts (`C<n>H<m>O` vs `C<n>H<m>O1`)"
   2. "Try related formulas — if unsure about heteroatom count, try ±1 oxygen or nitrogen (e.g., `C<n>H<m>O`, `C<n>H<m>O2`)"
-  3. "The compound may not be in the database — COCONUT covers about 895K natural products and NMRShiftDB about 33K experimental entries. Synthetic compounds and rare natural products may be absent."
+  3. "The compound may not be in the database — COCONUT covers about 1.08M natural products and NMRShiftDB about 33K experimental entries. Synthetic compounds and rare natural products may be absent."
   4. "Consider running full CASE instead: /ailsa:case — this determines structure from NMR data without requiring database lookup"
 
 **If error (database not found, invalid formula, etc.):**

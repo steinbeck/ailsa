@@ -3,6 +3,14 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.2.3
+
+Applies to: ailsa (frontier skill).
+
+- The database credit names the COCONUT 2.0 December 2026 release as the structure source
+  (database versions 1–5 used COCONUT v5); the compound and statistics counts follow database
+  version 6. No behaviour, threshold or workflow change.
+
 ## 0.2.2
 
 Applies to: ailsa (frontier skill).

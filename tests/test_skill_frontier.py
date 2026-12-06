@@ -10,9 +10,11 @@ file.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import shlex
+import sys
 from pathlib import Path
 
 import click
@@ -34,12 +36,17 @@ AGENTS = {
 }
 RUN_ARTEFACTS = {"CASE-PROGRESS.md", "final_results.md", "DIAGNOSTIC-REPORT.md"}
 TEAMMATE_ADDRESSES = {"nmr-chemist", "lsd-engineer", "solution-analyst", "devils-advocate"}
-CREDIT = (
-    "COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, "
-    "doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), "
-    "doi:10.1186/s13321-020-00478-9). COCONUT 13C shifts: predicted with shiftpred 1.2.0 "
-    "(accurate tier, https://github.com/steinbeck/shiftpred), not measured."
-)
+def _load_credit() -> str:
+    """The current credit sentence, from the single source scripts/coconut_credit.py (D-11)."""
+    path = Path(__file__).resolve().parent.parent / "scripts" / "coconut_credit.py"
+    spec = importlib.util.spec_from_file_location("coconut_credit", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["coconut_credit"] = module
+    spec.loader.exec_module(module)
+    return module.current_credit(module.ACTIVE_LICENCE)
+
+
+CREDIT = _load_credit()
 
 # Paths relative to SKILL_DIR still awaiting restructure. Empty: every file is restructured, so
 # every per-file check runs on every file. A file added here is skipped with a visible reason and
