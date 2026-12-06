@@ -217,6 +217,15 @@ def test_damaged_key_mismatch():
     assert c2.reasons == ["inchikey mismatch (stereo layer)"]
 
 
+def test_damaged_empty_keys_never_match(monkeypatch):
+    c = mod.check_structure("CNP9999001.1", "CCO", "")
+    assert c.reasons == ["inchikey mismatch (constitution)"]
+    # InChI generation failing ("" key) with an empty stored key is no match either
+    monkeypatch.setattr(Chem, "MolToInchiKey", lambda mol: "")
+    c2 = mod.check_structure("CNP9999001.1", "CCO", "")
+    assert c2.reasons == ["inchikey mismatch (constitution)"]
+
+
 def test_damaged_over_120_is_not_a_reason():
     smi = "C" * 121
     c = mod.check_structure("CNP9999001.1", smi, _key(smi))

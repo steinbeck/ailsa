@@ -370,7 +370,8 @@ def check_structure(identifier: str | None, smiles: str, stored_key: str) -> Str
     if any(a.GetNumRadicalElectrons() > 0 for a in mol.GetAtoms()):
         reasons.append("radical")
     key = Chem.MolToInchiKey(mol) or ""
-    if key[:14] != stored_key[:14]:
+    if not key or not stored_key or key[:14] != stored_key[:14]:
+        # an empty stored or recomputed key never counts as a match
         reasons.append("inchikey mismatch (constitution)")
     elif key != stored_key:
         reasons.append("inchikey mismatch (stereo layer)")
