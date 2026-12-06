@@ -196,6 +196,32 @@ def test_replace_fills_removed_table(tmp_path: Path, tables: tuple[Path, Path]) 
     assert rows == [("CNP9999010", "878", 0), ("CNP9999011.1", "880", 0)]
 
 
+def test_replace_refuses_inputs_of_different_runs(
+    tmp_path: Path, tables: tuple[Path, Path]
+) -> None:
+    import hashlib
+
+    db = make_db(tmp_path)
+    clean, removed = tables
+    before = q(db, "SELECT COUNT(*) FROM compounds")
+    real = hashlib.sha256(removed.read_bytes()).hexdigest()
+    with pytest.raises(CoconutReplaceError, match="coconut_removal_list_sha256"):
+        replace_coconut_compounds(db, clean, removed,
+                                  {**PROV, "coconut_removal_list_sha256": "0" * 64})
+    with pytest.raises(CoconutReplaceError, match="clean table has 4 entries"):
+        replace_coconut_compounds(db, clean, removed, {**PROV, "coconut_entries_in_db": "5"})
+    overlap = write_tsv(tmp_path / "o.tsv.gz", REMOVED_COLUMNS,
+                        [removed_row("CNP9999003.2", "removed")])
+    with pytest.raises(CoconutReplaceError, match="both clean and removed"):
+        replace_coconut_compounds(db, clean, overlap, PROV)
+    assert q(db, "SELECT COUNT(*) FROM compounds") == before
+    # matching provenance passes
+    replace_coconut_compounds(
+        db, clean, removed,
+        {**PROV, "coconut_removal_list_sha256": real, "coconut_entries_in_db": "4"},
+    )
+
+
 def test_read_removed_table_dispositions(tmp_path: Path) -> None:
     sibling = removed_row("CNP9999020.1", "removed by constitution, conflicts with list criterion")
     sibling["reason"] = "constitution sibling of an entry flagged for: x; not itself on the list"

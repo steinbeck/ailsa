@@ -485,6 +485,10 @@ def import_coconut(
     merge_hose_stats.py, then generate-bond-pairs) and import the shifts of the
     new compounds with import-shiftpred. NMRShiftDB rows and the schema version
     stay unchanged. Everything runs in one transaction.
+
+    The three inputs must come from the same build run: the removal table must
+    have the checksum and the clean table the size the provenance names, and no
+    entry may be both clean and removed.
     """
     import dataclasses
     import json

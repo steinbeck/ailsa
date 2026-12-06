@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import sqlite3
 from pathlib import Path
@@ -53,8 +54,16 @@ def _inputs(tmp_path: Path) -> tuple[Path, Path, Path]:
         ],
     )
     prov = tmp_path / "prov.json"
-    prov.write_text(json.dumps({k: f"value-{k}" for k in NEW_KEYS}))
+    prov.write_text(json.dumps(_prov_values(removed)))
     return clean, removed, prov
+
+
+def _prov_values(removed: Path) -> dict[str, str]:
+    """Provenance of the same run: removal checksum and clean size match the tables."""
+    values = {k: f"value-{k}" for k in NEW_KEYS}
+    values["coconut_removal_list_sha256"] = hashlib.sha256(removed.read_bytes()).hexdigest()
+    values["coconut_entries_in_db"] = "2"
+    return values
 
 
 def _args(db: Path, clean: Path, removed: Path, prov: Path) -> list[str]:
@@ -108,6 +117,12 @@ def test_cli_import_coconut_errors(tmp_path: Path) -> None:
     result = CliRunner().invoke(cli, _args(db, clean, removed, listed))
     assert result.exit_code != 0
     assert "JSON object" in result.output
+
+    other_run = tmp_path / "other.json"
+    other_run.write_text(json.dumps({**_prov_values(removed), "coconut_entries_in_db": "3"}))
+    result = CliRunner().invoke(cli, _args(db, clean, removed, other_run))
+    assert result.exit_code != 0
+    assert "different runs" in result.output
     assert count() == before
 
 
@@ -118,7 +133,8 @@ def test_info_shows_coconut_provenance(tmp_path: Path) -> None:
     result = CliRunner().invoke(cli, ["database", "info", str(db)])
     assert result.exit_code == 0, result.output
     out = result.output
-    positions = [out.index(f"    {k}: value-{k}") for k in PROVENANCE_KEYS if k in NEW_KEYS]
+    values = _prov_values(removed)
+    positions = [out.index(f"    {k}: {values[k]}") for k in PROVENANCE_KEYS if k in NEW_KEYS]
     assert positions == sorted(positions)
     assert len(positions) == len(NEW_KEYS)
     assert "COCONUT entries removed before import: 3" in out

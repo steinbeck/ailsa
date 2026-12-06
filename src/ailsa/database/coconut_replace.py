@@ -23,6 +23,7 @@ Shifts for the new compounds are imported afterwards with
 from __future__ import annotations
 
 import gzip
+import hashlib
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -237,6 +238,52 @@ def _count(conn: sqlite3.Connection, sql: str) -> int:
     return int(row[0])
 
 
+def _sha256_file(path: Path) -> str:
+    sha = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
+def check_same_run(
+    clean: list[tuple[str, str, str, str, int]],
+    removed: list[tuple[str, int | None, str, str, str, str, str, int]],
+    removed_path: Path,
+    provenance: dict[str, str],
+) -> None:
+    """Refuse a clean table, removal table and provenance that come from different runs.
+
+    The removal table must have the sha256 the provenance names
+    (``coconut_removal_list_sha256``), the clean table the size it names
+    (``coconut_entries_in_db``), and no identifier may be both clean and removed.
+    """
+    pinned = provenance.get("coconut_removal_list_sha256")
+    if pinned is not None and pinned != _sha256_file(removed_path):
+        raise CoconutReplaceError(
+            "removal table does not match coconut_removal_list_sha256 of the provenance "
+            "(tables and provenance from different runs?)"
+        )
+    in_db = provenance.get("coconut_entries_in_db")
+    if in_db is not None:
+        try:
+            expected = int(str(in_db))
+        except ValueError as exc:
+            raise CoconutReplaceError(
+                f"provenance coconut_entries_in_db is not a number: {in_db!r}"
+            ) from exc
+        if expected != len(clean):
+            raise CoconutReplaceError(
+                f"clean table has {len(clean)} entries, the provenance names {expected} "
+                "(tables and provenance from different runs?)"
+            )
+    both = sorted({c[0] for c in clean} & {r[0] for r in removed})
+    if both:
+        raise CoconutReplaceError(
+            f"{len(both)} identifier(s) are both clean and removed, e.g. {both[0]}"
+        )
+
+
 def replace_coconut_compounds(
     db_path: str | Path,
     clean_path: str | Path,
@@ -272,6 +319,7 @@ def replace_coconut_compounds(
 
     clean = read_clean_table(clean_path)
     removed = read_removed_table(removed_path)
+    check_same_run(clean, removed, Path(removed_path), provenance)
 
     report = CoconutReplaceReport()
     conn = sqlite3.connect(str(db_path))
