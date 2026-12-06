@@ -215,3 +215,161 @@ def test_clean_row_columns():
     assert row["inchi_key_block1"] == e.inchi_key[:14]
     assert row["over_120_heavy_atoms"] == "0"
     assert row["molecule_id"] == "5"
+
+
+# ----------------------------------------------------------------------------------------------
+# Plan 05: issue snapshot and list extraction (synthetic issue texts, textbook ids)
+
+import csv  # noqa: E402
+import io  # noqa: E402
+import json  # noqa: E402
+
+TIER1 = "anhang_tier1_high_confidence.csv"
+TIER2A = "anhang_tier2a_probable.csv"
+LICHEN = "lichen_database_entries.csv"
+
+
+def _csv_text(header: list[str], rows: list[list[str]]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(header)
+    w.writerows(rows)
+    return buf.getvalue()
+
+
+def _issue(number: int, body: str = "", state: str = "open", title: str = "t") -> dict:
+    return {"number": number, "title": title, "state": state, "labels": [{"name": "x"}],
+            "created_at": "2026-01-01T00:00:00Z", "closed_at": None, "body": body}
+
+
+def _comment(cid: int, number: int, body: str) -> dict:
+    return {"id": cid, "issue_url": f"https://api.github.com/repos/o/r/issues/{number}",
+            "created_at": "2026-01-02T00:00:00Z", "body": body}
+
+
+def _fake_fetcher(issues, comments):
+    pages = {"issues": [issues[:2], issues[2:]], "comments": [comments]}
+
+    def fetch(path: str) -> list:
+        kind = "comments" if "/issues/comments" in path else "issues"
+        page = int(path.split("page=")[1].split("&")[0]) - 1
+        return pages[kind][page] if page < len(pages[kind]) else []
+
+    return fetch
+
+
+def make_snapshot(tmp_path, monkeypatch, issues, comments, files=None):
+    files = dict(files or {})
+    head = ["identifier"]
+    files.setdefault(TIER1, _csv_text(head, []))
+    files.setdefault(TIER2A, _csv_text(head, []))
+    files.setdefault(LICHEN, _csv_text(
+        ["identifier", "only_lichen_database", "ldb_metabolite", "schembl_triage"], []))
+    pins = {n: (f"https://example.invalid/{n}", hashlib.md5(t.encode()).hexdigest())
+            for n, t in files.items()}
+    monkeypatch.setattr(mod, "ATTACHMENTS", pins)
+
+    def download(url: str, dest) -> None:
+        name = url.rsplit("/", 1)[1]
+        Path(dest).write_text(files[name], encoding="utf-8")
+
+    out = tmp_path / "snap"
+    mod.fetch_snapshot(out, fetcher=_fake_fetcher(issues, comments), downloader=download)
+    return mod.load_snapshot(out)
+
+
+A, B, C, D = "CNP9999001.1", "CNP9999002.1", "CNP9999003.1", "CNP9999004.1"
+
+
+def test_lists_body_only(tmp_path, monkeypatch):
+    snap = make_snapshot(tmp_path, monkeypatch,
+                         [_issue(878, f"x {A} y {B}"), _issue(1)],
+                         [_comment(1, 878, f"{C} {A}")])
+    ex = mod.extract_lists(snap)["878"]
+    assert ex.ids == [A, B]
+    assert ex.mentioned_elsewhere == 1
+
+
+def test_lists_body_and_comments(tmp_path, monkeypatch):
+    snap = make_snapshot(tmp_path, monkeypatch,
+                         [_issue(428, f"{A}"), _issue(1)],
+                         [_comment(1, 428, f"{B} {A}"), _comment(2, 428, f"{C}")])
+    ex = mod.extract_lists(snap)["428"]
+    assert ex.ids == [A, B, C]
+    assert ex.mentioned_elsewhere == 0
+
+
+def test_lists_named_comments_only(tmp_path, monkeypatch):
+    snap = make_snapshot(tmp_path, monkeypatch,
+                         [_issue(759, f"{D}"), _issue(1)],
+                         [_comment(7458310578, 759, f"{A}"), _comment(5, 759, f"{B}"),
+                          _comment(7458310959, 759, f"{C}")])
+    ex = mod.extract_lists(snap)["759"]
+    assert ex.ids == [A, C]
+    assert ex.mentioned_elsewhere == 2
+
+
+def test_lists_id_regex(tmp_path, monkeypatch):
+    snap = make_snapshot(tmp_path, monkeypatch,
+                         [_issue(880, "CNP9999002 and CNP123.0 and CNP9999001.12"), _issue(1)], [])
+    assert mod.extract_lists(snap)["880"].ids == ["CNP9999001.12"]
+
+
+def test_lists_tier_files(tmp_path, monkeypatch):
+    files = {TIER1: _csv_text(["identifier", "x"], [[A, "1"], [B, "2"]]),
+             TIER2A: _csv_text(["identifier"], [[C]])}
+    snap = make_snapshot(tmp_path, monkeypatch, [_issue(1)], [], files)
+    lists = mod.extract_lists(snap)
+    assert lists["881-tier1"].ids == [A, B]
+    assert lists["881-tier2a"].ids == [C]
+    bad = {TIER1: _csv_text(["name"], [[A]])}
+    snap2 = make_snapshot(tmp_path / "b", monkeypatch, [_issue(1)], [], bad)
+    with pytest.raises(mod.RemovalError):
+        mod.extract_lists(snap2)
+
+
+def test_lichen_selection(tmp_path, monkeypatch):
+    head = ["identifier", "only_lichen_database", "ldb_metabolite", "schembl_triage"]
+    rows = [[A, "True", "", "tier1"], [B, "True", "", "keep"],
+            [C, "True", "yes", "tier1"], [D, "False", "", "tier1"]]
+    snap = make_snapshot(tmp_path, monkeypatch, [_issue(1)], [], {LICHEN: _csv_text(head, rows)})
+    assert mod.extract_lists(snap)["882"].ids == [A]
+    assert mod.extract_lichen_kept(snap) == [B]
+
+
+def test_lists_attachment_md5(tmp_path, monkeypatch):
+    snap = make_snapshot(tmp_path, monkeypatch, [_issue(1)], [])
+    pins = dict(mod.ATTACHMENTS)
+    pins[TIER1] = (pins[TIER1][0], "0" * 32)
+    monkeypatch.setattr(mod, "ATTACHMENTS", pins)
+    with pytest.raises(mod.RemovalError):
+        mod.extract_lists(snap)
+    with pytest.raises(mod.RemovalError):
+        mod.load_snapshot(snap.directory)
+
+
+def test_snapshot_writes_manifest(tmp_path, monkeypatch):
+    pr = {**_issue(3, f"{A}"), "pull_request": {"url": "u"}}
+    issues = [_issue(878, f"{A}"), _issue(5, "none"), pr]
+    make_snapshot(tmp_path, monkeypatch, issues, [_comment(9, 878, f"{B}")])
+    out = tmp_path / "snap"
+    saved = json.loads((out / "issues.json").read_text())
+    assert [i["number"] for i in saved] == [878, 5]
+    comments = json.loads((out / "comments.json").read_text())
+    assert comments[0]["issue_number"] == 878 and comments[0]["id"] == 9
+    meta = json.loads((out / "snapshot.json").read_text())
+    assert meta["snapshot_utc"].endswith("Z")
+    assert meta["issues_sha256"] == hashlib.sha256((out / "issues.json").read_bytes()).hexdigest()
+    assert meta["comments_sha256"] == hashlib.sha256(
+        (out / "comments.json").read_bytes()).hexdigest()
+    assert set(meta["attachments_md5"]) == {TIER1, TIER2A, LICHEN}
+    assert meta["lists"]["878"]["comment_ids"] == [9]
+    assert (out / "attachments" / TIER1).is_file()
+    with pytest.raises(mod.RemovalError):
+        mod.fetch_snapshot(out, fetcher=_fake_fetcher([], []), downloader=lambda u, d: None)
+
+
+def test_lists_unclassified_issue(tmp_path, monkeypatch):
+    issues = [_issue(878, f"{A}"), _issue(99999, f"{B} {C}"), _issue(1)]
+    snap = make_snapshot(tmp_path, monkeypatch, issues, [_comment(1, 99999, f"{D}")])
+    assert mod.unclassified_issues(snap) == [(99999, "t", 3)]
