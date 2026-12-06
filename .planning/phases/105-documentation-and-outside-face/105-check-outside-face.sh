@@ -328,8 +328,10 @@ n_old_deck="$(git ls-files docs/infographics | grep -c -i lucy || true)"
 if [ "$n_old_deck" = "0" ]; then pass "6d no deck file name carries the old name"; else fail "6d $n_old_deck deck file name(s) carry the old name"; fi
 
 # ---------------------------------------------------------------------------------------
-# 7. figshare record (public API, no credentials): AILSA title, shift-source DOI in the
-#    description (D-17), the unchanged data file, the base DOI.
+# 7. figshare record (public API, no credentials): AILSA title, the COCONUT v5 structure-source
+#    DOI in the description (D-17; corrected 2026-12-06: the structures come from COCONUT v5,
+#    10.5281/zenodo.5336220, not from the shift dataset 10.5281/zenodo.6561449), no credit of
+#    the COCONUT structures to the shift dataset's author, the unchanged data file, the base DOI.
 # ---------------------------------------------------------------------------------------
 FS_JSON="$EX_DIR/figshare.json"
 if curl -s -f -m 30 -o "$FS_JSON" https://api.figshare.com/v2/articles/31073554; then
@@ -339,8 +341,11 @@ a = json.load(open(sys.argv[1], encoding="utf-8"))
 problems = []
 if "AILSA" not in a.get("title", ""):
     problems.append(f"title lacks AILSA: {a.get('title')!r}")
-if "10.5281/zenodo.6561449" not in a.get("description", ""):
-    problems.append("description lacks the COCONUT shift-source DOI 10.5281/zenodo.6561449")
+desc = a.get("description", "")
+if "10.5281/zenodo.5336220" not in desc:
+    problems.append("description lacks the COCONUT v5 structure-source DOI 10.5281/zenodo.5336220")
+if "structures: from J.-M. Nuzillard" in desc:
+    problems.append("description still credits the COCONUT structures to J.-M. Nuzillard")
 files = a.get("files") or []
 # The expected file is the one the download command uses (single source: DATABASE_URL in
 # src/ailsa/cli/database.py), not a fixed id -- it changes with every figshare version.
@@ -383,12 +388,13 @@ grep -q -F 'after Phase 107' "$UAT" && D05_BAD="$D05_BAD 104-HUMAN-UAT.md still 
 if [ -n "$D05_BAD" ]; then fail "8  D-05 PyPI deferral:$D05_BAD"; else pass "8  D-05 PyPI upload recorded as deferred until after Phase 111 (REQUIREMENTS.md, 104-HUMAN-UAT.md)"; fi
 
 # ---------------------------------------------------------------------------------------
-# 9. Front page: Nuzillard in the first 30 lines, the name's expansion present.
+# 9. Front page: Nuzillard (author of the LSD structure generator) in the first 30 lines, the
+#    name's expansion present.
 # ---------------------------------------------------------------------------------------
 n_nuz="$(head -30 README.md | grep -c Nuzillard || true)"
 n_exp="$(grep -c 'AI + LSD + Agents' README.md || true)"
 if [ "$n_nuz" -ge 1 ] && [ "$n_exp" -ge 1 ]; then
-  pass "9  README front page credits Nuzillard (first 30 lines) and spells out 'AI + LSD + Agents'"
+  pass "9  README front page credits Nuzillard for LSD (first 30 lines) and spells out 'AI + LSD + Agents'"
 else
   fail "9  README front page: Nuzillard in first 30 lines=$n_nuz, 'AI + LSD + Agents'=$n_exp"
 fi
@@ -471,7 +477,10 @@ else
 fi
 
 # ---------------------------------------------------------------------------------------
-# 12. D-17: the COCONUT 13C shift-source DOI in every file that describes the reference DB.
+# 12. D-17: the COCONUT structure-source DOI in every file that describes the reference DB.
+#     Corrected 2026-12-06: the structures come from COCONUT v5 (M. Sorokina, C. Steinbeck,
+#     10.5281/zenodo.5336220); 10.5281/zenodo.6561449 only supplied the predicted 13C shifts of
+#     database versions 1-4 and is no longer required here.
 # ---------------------------------------------------------------------------------------
 D17_FILES=(
   README.md
@@ -488,10 +497,10 @@ D17_FILES=(
 )
 M=""
 for f in "${D17_FILES[@]}"; do
-  c="$(grep -c -F '10.5281/zenodo.6561449' "$f" 2>/dev/null || true)"
+  c="$(grep -c -F '10.5281/zenodo.5336220' "$f" 2>/dev/null || true)"
   [ "${c:-0}" -ge 1 ] || M="$M $f"
 done
-if [ -n "$M" ]; then fail "12 COCONUT structure-source DOI 10.5281/zenodo.6561449 missing in:$M"; else pass "12 COCONUT structure-source DOI 10.5281/zenodo.6561449 in all ${#D17_FILES[@]} files that describe the reference DB"; fi
+if [ -n "$M" ]; then fail "12 COCONUT v5 structure-source DOI 10.5281/zenodo.5336220 missing in:$M"; else pass "12 COCONUT v5 structure-source DOI 10.5281/zenodo.5336220 in all ${#D17_FILES[@]} files that describe the reference DB"; fi
 
 # 12b. every file that describes the reference DB names shiftpred (source of the COCONUT shifts).
 M=""
@@ -500,6 +509,16 @@ for f in "${D17_FILES[@]}"; do
   [ "${c:-0}" -ge 1 ] || M="$M $f"
 done
 if [ -n "$M" ]; then fail "12b shiftpred not named in:$M"; else pass "12b shiftpred named in all ${#D17_FILES[@]} files that describe the reference DB"; fi
+
+# 12c. no file that describes the reference DB credits the COCONUT structures to J.-M. Nuzillard
+#      (the wrong credit corrected 2026-12-06; his credit as the author of LSD is unaffected).
+M=""
+for f in "${D17_FILES[@]}"; do
+  # joined into one line with single spaces, so a credit wrapped across lines is found too
+  c="$(tr -s '\n ' ' ' < "$f" 2>/dev/null | grep -c -E 'COCONUT structures:? (come )?from J\.-M\. Nuzillard' || true)"
+  [ "${c:-0}" -eq 0 ] || M="$M $f"
+done
+if [ -n "$M" ]; then fail "12c COCONUT structures still credited to J.-M. Nuzillard in:$M"; else pass "12c no file that describes the reference DB credits the COCONUT structures to J.-M. Nuzillard"; fi
 
 echo "== $FAILS failing check(s)"
 [ "$FAILS" -eq 0 ]
