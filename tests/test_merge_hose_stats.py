@@ -321,6 +321,15 @@ def test_check_runs_ok(tmp_path: Path) -> None:
     assert all(p["ok"] for p in rep["parts"])
 
 
+def test_check_runs_skips_comment_lines(tmp_path: Path) -> None:
+    mod = _load()
+    parts = [_part(tmp_path, "a", 2, seed=1), _part(tmp_path, "b", 3, seed=2)]
+    tf = tmp_path / "commented.txt"
+    tf.write_text("# part list three\n" + _tasks(tmp_path, parts).read_text() + "  # end\n")
+    rep = mod.check_runs(tf, 5)
+    assert rep["ok"] and len(rep["parts"]) == 2
+
+
 def test_check_runs_missing_exit_or_nonzero(tmp_path: Path) -> None:
     mod = _load()
     parts = [

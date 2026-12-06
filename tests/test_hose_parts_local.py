@@ -105,6 +105,26 @@ def test_parts_failure_surfaces(work) -> None:
     assert "exit=1 ok=2 failed=1" in (tmp / "STATUS").read_text()
 
 
+def test_parts_skip_comments_and_blank_lines(work) -> None:
+    tmp, _, tasks = work
+    lines = tasks.read_text().splitlines()
+    tasks.write_text("# part list\n" + lines[0] + "  \n\n   \n" + "\n".join(lines[1:])
+                     + "\n  # trailing comment\n")
+    r = _run(work)
+    assert r.returncode == 0, r.stderr
+    assert "ok=3 failed=0" in (tmp / "STATUS").read_text()
+    assert len((tmp / "stub.log").read_text().splitlines()) == 3
+
+
+def test_parts_refuse_malformed_line(work) -> None:
+    tmp, _, tasks = work
+    tasks.write_text(tasks.read_text() + f"{tmp / 'p9.sdf'} {tmp / 'out' / 'p9.db'}\n")
+    r = _run(work)
+    assert r.returncode == 2
+    assert "three fields" in r.stderr
+    assert not (tmp / "stub.log").exists()  # nothing ran
+
+
 def test_parts_requires_env(work) -> None:
     tmp, stub, _ = work
     env = {k: v for k, v in os.environ.items() if k != "TASKS"}

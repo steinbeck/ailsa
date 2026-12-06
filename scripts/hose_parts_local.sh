@@ -50,12 +50,24 @@ run_part() {
 }
 export -f run_part
 
-grep -v '^[[:space:]]*$' "$TASKS" \
-  | xargs -P "$JOBS" -L 1 bash -c 'run_part "$@" < /dev/null' _
+# Task lines: blank lines and '#' comments are skipped; every other line must have exactly three
+# fields (checked first, so xargs -n 3 cannot shift fields from one line into the next).
+task_lines() {
+  grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*#' "$TASKS"
+}
+bad="$(task_lines | awk 'NF != 3 { print NR": "$0 }')"
+if [ -n "$bad" ]; then
+  echo "ERROR: task lines need exactly three fields (<sdf> <db> <all|ok>):" >&2
+  echo "$bad" >&2
+  exit 2
+fi
+
+task_lines | xargs -P "$JOBS" -n 3 bash -c 'run_part "$@" < /dev/null' _
 
 ok=0
 failed=0
 while read -r sdf db variant <&3; do
+  case "${sdf:-}" in '#'*) continue ;; esac
   [ -n "${db:-}" ] || continue
   code="$(cat "${db%.db}.exit" 2> /dev/null || echo missing)"
   if [ "$code" = "0" ]; then ok=$((ok + 1)); else failed=$((failed + 1)); fi

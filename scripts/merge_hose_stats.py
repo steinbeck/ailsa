@@ -381,7 +381,7 @@ def check_runs(tasks: Path, expect_records: int) -> dict:
     parts = []
     for line in tasks.read_text().splitlines():
         fields = line.split()
-        if not fields:
+        if not fields or fields[0].startswith("#"):  # blank and comment lines, as the driver
             continue
         if len(fields) != 3:
             raise MergeError(f"bad task line (need '<sdf> <db> <variant>'): {line!r}")
