@@ -72,7 +72,8 @@ def _args(mod, tmp, src, prefix, **extra):
             "--expect-sha256", f"accurate/model.pt={SHA}",
             "--expect-sha256", f"accurate/support.spft={'b' * 64}",
             "--expect-sha256", f"accurate/conformal.json={'c' * 64}",
-            "--shiftpred-commit", "f" * 40, "--source-sha256", "e" * 64]
+            "--shiftpred-commit", "f" * 40, "--source-sha256", "e" * 64,
+            "--structure-source", "test structure source"]
     for k, v in extra.items():
         argv += [f"--{k.replace('_', '-')}", str(v)]
     return argv
@@ -244,3 +245,64 @@ def test_limited_merge_marks_provenance_partial(dataset):
     assert mod.main(_args(mod, tmp, src, prefix, limit_records=1)) == 0
     prov = json.loads((tmp / "prov.json").read_text())
     assert prov["partial"] == "true" and prov["partial_limit_records"] == "1"
+
+
+def _prop_record(smiles_flat: str, title: str, dump_smiles: str | None,
+                 dump_key: str | None) -> str:
+    rec = _record(smiles_flat, title)
+    extra = ""
+    if dump_smiles is not None:
+        extra += f"> <DUMP_SMILES>\n{dump_smiles}\n\n"
+    if dump_key is not None:
+        extra += f"> <DUMP_INCHIKEY>\n{dump_key}\n\n"
+    return rec.replace("$$$$\n", extra + "$$$$\n")
+
+
+def _alanine_source(tmp: Path, dump_smiles, dump_key) -> tuple[Path, str]:
+    src = tmp / "src.sdf"
+    src.write_text(_prop_record("CC(N)C(=O)O", "TEST0001", dump_smiles, dump_key))
+    parts = {0: ["TEST0001\t0\t18.40\t1.20\tok\t3"]}
+    return src, _write_parts(tmp, parts, {})
+
+
+def test_source_props_carried(tmp_path):
+    smi = "C[C@H](N)C(=O)O"
+    key = Chem.MolToInchiKey(Chem.MolFromSmiles(smi))
+    src, prefix = _alanine_source(tmp_path, smi, key)
+    mod = _load()
+    assert mod.main(_args(mod, tmp_path, src, prefix)) == 0
+    mol = next(iter(Chem.SDMolSupplier(str(tmp_path / "out.sdf"), removeHs=False)))
+    assert mol.GetProp("SMILES") == smi
+    assert mol.GetProp("INCHIKEY") == key
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert report["source_props_used"] == 1
+    assert report["molblock_key_differs_from_source"] == 1
+
+
+def test_source_props_constitution_mismatch_exits_1(tmp_path, capsys):
+    other = Chem.MolToInchiKey(Chem.MolFromSmiles("CCO"))
+    src, prefix = _alanine_source(tmp_path, "CCO", other)
+    mod = _load()
+    assert mod.main(_args(mod, tmp_path, src, prefix)) == 1
+    assert "TEST0001" in capsys.readouterr().err
+
+
+def test_require_source_props(tmp_path):
+    src, prefix = _alanine_source(tmp_path, None, None)
+    mod = _load()
+    assert mod.main(_args(mod, tmp_path, src, prefix) + ["--require-source-props"]) == 1
+    assert mod.main(_args(mod, tmp_path, src, prefix)) == 0
+    mol = next(iter(Chem.SDMolSupplier(str(tmp_path / "out.sdf"), removeHs=False)))
+    assert mol.GetProp("INCHIKEY") == Chem.MolToInchiKey(Chem.MolFromSmiles("CC(N)C(=O)O"))
+
+
+def test_structure_source_in_provenance(dataset):
+    tmp, src, parts, skipped = dataset
+    prefix = _write_parts(tmp, parts, skipped)
+    mod = _load()
+    assert mod.main(_args(mod, tmp, src, prefix)) == 0
+    prov = json.loads((tmp / "prov.json").read_text())
+    assert prov["coconut_structure_source"] == "test structure source"
+    text = SCRIPT.read_text()
+    assert "predicted_coconut.sdf" not in text
+    assert "zenodo.6561449" not in text

@@ -11,13 +11,20 @@ Inputs
                   PREFIX.part<I>.skipped.tsv for I in 0..nparts-1, and the model checksums
                   PREFIX.part<I>.models.sha256 the array tasks measured (if present)
   --nparts        number of parts (record k belongs to part k mod nparts)
+  --structure-source  text written verbatim as provenance coconut_structure_source
+  Source properties DUMP_SMILES and DUMP_INCHIKEY (if present) are copied into the
+  SMILES and INCHIKEY properties instead of being recomputed from the 2D molblock; a
+  different first InChIKey block stops the merge, a stereo-only difference is counted.
+  --require-source-props makes the two properties mandatory.
 
 Outputs
   --out-sdf       derived SDF (``.gz`` gives gzip output), one record per predicted record,
                   in source order; the molblock is copied verbatim from the source
   --out-skipped   skipped records with their reason (concatenated skipped files)
-  --report        merge-report.json (accounting, per-status counts, part headers)
-  --provenance    provenance.json (string values; written into schema_meta verbatim)
+  --report        merge-report.json (accounting, per-status counts, part headers, and the
+                  counters source_props_used and molblock_key_differs_from_source)
+  --provenance    provenance.json (string values; written into schema_meta verbatim;
+                  coconut_structure_source comes from --structure-source)
 
 Every source record is either written or listed as skipped; any misalignment between the
 parts and the source (identifier, atom element, header, accounting) exits with status 1.
@@ -166,7 +173,11 @@ def load_skipped(prefix: str, nparts: int) -> dict[int, tuple[str, str]]:
 
 
 def iter_source(path: str):
-    """Yield (index, title, molblock_text) for each record of a V2000 SDF, streaming."""
+    """Yield (index, title, molblock_text, props) per record of a V2000 SDF, streaming.
+
+    ``props`` maps each ``> <NAME>`` after ``M  END`` to its value (lines up to the next
+    blank line, joined with newlines).
+    """
     k = 0
     lines: list[str] = []
     with _open_text(path, "rt") as fh:
@@ -181,16 +192,37 @@ def iter_source(path: str):
         yield k, *_molblock(lines, k)
 
 
-def _molblock(lines: list[str], k: int) -> tuple[str, str]:
+def _props(lines: list[str]) -> dict[str, str]:
+    props: dict[str, str] = {}
+    name: str | None = None
+    values: list[str] = []
+    for ln in lines:
+        text = ln.rstrip("\n")
+        if name is None:
+            if text.startswith("> ") and "<" in text and text.rstrip().endswith(">"):
+                name = text[text.index("<") + 1 : text.rindex(">")]
+                values = []
+        elif text.strip() == "":
+            props[name] = "\n".join(values)
+            name = None
+        else:
+            values.append(text)
+    if name is not None:
+        props[name] = "\n".join(values)
+    return props
+
+
+def _molblock(lines: list[str], k: int) -> tuple[str, str, dict[str, str]]:
     for i, ln in enumerate(lines):
         if ln.startswith("M  END"):
             block = lines[: i + 1]
+            rest = lines[i + 1 :]
             break
     else:
         raise MergeError(f"source record {k}: no 'M  END' line")
     if len(block) > 3 and "V3000" in block[3]:
         raise MergeError(f"source record {k}: V3000 molblock is not supported")
-    return block[0].strip(), "".join(block)
+    return block[0].strip(), "".join(block), _props(rest)
 
 
 def _fnum(text: str) -> float | None:
@@ -290,6 +322,7 @@ def merge(args: argparse.Namespace) -> int:
         )
 
     records_in = written = 0
+    source_props_used = key_differs = 0
     carbons_by_status: dict[str, int] = {}
     without_value: dict[str, int] = {}
     skip_reasons: dict[str, int] = {}
@@ -297,7 +330,7 @@ def merge(args: argparse.Namespace) -> int:
 
     out = _open_text(args.out_sdf, "wt")
     try:
-        for k, title, block in iter_source(args.source):
+        for k, title, block, props in iter_source(args.source):
             if args.limit_records is not None and k >= args.limit_records:
                 break
             records_in += 1
@@ -342,9 +375,26 @@ def merge(args: argparse.Namespace) -> int:
                 supports.append(support if support.lstrip("-").isdigit() else "")
                 hcounts.append(mol.GetAtomWithIdx(atom_idx).GetTotalNumHs())
                 _bump(carbons_by_status, status)
+            mol_key = Chem.MolToInchiKey(mol)
+            if "DUMP_SMILES" in props and "DUMP_INCHIKEY" in props:
+                out_smiles, out_key = props["DUMP_SMILES"], props["DUMP_INCHIKEY"]
+                if mol_key[:14] != out_key[:14]:
+                    raise MergeError(
+                        f"record {k} ({title}): molblock constitution differs from the "
+                        "source InChIKey"
+                    )
+                if mol_key != out_key:
+                    key_differs += 1
+                source_props_used += 1
+            elif args.require_source_props:
+                raise MergeError(
+                    f"record {k} ({title}): source record has no DUMP_SMILES/DUMP_INCHIKEY"
+                )
+            else:
+                out_smiles, out_key = Chem.MolToSmiles(mol), mol_key
             out.write(
                 format_record(
-                    block, title, Chem.MolToInchiKey(mol), Chem.MolToSmiles(mol), atoms, shifts,
+                    block, title, out_key, out_smiles, atoms, shifts,
                     sigmas, statuses, supports, hcounts, ref["version"], ref["tier"],
                 )
             )
@@ -378,6 +428,8 @@ def merge(args: argparse.Namespace) -> int:
         "records_skipped": n_skipped,
         "skipped_by_reason": skip_reasons,
         "carbons_written": sum(carbons_by_status.values()),
+        "source_props_used": source_props_used,
+        "molblock_key_differs_from_source": key_differs,
         "carbons_by_status": carbons_by_status,
         "carbons_without_value": without_value,
         "part_headers": {str(i): r.header for i, r in enumerate(readers)},
@@ -400,11 +452,7 @@ def merge(args: argparse.Namespace) -> int:
         "shiftpred_conformal_sha256": "",
         "shiftpred_solvent": "unknown",
         "shiftpred_support_semantics": SUPPORT_SEMANTICS,
-        "coconut_structure_source": (
-            f"predicted_coconut.sdf sha256={args.source_sha256 or 'unknown'}; "
-            "COCONUT v5 structures (doi:10.5281/zenodo.5336220) read from the file "
-            "predicted_coconut.sdf distributed with doi:10.5281/zenodo.6561449"
-        ),
+        "coconut_structure_source": args.structure_source,
         "coconut_shiftpred_skipped": str(n_skipped),
         "shifts_built_utc": _utc(),
     }
@@ -446,6 +494,10 @@ def build_parser() -> argparse.ArgumentParser:
                     "the provenance")
     ap.add_argument("--require-measured", action="store_true",
                     help="fail when the support/conformal checksums were not measured")
+    ap.add_argument("--structure-source", required=True,
+                    help="text written verbatim as provenance coconut_structure_source")
+    ap.add_argument("--require-source-props", action="store_true",
+                    help="fail when a source record lacks DUMP_SMILES/DUMP_INCHIKEY")
     ap.add_argument("--shiftpred-commit")
     ap.add_argument("--source-sha256")
     ap.add_argument("--limit-records", type=int, default=None)
