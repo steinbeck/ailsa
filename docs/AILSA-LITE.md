@@ -40,7 +40,7 @@ Python 3.10 or newer, then:
 ```bash
 pip install git+https://github.com/steinbeck/ailsa
 pip install git+https://github.com/Ratsemaat/HOSE_code_generator.git --no-deps   # 13C prediction
-ailsa database download      # reference database, ~0.99 GB download, needed for ranking
+ailsa database download      # reference database, ~1.16 GB download, needed for ranking
 ailsa lsd check              # LSD and outlsd must be on PATH, see INSTALLATION.md
 ailsa skill install ailsa-lite --target opencode     # or --target claude
 ```

@@ -315,7 +315,7 @@ h2 { font-family:var(--serif); font-weight:700; letter-spacing:-.01em; line-heig
         <p>Raw picking with SNR floors so weak quaternary carbons survive; the chemist agent applies DEPT/HMBC guidance.</p>
         <div class="tool">ailsa pick</div></div>
       <div class="step"><div class="sn">03 · DETECT</div><h4>Statistical detection</h4>
-        <p>Hybridisation, forbidden/mandatory neighbours & hetero-hetero bonds from 7.9M HOSE stats.</p>
+        <p>Hybridisation, forbidden/mandatory neighbours & hetero-hetero bonds from 8.0M HOSE stats.</p>
         <div class="tool">ailsa detect</div></div>
       <div class="step"><div class="sn">04 · BUILD</div><h4>Constraints + fragments</h4>
         <p>MULT / HSQC / HMBC / BOND plus DEFF fragment goodlists, written into the LSD file by the LSD-engineer agent.</p>
@@ -331,7 +331,7 @@ h2 { font-family:var(--serif); font-weight:700; letter-spacing:-.01em; line-heig
         <div class="tool">ailsa identify</div></div>
       <div class="step" style="background:transparent;border-style:dashed;">
         <div class="sn">DEREPLICATE</div><h4>Known compound?</h4>
-        <p>Optional formula-indexed lookup against 928K compounds runs as a separate path — never inside CASE.</p>
+        <p>Optional formula-indexed lookup against 1.11M compounds runs as a separate path — never inside CASE.</p>
         <div class="tool">ailsa dereplicate</div></div>
     </div>
     <div class="inputbar">
@@ -1554,8 +1554,8 @@ L 273.7 64.0
     <div class="eyebrow"><span class="bar"></span><span>By the numbers</span><span class="n">Scale &amp; provenance</span></div>
     <h2>What the agent stands on</h2>
     <div class="stats">
-      <div class="stat"><div class="v">928<span>K</span></div><div class="k">reference compounds</div><div class="s">COCONUT (predicted) + NMRShiftDB (experimental)</div></div>
-      <div class="stat"><div class="v">7.9<span>M</span></div><div class="k">HOSE statistics</div><div class="s">¹³C shift prediction</div></div>
+      <div class="stat"><div class="v">1.11<span>M</span></div><div class="k">reference compounds</div><div class="s">COCONUT (predicted) + NMRShiftDB (experimental)</div></div>
+      <div class="stat"><div class="v">8.0<span>M</span></div><div class="k">HOSE statistics</div><div class="s">¹³C shift prediction</div></div>
       <div class="stat"><div class="v">2.4<span>M</span></div><div class="k">fragment SSCs</div><div class="s">DEFF goodlist search</div></div>
       <div class="stat"><div class="v">111<span>K</span></div><div class="k">unique formulas</div><div class="s">formula-indexed lookup</div></div>
       <div class="stat"><div class="v">1372</div><div class="k">passing tests</div><div class="s">pytest · mypy-strict · ruff</div></div>

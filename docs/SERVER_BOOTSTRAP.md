@@ -124,7 +124,7 @@ for b in lsd outlsd genpos mol2ab; do ln -sfn "$(command -v "$b")" ~/.local/bin/
 
 ## 3. Reference database (pre-built SQLite)
 
-CASE ranking + dereplication use one pre-built SQLite DB (~0.99 GB download → ~4.2 GB),
+CASE ranking + dereplication use one pre-built SQLite DB (~1.16 GB download → ~4.6 GB),
 NOT raw SD files. Fetch it with the CLI (Figshare, DOI 10.6084/m9.figshare.31073554):
 
 ```bash
@@ -137,7 +137,7 @@ The download resolves the latest file through the public figshare API and checks
 archive's md5 against figshare's checksum before extracting; a mismatch aborts without
 extracting anything.
 
-The 13C shifts of 891,850 of the 895,099 COCONUT natural products are predicted, not measured (the 3,249 compounds with more than 120 heavy atoms have none); the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Database versions 1–5 used the COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9); versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449).
+The 13C shifts of 1,075,213 of the 1,080,183 COCONUT natural products are predicted, not measured (the 4,970 compounds without shifts are 4,764 with more than 120 heavy atoms and 206 without carbon); the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Database versions 1–5 used the COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9); versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449).
 
 Statistical detection (`ailsa detect …`) needs the full reference database with the
 **current schema**. Check the "Schema version" line of `ailsa database info` on the
