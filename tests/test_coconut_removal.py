@@ -103,6 +103,11 @@ def test_dump_null_and_escapes(tmp_path):
     assert r.entries[1].smiles == "C\tC"
     assert mod.unescape_copy_field("\\N") is None
     assert mod.unescape_copy_field("a\\x41\\101") == "aAA"
+    # byte escapes are UTF-8 bytes, not code points
+    assert mod.unescape_copy_field("caf\\303\\251") == "café"
+    assert mod.unescape_copy_field("\\xc3\\xa9\\tü") == "é\tü"
+    with pytest.raises(mod.RemovalError):
+        mod.unescape_copy_field("\\xff")
 
 
 def test_dump_all_statuses(tmp_path):

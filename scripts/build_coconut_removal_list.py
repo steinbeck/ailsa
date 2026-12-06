@@ -149,22 +149,33 @@ _ESCAPE_RE = re.compile(r"\\(x[0-9a-fA-F]{1,2}|[0-7]{1,3}|.)", re.DOTALL)
 _SIMPLE = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
 
 
-def _unescape_match(m: re.Match[str]) -> str:
-    g = m.group(1)
-    if g[0] == "x" and len(g) > 1:
-        return chr(int(g[1:], 16))
-    if g[0] in "01234567":
-        return chr(int(g, 8))
-    return _SIMPLE.get(g, g)
-
-
 def unescape_copy_field(text: str) -> str | None:
-    """Undo PostgreSQL COPY text escapes; ``\\N`` alone is NULL."""
+    """Undo PostgreSQL COPY text escapes; ``\\N`` alone is NULL.
+
+    ``\\ooo`` and ``\\xhh`` are bytes in the server encoding (UTF-8 for this dump), not code
+    points: they are collected as bytes and the field is decoded as UTF-8 at the end.
+    """
     if text == "\\N":
         return None
     if "\\" not in text:
         return text
-    return _ESCAPE_RE.sub(_unescape_match, text)
+    out = bytearray()
+    pos = 0
+    for m in _ESCAPE_RE.finditer(text):
+        out += text[pos:m.start()].encode("utf-8")
+        g = m.group(1)
+        if g[0] == "x" and len(g) > 1:
+            out.append(int(g[1:], 16))
+        elif g[0] in "01234567":
+            out.append(int(g, 8) & 0xFF)
+        else:
+            out += _SIMPLE.get(g, g).encode("utf-8")
+        pos = m.end()
+    out += text[pos:].encode("utf-8")
+    try:
+        return out.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise RemovalError(f"COPY field with byte escapes is not valid UTF-8: {text!r}") from exc
 
 
 _COPY_RE = re.compile(r"^COPY public\.(\w+) \(([^)]*)\) FROM stdin;$")
