@@ -621,7 +621,7 @@ Plans:
 **Goal:** The reference DB's COCONUT part is rebuilt from a fresh export of the current COCONUT instead of the old COCONUT v5 structures (read so far from the file distributed with the shift dataset doi:10.5281/zenodo.6561449; v5 had many structure problems): the export's format, licence and identifiers (`CNP…`) are clarified; **before prediction the export is cleaned: every structure flagged as not a natural product in the existing COCONUT GitHub issues (Steinbeck-Lab/coconut, e.g. the `curation`/`data curation` issues on synthetic compounds, pesticides, biocides, industrial chemicals, SCHEMBL-annotated entries, revocations — open and closed) is removed, with the removal list (CNP id, issue number, reason) kept as a documented artefact** (owner, 2026-12-06); shiftpred 1.2.0 predictions are recomputed on Draco with the existing pipeline, the DB is rebuilt (compounds, shifts, HOSE and bond-pair statistics), the measurements that depend on the DB (dereplication, detection statistics) are redone, and figshare version 6 and version 2.0 of the Zenodo shift dataset are published (owner uploads last). Inserted 2026-12-06 on the owner's proposal.
 **Requirements**: COCO-01, COCO-02, COCO-03, COCO-04, COCO-05
 **Depends on:** Phase 108.1
-**Plans:** 9/19 plans executed
+**Plans:** 10/19 plans executed
 
 Plans:
 **Wave 1**
@@ -653,7 +653,7 @@ Plans:
 
 **Wave 7** *(runs while the hose parts compute)*
 
-- [ ] 108.2-10-PLAN.md — credit module with check and one-command licence switch; new credit and history in docs, deck and record metadata; outside-face check extended
+- [x] 108.2-10-PLAN.md — credit module with check and one-command licence switch; new credit and history in docs, deck and record metadata; outside-face check extended
 
 **Wave 8**
 
