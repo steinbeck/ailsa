@@ -252,6 +252,52 @@ def migrate_v5_to_v6(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+CREATE_COCONUT_REMOVED_TABLE = """
+CREATE TABLE IF NOT EXISTS coconut_removed (
+    coconut_id TEXT NOT NULL,
+    molecule_id INTEGER,
+    inchi_key TEXT NOT NULL DEFAULT '',
+    inchi_key_block1 TEXT NOT NULL DEFAULT '',
+    issue TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    source_list TEXT NOT NULL DEFAULT '',
+    via_constitution INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (coconut_id, issue, reason)
+)
+"""
+
+CREATE_COCONUT_REMOVED_BLOCK1_INDEX = """
+CREATE INDEX IF NOT EXISTS idx_coconut_removed_block1
+ON coconut_removed(inchi_key_block1)
+"""
+
+
+def ensure_coconut_removed_table(conn: sqlite3.Connection) -> bool:
+    """Create the ``coconut_removed`` table and its index (idempotent).
+
+    Additive table that records which COCONUT entries were removed before the
+    import and why. Deliberately no ``schema_version`` bump, like
+    :func:`migrate_shifts_add_shiftpred_columns`: readers that do not know the
+    table keep working. It is not part of :func:`create_tables`.
+
+    Args:
+        conn: SQLite connection to database
+
+    Returns:
+        True if the table was created, False if it already existed.
+    """
+    existed = (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'coconut_removed'"
+        ).fetchone()
+        is not None
+    )
+    conn.execute(CREATE_COCONUT_REMOVED_TABLE)
+    conn.execute(CREATE_COCONUT_REMOVED_BLOCK1_INDEX)
+    conn.commit()
+    return not existed
+
+
 SHIFTPRED_SHIFT_COLUMNS = (
     ("sigma", "REAL"),
     ("status", "TEXT"),

@@ -1,0 +1,292 @@
+"""Tests for the COCONUT compound replacement of a DB copy (synthetic data only)."""
+
+from __future__ import annotations
+
+import gzip
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from ailsa.database import DatabaseManager
+from ailsa.database.coconut_replace import (
+    CLEAN_COLUMNS,
+    REMOVED_COLUMNS,
+    CoconutReplaceError,
+    replace_coconut_compounds,
+)
+from ailsa.database.finder import DatabaseFinder
+from ailsa.database.models import CompoundRecord, ShiftRecord
+
+PROV = {
+    "coconut_release": "synthetic-test",
+    "coconut_entries_approved": "4",
+    "coconut_entries_removed": "2",
+    "coconut_structure_source": "synthetic",
+}
+
+
+def clean_row(
+    ident: str,
+    smiles: str = "CCO",
+    key: str = "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
+    formula: str = "C2H6O",
+    carbons: int = 2,
+    mol_id: int = 1,
+) -> dict[str, str]:
+    return {
+        "identifier": ident,
+        "molecule_id": str(mol_id),
+        "dump_smiles": smiles,
+        "canonical_smiles": smiles,
+        "inchi_key": key,
+        "inchi_key_block1": key[:14],
+        "formula": formula,
+        "carbon_count": str(carbons),
+        "heavy_atoms": "3",
+        "over_120_heavy_atoms": "0",
+    }
+
+
+def removed_row(
+    cid: str, disposition: str = "removed", issue: str = "878", mol_id: int = 50
+) -> dict[str, str]:
+    return {
+        "coconut_id": cid,
+        "molecule_id": str(mol_id),
+        "inchi_key": "XXXXXXXXXXXXXX-UHFFFAOYSA-N",
+        "inchi_key_block1": "XXXXXXXXXXXXXX",
+        "issue": issue,
+        "reason": f"reason for {cid}",
+        "source_list": "list-a",
+        "via_constitution": "0",
+        "disposition": disposition,
+    }
+
+
+def write_tsv(path: Path, columns: tuple[str, ...], rows: list[dict[str, str]]) -> Path:
+    with gzip.open(path, "wt", encoding="utf-8") as fh:
+        fh.write("\t".join(columns) + "\n")
+        for r in rows:
+            fh.write("\t".join(r[c] for c in columns) + "\n")
+    return path
+
+
+def make_db(tmp_path: Path) -> Path:
+    db_path = tmp_path / "copy.db"
+    with DatabaseManager(db_path) as db:
+        db.create_tables()
+        for name, source in [
+            ("OLD0001", "coconut"),
+            ("OLD0002", "coconut"),
+            ("OLD0003", "coconut"),
+            ("NMR0001", "nmrshiftdb"),
+            ("NMR0002", "nmrshiftdb"),
+        ]:
+            rec = CompoundRecord(
+                name=name, smiles="CCO", formula="C2H6O", carbon_count=2, source=source
+            )
+            rec.shifts = [
+                ShiftRecord(shift_ppm=99.0, atom_index=0, hydrogen_count=1),
+                ShiftRecord(shift_ppm=11.0, atom_index=1, hydrogen_count=2),
+            ]
+            db.insert_compound(rec)
+        conn = db.connection
+        conn.execute("UPDATE schema_meta SET value = '7' WHERE key = 'schema_version'")
+        conn.execute("PRAGMA user_version = 7")
+        conn.executemany(
+            "INSERT INTO bond_pair_stats VALUES (?, ?, ?, ?, ?, ?)",
+            [("C2H6O", "C", "O", 1, 2, 0.5), ("C2H6O", "C", "N", 1, 2, 0.5)],
+        )
+        conn.execute(
+            "INSERT INTO hose_stats (hose_code, radius, mean, std, count) "
+            "VALUES ('C-4;C(//)', 1, 10.0, 1.0, 3)"
+        )
+        conn.commit()
+    return db_path
+
+
+def q(db: Path, sql: str) -> list[tuple]:
+    conn = sqlite3.connect(db)
+    try:
+        return conn.execute(sql).fetchall()
+    finally:
+        conn.close()
+
+
+NMR_COMPOUNDS = (
+    "SELECT id, name, smiles, formula, source FROM compounds "
+    "WHERE source != 'coconut' ORDER BY id"
+)
+NMR_SHIFTS = (
+    "SELECT s.id, s.compound_id, s.atom_index, s.shift_ppm FROM shifts s JOIN compounds c "
+    "ON c.id = s.compound_id WHERE c.source != 'coconut' ORDER BY s.id"
+)
+
+
+@pytest.fixture
+def tables(tmp_path: Path) -> tuple[Path, Path]:
+    clean = write_tsv(
+        tmp_path / "clean.tsv.gz",
+        CLEAN_COLUMNS,
+        [
+            clean_row("CNP9999001.1", "CCO", mol_id=1),
+            clean_row("CNP9999002", "CC(N)C(=O)O", "QNAYBMKLOCPYGJ-REOHCLBHSA-N", "C3H7NO2", 3, 2),
+            clean_row("CNP9999003.2", "CCN", "QUSNBJAOOMFDIB-UHFFFAOYSA-N", "C2H7N", 2, 3),
+            clean_row("CNP9999004", "C[NH3+]", "BAVYZALUXZFZLV-UHFFFAOYSA-O", "CH6N+", 1, 4),
+        ],
+    )
+    removed = write_tsv(
+        tmp_path / "removed.tsv.gz",
+        REMOVED_COLUMNS,
+        [
+            removed_row("CNP9999010", "removed", "878", 10),
+            removed_row("CNP9999011.1", "removed", "880", 11),
+            removed_row("CNP9999012", "checked and kept", "881-tier1", 12),
+            removed_row("CNP9999013", "not in dump", "428", 13),
+        ],
+    )
+    return clean, removed
+
+
+def test_replace_swaps_coconut_only(tmp_path: Path, tables: tuple[Path, Path]) -> None:
+    db = make_db(tmp_path)
+    nmr_c, nmr_s = q(db, NMR_COMPOUNDS), q(db, NMR_SHIFTS)
+    report = replace_coconut_compounds(db, tables[0], tables[1], PROV)
+
+    assert report.coconut_compounds_deleted == 3
+    assert report.coconut_shift_rows_deleted == 6
+    assert report.hose_rows_deleted == 1
+    assert report.bond_pair_rows_deleted == 2
+    assert report.compounds_inserted == 4
+    rows = q(
+        db,
+        "SELECT name, smiles, formula, formula_normalized, inchi, inchi_key, carbon_count, "
+        "source FROM compounds WHERE source = 'coconut' ORDER BY name",
+    )
+    assert [r[0] for r in rows] == [
+        "CNP9999001.1",
+        "CNP9999002",
+        "CNP9999003.2",
+        "CNP9999004",
+    ]
+    first = rows[0]
+    assert first == (
+        "CNP9999001.1", "CCO", "C2H6O", "C2H6O", "", "LFQSCWFLJHTTHZ-UHFFFAOYSA-N", 2, "coconut"
+    )
+    assert q(db, "SELECT COUNT(*) FROM shifts s JOIN compounds c ON c.id = s.compound_id "
+                 "WHERE c.source = 'coconut'") == [(0,)]
+    assert q(db, "SELECT COUNT(*) FROM hose_stats") == [(0,)]
+    assert q(db, "SELECT COUNT(*) FROM bond_pair_stats") == [(0,)]
+    assert q(db, NMR_COMPOUNDS) == nmr_c
+    assert q(db, NMR_SHIFTS) == nmr_s
+    assert q(db, "SELECT value FROM schema_meta WHERE key='schema_version'") == [("7",)]
+    assert q(db, "PRAGMA user_version") == [(7,)]
+
+
+def test_replace_fills_removed_table(tmp_path: Path, tables: tuple[Path, Path]) -> None:
+    db = make_db(tmp_path)
+    report = replace_coconut_compounds(db, tables[0], tables[1], PROV)
+    assert report.removed_rows_inserted == 2
+    rows = q(
+        db,
+        "SELECT coconut_id, issue, via_constitution FROM coconut_removed ORDER BY coconut_id",
+    )
+    assert rows == [("CNP9999010", "878", 0), ("CNP9999011.1", "880", 0)]
+
+
+def test_replace_writes_provenance(tmp_path: Path, tables: tuple[Path, Path]) -> None:
+    db = make_db(tmp_path)
+    report = replace_coconut_compounds(db, tables[0], tables[1], PROV)
+    meta = dict(q(db, "SELECT key, value FROM schema_meta"))
+    for key, value in PROV.items():
+        assert meta[key] == value
+        assert key in report.provenance_keys_written
+
+
+def test_replace_rolls_back_on_duplicate_name(tmp_path: Path, tables: tuple[Path, Path]) -> None:
+    db = make_db(tmp_path)
+    dup = write_tsv(
+        tmp_path / "dup.tsv.gz",
+        CLEAN_COLUMNS,
+        [clean_row("CNP9999001.1"), clean_row("CNP9999001.1", mol_id=2)],
+    )
+    before = (
+        q(db, "SELECT COUNT(*) FROM compounds"),
+        q(db, "SELECT COUNT(*) FROM shifts"),
+        q(db, "SELECT key, value FROM schema_meta ORDER BY key"),
+        q(db, "SELECT COUNT(*) FROM bond_pair_stats"),
+    )
+    with pytest.raises(CoconutReplaceError):
+        replace_coconut_compounds(db, dup, tables[1], PROV)
+    after = (
+        q(db, "SELECT COUNT(*) FROM compounds"),
+        q(db, "SELECT COUNT(*) FROM shifts"),
+        q(db, "SELECT key, value FROM schema_meta ORDER BY key"),
+        q(db, "SELECT COUNT(*) FROM bond_pair_stats"),
+    )
+    assert before == after
+
+
+def test_replace_rolls_back_on_database_error(tmp_path: Path, tables: tuple[Path, Path]) -> None:
+    """A failure inside the transaction (a trigger aborts the second insert) rolls back."""
+    db = make_db(tmp_path)
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TRIGGER boom BEFORE INSERT ON compounds WHEN NEW.name = 'CNP9999002' "
+        "BEGIN SELECT RAISE(ABORT, 'boom'); END"
+    )
+    conn.commit()
+    conn.close()
+    before = q(db, "SELECT COUNT(*) FROM compounds")
+    with pytest.raises(sqlite3.Error):
+        replace_coconut_compounds(db, tables[0], tables[1], PROV)
+    assert q(db, "SELECT COUNT(*) FROM compounds") == before
+    assert q(db, "SELECT COUNT(*) FROM bond_pair_stats") == [(2,)]
+    assert q(db, "SELECT COUNT(*) FROM hose_stats") == [(1,)]
+    assert q(db, "SELECT COUNT(*) FROM coconut_removed") == [(0,)]
+
+
+@pytest.mark.parametrize("which", ["clean", "removed"])
+def test_replace_rejects_bad_header(
+    tmp_path: Path, tables: tuple[Path, Path], which: str
+) -> None:
+    db = make_db(tmp_path)
+    broken = tmp_path / "broken.tsv.gz"
+    with gzip.open(broken, "wt", encoding="utf-8") as fh:
+        fh.write("wrong\theader\n")
+    clean, removed = (broken, tables[1]) if which == "clean" else (tables[0], broken)
+    before = q(db, "SELECT COUNT(*) FROM compounds")
+    with pytest.raises(CoconutReplaceError):
+        replace_coconut_compounds(db, clean, removed, PROV)
+    assert q(db, "SELECT COUNT(*) FROM compounds") == before
+    assert q(db, "SELECT COUNT(*) FROM bond_pair_stats") == [(2,)]
+
+
+def test_replace_refuses_live_db(
+    tmp_path: Path, tables: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = make_db(tmp_path)
+    monkeypatch.setattr(DatabaseFinder, "find_derep_database", staticmethod(lambda: db))
+    with pytest.raises(CoconutReplaceError, match="live reference database"):
+        replace_coconut_compounds(db, tables[0], tables[1], PROV)
+    assert q(db, "SELECT COUNT(*) FROM bond_pair_stats") == [(2,)]
+
+
+def test_replace_rejects_missing_db(tmp_path: Path, tables: tuple[Path, Path]) -> None:
+    with pytest.raises(CoconutReplaceError, match="not found"):
+        replace_coconut_compounds(tmp_path / "nope.db", tables[0], tables[1], PROV)
+
+
+def test_charged_formula_kept(tmp_path: Path) -> None:
+    db = make_db(tmp_path)
+    clean = write_tsv(
+        tmp_path / "c.tsv.gz",
+        CLEAN_COLUMNS,
+        [clean_row("CNP9999099", "C[N+](C)(C)C", "QEVHRUUCFGRFIF-UHFFFAOYSA-N", "C4H12N+", 4)],
+    )
+    removed = write_tsv(tmp_path / "r.tsv.gz", REMOVED_COLUMNS, [])
+    replace_coconut_compounds(db, clean, removed, PROV)
+    assert q(db, "SELECT formula, formula_normalized FROM compounds WHERE name = 'CNP9999099'") == [
+        ("C4H12N+", "C4H12N+")
+    ]
