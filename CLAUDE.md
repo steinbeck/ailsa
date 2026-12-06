@@ -95,13 +95,13 @@ The pre-built SQLite database powers **both** dereplication (formula-indexed com
 |----------|-------|
 | **DOI** | [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
 | **Compounds** | 928,443 (COCONUT 891,850 with shiftpred-predicted 13C shifts, 3,249 over 120 heavy atoms without + NMRShiftDB 33,344 with experimental 13C shifts) |
-| **COCONUT sources** | COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured |
+| **COCONUT sources** | COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:[10.5281/zenodo.5336220](https://doi.org/10.5281/zenodo.5336220), CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:[10.1186/s13321-020-00478-9](https://doi.org/10.1186/s13321-020-00478-9)). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449)). |
 | **HOSE Statistics** | 7,894,984 entries, rebuilt from the shiftpred values (shipped variant: all values, recorded in schema_meta `hose_stats_variant`) |
 | **Standalone shift dataset** | doi:[10.5281/zenodo.24872452](https://doi.org/10.5281/zenodo.24872452) (CC BY 4.0) |
 | **Formulas** | 111,493 unique |
 | **Size** | ~0.99 GB download, ~4.2 GB uncompressed (version 5, 2026-12-04: COCONUT shifts predicted with shiftpred 1.2.0 (accurate tier) with sigma and status per shift; statistics rebuilt; version 4 added hybridisation/neighbour/ring counts per HOSE code and the bond-pair table) |
 
-Every text that describes this database (README, `docs/`, the deck, the figshare/Zenodo metadata in `scripts/`) carries this source credit (COCONUT structures from Nuzillard's Zenodo dataset, CC BY 4.0; COCONUT 13C shifts predicted with shiftpred 1.2.0, not measured) — keep it when editing them.
+Every text that describes this database (README, `docs/`, the deck, the figshare/Zenodo metadata in `scripts/`) carries this source credit (COCONUT structures: COCONUT v5, M. Sorokina and C. Steinbeck, Zenodo doi:10.5281/zenodo.5336220, CC BY 4.0, with the paper Sorokina et al. 2021, doi:10.1186/s13321-020-00478-9; COCONUT 13C shifts predicted with shiftpred 1.2.0, not measured) — keep it when editing them. Texts that describe the database's version history also say that versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449); never name him as the source of the COCONUT structures (his credit as the author of LSD is separate and stays).
 
 ---
 

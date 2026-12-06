@@ -579,7 +579,7 @@ h2 {{ font-family:var(--serif); font-weight:700; letter-spacing:-.01em; line-hei
       <div><h4>Built on</h4><p><b>LSD</b> — the deterministic structure generator by
         Jean-Marc Nuzillard (Université de Reims). <b>HOSE codes</b> — Bremser, 1978.
         Parsing via <b>nmrglue</b>; cheminformatics via <b>RDKit</b>.
-        <b>Reference data</b> — COCONUT and NMRShiftDB; COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0; COCONUT 13C shifts: predicted with shiftpred 1.2.0, not measured.</p></div>
+        <b>Reference data</b> — COCONUT and NMRShiftDB. COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.</p></div>
       <div><h4>Get it</h4><p><b>github.com/steinbeck/ailsa</b> &middot; <b>pip install ailsa</b> &middot; reference
         database DOI <b>10.6084/m9.figshare.31073554</b></p></div>
     </div>

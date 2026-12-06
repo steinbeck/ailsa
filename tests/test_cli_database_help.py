@@ -15,7 +15,9 @@ def _help() -> str:
 
 def test_download_help_carries_credit() -> None:
     out = _help()
-    assert "zenodo.6561449" in out
+    assert "zenodo.5336220" in out
+    assert "Sorokina" in out
+    assert "Nuzillard" not in out
     assert "predicted" in out
     assert "CC BY 4.0" in out
     assert "shiftpred" in out

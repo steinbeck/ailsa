@@ -20,7 +20,7 @@ METADATA = {
 
 Contents: 928,443 compounds (COCONUT: 895,099 natural products, 891,850 of them with predicted 13C shifts; NMRShiftDB: 33,344 compounds with experimental 13C shifts), 111,493 unique molecular formulas, 7.9 million HOSE-code statistics. One file serves both dereplication and 13C prediction.
 
-Data source: the 13C shifts of the COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0 (https://doi.org/10.5281/zenodo.6561449). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+Data source: the 13C shifts of the COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449).
 
 Usage: install AILSA (https://github.com/steinbeck/ailsa), run "ailsa database download" - it fetches this file and installs it as data/reference/ailsa-derep.db - and check it with "ailsa database info". Source code and documentation: https://github.com/steinbeck/ailsa.
 
@@ -29,7 +29,8 @@ Version 5 (December 2026): the 13C shifts of the COCONUT compounds are now predi
 Version 4 (December 2026, described here because the version 4 text did not mention it): schema version 7 adds per-HOSE-code hybridisation, neighbour-element and ring counts; the bond-pair statistics table is populated (37,506 rows); the table coupling_path_stats (3,775,564 rows, from a discontinued experiment) is present but unused.
 """,
     "references": [
-        "https://doi.org/10.5281/zenodo.6561449",
+        "https://doi.org/10.5281/zenodo.5336220",
+        "https://doi.org/10.1186/s13321-020-00478-9",
         "https://github.com/steinbeck/shiftpred",
         "https://doi.org/10.5281/zenodo.24872452",
     ],

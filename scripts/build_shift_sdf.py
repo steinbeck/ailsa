@@ -402,7 +402,8 @@ def merge(args: argparse.Namespace) -> int:
         "shiftpred_support_semantics": SUPPORT_SEMANTICS,
         "coconut_structure_source": (
             f"predicted_coconut.sdf sha256={args.source_sha256 or 'unknown'}; "
-            "COCONUT structures as supplied in doi:10.5281/zenodo.6561449"
+            "COCONUT v5 structures (doi:10.5281/zenodo.5336220) read from the file "
+            "predicted_coconut.sdf distributed with doi:10.5281/zenodo.6561449"
         ),
         "coconut_shiftpred_skipped": str(n_skipped),
         "shifts_built_utc": _utc(),

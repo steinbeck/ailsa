@@ -146,10 +146,12 @@ how large it is.
   `--local-database` and `--local-claude-bin` name the local side).
 
 The reference database it fingerprints is the pre-built one (DOI
-[10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554)): COCONUT structures
-come from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449),
-CC BY 4.0; the COCONUT 13C shifts are predicted with shiftpred 1.2.0 (accurate tier,
-https://github.com/steinbeck/shiftpred), not measured; the NMRShiftDB shifts are experimental.
+[10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554)). COCONUT structures:
+COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:[10.5281/zenodo.5336220](https://doi.org/10.5281/zenodo.5336220),
+CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021),
+doi:[10.1186/s13321-020-00478-9](https://doi.org/10.1186/s13321-020-00478-9)). COCONUT 13C shifts:
+predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured.
+The NMRShiftDB shifts are experimental.
 
 **Database and ranking behind the published figures.** The benchmark figures in this document
 were produced with the earlier database (commercially predicted COCONUT shifts) and HOSE/MAE

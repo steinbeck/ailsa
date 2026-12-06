@@ -35,7 +35,10 @@ AGENTS = {
 RUN_ARTEFACTS = {"CASE-PROGRESS.md", "final_results.md", "DIAGNOSTIC-REPORT.md"}
 TEAMMATE_ADDRESSES = {"nmr-chemist", "lsd-engineer", "solution-analyst", "devils-advocate"}
 CREDIT = (
-    "COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:10.5281/zenodo.6561449, CC BY 4.0"
+    "COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, "
+    "doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), "
+    "doi:10.1186/s13321-020-00478-9). COCONUT 13C shifts: predicted with shiftpred 1.2.0 "
+    "(accurate tier, https://github.com/steinbeck/shiftpred), not measured."
 )
 
 # Paths relative to SKILL_DIR still awaiting restructure. Empty: every file is restructured, so

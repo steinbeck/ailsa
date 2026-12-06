@@ -259,9 +259,11 @@ ailsa check                              # overall readiness, must exit 0
 ```
 
 The download resolves the latest file through the public figshare API and verifies the
-archive's md5 against figshare's checksum before extracting. COCONUT structures: from
-J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449),
-CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier,
+archive's md5 against figshare's checksum before extracting. COCONUT structures: COCONUT v5
+(M. Sorokina, C. Steinbeck, Zenodo, doi:[10.5281/zenodo.5336220](https://doi.org/10.5281/zenodo.5336220),
+CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021),
+doi:[10.1186/s13321-020-00478-9](https://doi.org/10.1186/s13321-020-00478-9)).
+COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier,
 https://github.com/steinbeck/shiftpred), not measured.
 
 `ailsa check` reports every prerequisite (LSD and outlsd, rdkit, hosegen, shiftpred and its
@@ -277,7 +279,7 @@ item means, the fragment database (no public download; `LUCY_FRAGMENTS_DATABASE`
 | Source | Figshare, DOI [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
 | Default path | `data/reference/ailsa-derep.db` |
 | Contents | 928,443 compounds (COCONUT: 891,850 with predicted 13C shifts, 3,249 without; NMRShiftDB: 33,344 with experimental 13C shifts), 7.9M HOSE statistics |
-| COCONUT sources | COCONUT structures: from J.-M. Nuzillard, Zenodo, doi:[10.5281/zenodo.6561449](https://doi.org/10.5281/zenodo.6561449), CC BY 4.0. COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier), not measured |
+| COCONUT sources | COCONUT structures: COCONUT v5 (M. Sorokina, C. Steinbeck, Zenodo, doi:[10.5281/zenodo.5336220](https://doi.org/10.5281/zenodo.5336220), CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:[10.1186/s13321-020-00478-9](https://doi.org/10.1186/s13321-020-00478-9)). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. |
 
 Statistical detection (`ailsa detect …`, used by the NMR-chemist agent) needs the
 full reference database with the **current schema**: with a database file on an
