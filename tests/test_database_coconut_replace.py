@@ -285,15 +285,65 @@ def test_replace_rolls_back_on_database_error(tmp_path: Path, tables: tuple[Path
         "CREATE TRIGGER boom BEFORE INSERT ON compounds WHEN NEW.name = 'CNP9999002' "
         "BEGIN SELECT RAISE(ABORT, 'boom'); END"
     )
+    conn.execute("INSERT INTO schema_meta VALUES ('shiftpred_version', '1.2.0')")
     conn.commit()
     conn.close()
     before = q(db, "SELECT COUNT(*) FROM compounds")
+    meta_before = q(db, "SELECT key, value FROM schema_meta ORDER BY key")
     with pytest.raises(sqlite3.Error):
         replace_coconut_compounds(db, tables[0], tables[1], PROV)
     assert q(db, "SELECT COUNT(*) FROM compounds") == before
     assert q(db, "SELECT COUNT(*) FROM bond_pair_stats") == [(2,)]
     assert q(db, "SELECT COUNT(*) FROM hose_stats") == [(1,)]
-    assert q(db, "SELECT COUNT(*) FROM coconut_removed") == [(0,)]
+    assert q(db, "SELECT key, value FROM schema_meta ORDER BY key") == meta_before
+    # the coconut_removed DDL ran inside the transaction: no table is left behind
+    assert q(db, "SELECT name FROM sqlite_master WHERE name = 'coconut_removed'") == []
+
+
+def test_replace_clears_stale_provenance_and_marks_the_rebuild(
+    tmp_path: Path, tables: tuple[Path, Path]
+) -> None:
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+    from ailsa.database.shiftpred_import import replace_coconut_shifts
+
+    db = make_db(tmp_path)
+    conn = sqlite3.connect(db)
+    conn.executemany("INSERT INTO schema_meta VALUES (?, ?)", [
+        ("shifts_source", "shiftpred"), ("shiftpred_version", "1.2.0"),
+        ("shifts_built_utc", "x"), ("coconut_shiftpred_skipped", "3"),
+        ("hose_stats_variant", "all"), ("hose_stats_source", "shiftpred"),
+        ("shiftpredictor", "unrelated"), ("other_key", "kept"),
+    ])
+    # one NMRShiftDB compound with an O-N bond, so generate-bond-pairs has something to count
+    cur = conn.execute("INSERT INTO compounds (name, smiles, formula, formula_normalized, "
+                       "carbon_count, source) VALUES ('NMR0003', 'CON', 'CH5NO', 'CH5NO', 1, "
+                       "'nmrshiftdb')")
+    conn.execute("INSERT INTO shifts (compound_id, atom_index, shift_ppm) VALUES (?, 0, 62.0)",
+                 (cur.lastrowid,))
+    conn.commit()
+    conn.close()
+    report = replace_coconut_compounds(db, tables[0], tables[1], PROV)
+    assert report.stale_meta_keys_deleted == [
+        "coconut_shiftpred_skipped", "hose_stats_source", "hose_stats_variant",
+        "shiftpred_version", "shifts_built_utc", "shifts_source"]
+    meta = dict(q(db, "SELECT key, value FROM schema_meta"))
+    assert meta["other_key"] == "kept"
+    assert "shiftpredictor" in meta  # LIKE 'shiftpred_%' does not match without the underscore
+    assert meta["coconut_rebuild_pending"] == "shifts hose_stats bond_pair_stats"
+    info = CliRunner().invoke(cli, ["database", "info", str(db)])
+    assert "INCOMPLETE BUILD" in info.output
+
+    (tmp_path / "empty.sdf").write_text("")
+    replace_coconut_shifts(db, tmp_path / "empty.sdf",
+                           {"shifts_source": "shiftpred", "coconut_shiftpred_skipped": "4"})
+    pending = q(db, "SELECT value FROM schema_meta WHERE key = 'coconut_rebuild_pending'")
+    assert pending == [("hose_stats bond_pair_stats",)]
+    result = CliRunner().invoke(cli, ["database", "generate-bond-pairs", "--db", str(db)])
+    assert result.exit_code == 0, result.output
+    pending = q(db, "SELECT value FROM schema_meta WHERE key = 'coconut_rebuild_pending'")
+    assert pending == [("hose_stats",)]
 
 
 @pytest.mark.parametrize("which", ["clean", "removed"])

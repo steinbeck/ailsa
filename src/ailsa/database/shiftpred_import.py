@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ailsa.database.finder import DatabaseFinder
-from ailsa.database.schema import migrate_shifts_add_shiftpred_columns
+from ailsa.database.schema import clear_rebuild_pending, migrate_shifts_add_shiftpred_columns
 
 
 class ShiftImportError(Exception):
@@ -332,6 +332,8 @@ def replace_coconut_shifts(
                     (key, str(value)),
                 )
                 report.provenance_keys_written.append(key)
+            if not partial:
+                clear_rebuild_pending(conn, "shifts")
             version_after = conn.execute(
                 "SELECT value FROM schema_meta WHERE key = 'schema_version'"
             ).fetchone()

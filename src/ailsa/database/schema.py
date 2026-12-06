@@ -277,7 +277,7 @@ ON coconut_removed(inchi_key_block1)
 """
 
 
-def ensure_coconut_removed_table(conn: sqlite3.Connection) -> bool:
+def ensure_coconut_removed_table(conn: sqlite3.Connection, commit: bool = True) -> bool:
     """Create the ``coconut_removed`` table and its index (idempotent).
 
     Additive table that records which COCONUT entries were removed before the
@@ -287,6 +287,8 @@ def ensure_coconut_removed_table(conn: sqlite3.Connection) -> bool:
 
     Args:
         conn: SQLite connection to database
+        commit: Commit at the end; pass False inside an open transaction (SQLite
+            DDL is transactional, so a rollback then removes the table again).
 
     Returns:
         True if the table was created, False if it already existed.
@@ -299,8 +301,32 @@ def ensure_coconut_removed_table(conn: sqlite3.Connection) -> bool:
     )
     conn.execute(CREATE_COCONUT_REMOVED_TABLE)
     conn.execute(CREATE_COCONUT_REMOVED_BLOCK1_INDEX)
-    conn.commit()
+    if commit:
+        conn.commit()
     return not existed
+
+
+# schema_meta marker set by ``import-coconut``: the parts it cleared that are not rebuilt yet.
+# Each later step removes its part (import-shiftpred "shifts", the hose_stats install
+# "hose_stats", generate-bond-pairs "bond_pair_stats"); the key goes when nothing is left.
+REBUILD_PENDING_KEY = "coconut_rebuild_pending"
+REBUILD_PARTS = ("shifts", "hose_stats", "bond_pair_stats")
+
+
+def clear_rebuild_pending(conn: sqlite3.Connection, part: str) -> None:
+    """Remove ``part`` from the rebuild marker (no-op without a marker; no commit)."""
+    row = conn.execute(
+        "SELECT value FROM schema_meta WHERE key = ?", (REBUILD_PENDING_KEY,)
+    ).fetchone()
+    if row is None:
+        return
+    rest = [p for p in str(row[0]).split() if p != part]
+    if rest:
+        conn.execute(
+            "UPDATE schema_meta SET value = ? WHERE key = ?", (" ".join(rest), REBUILD_PENDING_KEY)
+        )
+    else:
+        conn.execute("DELETE FROM schema_meta WHERE key = ?", (REBUILD_PENDING_KEY,))
 
 
 SHIFTPRED_SHIFT_COLUMNS = (

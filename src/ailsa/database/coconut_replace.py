@@ -29,8 +29,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
 
-from ailsa.database.schema import ensure_coconut_removed_table
+from ailsa.database.schema import (
+    REBUILD_PARTS,
+    REBUILD_PENDING_KEY,
+    ensure_coconut_removed_table,
+)
 from ailsa.database.shiftpred_import import live_db_refusal
+
+# schema_meta keys that describe the COCONUT shifts and the statistics this step clears
+_STALE_META_WHERE = (
+    "key LIKE 'shiftpred!_%' ESCAPE '!' OR key LIKE 'hose!_stats!_%' ESCAPE '!' "
+    "OR key IN ('shifts_source', 'shifts_built_utc', 'coconut_shiftpred_skipped')"
+)
 
 CLEAN_COLUMNS = (
     "identifier",
@@ -96,6 +106,7 @@ class CoconutReplaceReport:
     nmrshiftdb_shift_rows_before: int = 0
     nmrshiftdb_shift_rows_after: int = 0
     provenance_keys_written: list[str] = field(default_factory=list)
+    stale_meta_keys_deleted: list[str] = field(default_factory=list)
 
 
 def _open_text(path: Path) -> IO[str]:
@@ -296,8 +307,12 @@ def replace_coconut_compounds(
     Deletes COCONUT shifts and compounds and clears ``hose_stats`` and
     ``bond_pair_stats`` (both are rebuilt later; clearing them here keeps the bond-pair
     invariant of the later shift import satisfied), fills ``coconut_removed``, inserts the
-    clean entries and writes the provenance, all in one transaction. Any failure rolls
-    everything back.
+    clean entries and writes the provenance, all in one transaction (the ``coconut_removed``
+    DDL included). Any failure rolls everything back. The ``schema_meta`` keys that describe
+    the cleared shifts and statistics (``shiftpred_*``, ``hose_stats_*``, ``shifts_source``,
+    ``shifts_built_utc``, ``coconut_shiftpred_skipped``) are deleted, and the marker
+    ``coconut_rebuild_pending`` names the parts still to rebuild; import-shiftpred, the
+    hose_stats install and generate-bond-pairs each remove their part.
 
     Args:
         db_path: Database copy to modify (the live reference DB is refused).
@@ -328,7 +343,6 @@ def replace_coconut_compounds(
             "SELECT value FROM schema_meta WHERE key = 'schema_version'"
         ).fetchone()
         user_before = conn.execute("PRAGMA user_version").fetchone()
-        ensure_coconut_removed_table(conn)
 
         nmr_c = "SELECT COUNT(*) FROM compounds WHERE source != 'coconut'"
         nmr_s = (
@@ -340,6 +354,21 @@ def replace_coconut_compounds(
 
         conn.execute("BEGIN")
         try:
+            # DDL inside the transaction: a failed run leaves no new table behind
+            ensure_coconut_removed_table(conn, commit=False)
+            # provenance of the data cleared here goes with it; the marker names what the
+            # later steps still have to rebuild (each removes its part)
+            report.stale_meta_keys_deleted = [
+                str(r[0])
+                for r in conn.execute(
+                    f"SELECT key FROM schema_meta WHERE {_STALE_META_WHERE} ORDER BY key"
+                )
+            ]
+            conn.execute(f"DELETE FROM schema_meta WHERE {_STALE_META_WHERE}")
+            conn.execute(
+                "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
+                (REBUILD_PENDING_KEY, " ".join(REBUILD_PARTS)),
+            )
             report.coconut_shift_rows_deleted = conn.execute(
                 "DELETE FROM shifts WHERE compound_id IN "
                 "(SELECT id FROM compounds WHERE source = 'coconut')"

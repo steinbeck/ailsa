@@ -99,6 +99,24 @@ def _meta(con: sqlite3.Connection) -> dict[str, str]:
         return {}
 
 
+REBUILD_PENDING_KEY = "coconut_rebuild_pending"  # same key as ailsa.database.schema
+
+
+def _clear_rebuild_pending(con: sqlite3.Connection, part: str) -> None:
+    """Remove ``part`` from the marker import-coconut leaves (stdlib copy of the schema helper)."""
+    row = con.execute(
+        "SELECT value FROM schema_meta WHERE key = ?", (REBUILD_PENDING_KEY,)
+    ).fetchone()
+    if row is None:
+        return
+    rest = [p for p in str(row[0]).split() if p != part]
+    if rest:
+        con.execute("UPDATE schema_meta SET value = ? WHERE key = ?",
+                    (" ".join(rest), REBUILD_PENDING_KEY))
+    else:
+        con.execute("DELETE FROM schema_meta WHERE key = ?", (REBUILD_PENDING_KEY,))
+
+
 def _std(n: int, m2: float) -> float:
     return math.sqrt(m2 / n) if n > 1 else 0.0
 
@@ -531,6 +549,7 @@ def install_hose_stats(src_db: Path, target_db: Path) -> dict:
                 "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?, ?)",
                 (key, src_meta[key]),
             )
+        _clear_rebuild_pending(con, "hose_stats")
         rows_after = con.execute("SELECT COUNT(*) FROM hose_stats").fetchone()[0]
         version_after = con.execute(
             "SELECT value FROM schema_meta WHERE key = 'schema_version'"

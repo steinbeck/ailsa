@@ -322,6 +322,9 @@ def _echo_provenance(conn: sqlite3.Connection) -> None:
         meta = dict(conn.execute("SELECT key, value FROM schema_meta").fetchall())
     except sqlite3.OperationalError:
         return
+    pending = meta.get("coconut_rebuild_pending")
+    if pending:
+        click.echo(f"  INCOMPLETE BUILD: cleared by import-coconut, not rebuilt yet: {pending}")
     # Every key written from provenance.json is shown, known keys first.
     keys = [k for k in PROVENANCE_KEYS if k in meta]
     keys += sorted(
@@ -960,6 +963,7 @@ def generate_bond_pairs(db: Path, replace: bool, output_format: str) -> None:
     from ailsa.database.schema import (
         CREATE_BOND_PAIR_FORMULA_INDEX,
         CREATE_BOND_PAIR_STATS_TABLE,
+        clear_rebuild_pending,
     )
     from ailsa.prediction.bond_pair_generator import BondPairStatsGenerator
 
@@ -1004,6 +1008,7 @@ def generate_bond_pairs(db: Path, replace: bool, output_format: str) -> None:
         try:
             conn.execute("DELETE FROM bond_pair_stats")
             rows = mgr.insert_bond_pair_stats_batch(records, commit=False)
+            clear_rebuild_pending(conn, "bond_pair_stats")
             conn.commit()
         except BaseException:
             conn.rollback()

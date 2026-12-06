@@ -7,7 +7,8 @@
 The database is opened with ``mode=ro``; nothing in it is changed. Metrics (counts only, no
 compound identities): compounds, compounds_by_source, coconut_shift_rows, coconut_null_atom_index,
 coconut_null_sigma, coconut_status, coconut_compounds_without_shifts, nmrshiftdb_shift_rows,
-bond_pair_stats, hose_stats_rows, hose_meta, schema_version, user_version, page_size,
+bond_pair_stats, hose_stats_rows, hose_meta, rebuild_pending (marker of import-coconut, None
+once every cleared part is rebuilt), schema_version, user_version, page_size,
 operation_checkpoint_rows, coconut_removed_rows, coconut_removed_by_issue,
 coconut_removed_distinct_ids, coconut_empty_inchi_key, duplicate_names,
 provenance_keys_equal / provenance_keys_given (schema_meta values equal to the values in the
@@ -76,6 +77,7 @@ def collect_metrics(db: Path, provenance: list[Path], quick_check: bool) -> dict
             "bond_pair_stats": _scalar(con, "SELECT COUNT(*) FROM bond_pair_stats"),
             "hose_stats_rows": _scalar(con, "SELECT COUNT(*) FROM hose_stats"),
             "hose_meta": {k: meta.get(k) for k in HOSE_META_KEYS},
+            "rebuild_pending": meta.get("coconut_rebuild_pending"),
             "schema_version": meta.get("schema_version"),
             "user_version": _scalar(con, "PRAGMA user_version"),
             "page_size": _scalar(con, "PRAGMA page_size"),

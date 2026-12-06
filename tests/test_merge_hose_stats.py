@@ -217,6 +217,23 @@ def test_install_replaces_only_hose_stats(tmp_path: Path) -> None:
     con.close()
 
 
+def test_install_clears_its_part_of_the_rebuild_marker(tmp_path: Path) -> None:
+    mod = _load()
+    src = _build_db(tmp_path / "src.db", [_observations(n_chunks=1)[0]], "all")
+    target = tmp_path / "copy.db"
+    _build_db(target, _observations(seed=5, n_chunks=1), "all")
+    con = sqlite3.connect(target)
+    con.execute("INSERT INTO schema_meta VALUES ('coconut_rebuild_pending', "
+                "'hose_stats bond_pair_stats')")
+    con.commit()
+    con.close()
+    mod.install_hose_stats(src, target)
+    con = sqlite3.connect(target)
+    meta = dict(con.execute("SELECT key, value FROM schema_meta"))
+    con.close()
+    assert meta["coconut_rebuild_pending"] == "bond_pair_stats"
+
+
 def _fake_sdf(n: int) -> str:
     recs = []
     for i in range(n):
