@@ -186,6 +186,29 @@ def test_export_with_removal_list(tmp_path: Path, inputs, removal_inputs) -> Non
         assert set(names.values()) <= listed
 
 
+def test_export_refuses_compression_mismatch(tmp_path: Path, inputs, removal_inputs,
+                                             capsys) -> None:
+    mod = _load()
+    _stub_parquet(mod)
+    sdf, _, _ = inputs
+    _removed, manifest, counts = removal_inputs
+    plain = tmp_path / "plain.tsv"
+    plain.write_text("coconut_id\tissue\treason\nTEST0001\ti1\tx\n")
+    out = tmp_path / "out"
+    rc = mod.main(["--derived-sdf", str(sdf), "--out", str(out), "--removed", str(plain),
+                   "--removal-manifest", str(manifest), "--removal-counts", str(counts)])
+    assert rc == 1
+    assert "compression" in capsys.readouterr().err
+    assert not out.exists()  # nothing half-written
+    fake_gz = tmp_path / "derived.sdf.gz"
+    fake_gz.write_bytes(sdf.read_bytes())  # plain text under a .gz name
+    assert mod.main(["--derived-sdf", str(fake_gz), "--out", str(out)]) == 1
+    assert not out.exists()
+    # a plain removal list under a plain name is fine
+    assert mod.main(["--derived-sdf", str(sdf), "--out", str(out), "--removed", str(plain),
+                     "--removed-name", "removed.tsv"]) == 0
+
+
 def test_export_removed_name_option(tmp_path: Path, inputs, removal_inputs) -> None:
     mod = _load()
     _stub_parquet(mod)

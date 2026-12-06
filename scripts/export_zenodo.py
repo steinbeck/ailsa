@@ -188,10 +188,30 @@ def _pyarrow_available() -> bool:
     return True
 
 
+def _is_gzip(path: Path) -> bool:
+    with open(path, "rb") as fh:
+        return fh.read(2) == b"\x1f\x8b"
+
+
+def _compression_mismatch(args: argparse.Namespace) -> str | None:
+    """Inputs whose gzip-ness disagrees with the name they are read or copied under."""
+    sdf = Path(args.derived_sdf)
+    if _is_gzip(sdf) != str(sdf).endswith(".gz"):
+        return f"{sdf}: the name and the content disagree about gzip compression"
+    if args.removed and _is_gzip(Path(args.removed)) != args.removed_name.endswith(".gz"):
+        return (f"{args.removed}: compression does not match the output name "
+                f"{args.removed_name}; compress it or choose another --removed-name")
+    return None
+
+
 def export(args: argparse.Namespace) -> int:
     out = Path(args.out)
     if out.exists():
         print(f"error: output directory {out} exists; refusing to overwrite", file=sys.stderr)
+        return 1
+    mismatch = _compression_mismatch(args)
+    if mismatch:  # checked before anything is written
+        print(f"error: {mismatch}", file=sys.stderr)
         return 1
     if not _pyarrow_available():
         print(
