@@ -3,9 +3,10 @@
 This module is the SINGLE shared implementation (D-05) of the Phase-87
 identity logic: derive a deterministic structural identity (InChIKey +
 canonical SMILES) from a solution SMILES, look it up in the bundled
-dereplication DB via two complementary paths (InChIKey-first for the
-nmrshiftdb partition, canonical-SMILES fallback for the COCONUT partition),
-and gate a reported trivial name against the tool-derived identity.
+dereplication DB via two complementary paths (InChIKey first, which reaches
+both partitions from reference DB version 6 on; canonical-SMILES fallback for
+older DB files whose COCONUT rows carry no key), and gate a reported trivial
+name against the tool-derived identity.
 
 It is consumed by BOTH the installed ``ailsa identify`` CLI command
 (``ailsa.cli.identify``) and the legacy ``scripts/verify_case_solution.py
@@ -95,7 +96,8 @@ def derive_identity(smiles: str, db_path: str | Path | None = None) -> dict[str,
 
     * Path 1 (InChIKey-first) reaches both partitions: from reference DB
       version 6 on, COCONUT rows carry the dump's standard InChIKey too. When
-      both partitions hold the key, the non-COCONUT (named) row is preferred.
+      several rows hold the key, a row with a trivial name (not empty, not a
+      COCONUT accession) wins, then a non-COCONUT row, then the lowest id.
     * Path 2 (canonical-SMILES fallback, only if Path 1 misses) still covers
       older DB files whose COCONUT keys are empty (smiles populated). From
       version 6 on, COCONUT ``smiles`` is the dump SMILES in molblock atom
@@ -133,12 +135,15 @@ def derive_identity(smiles: str, db_path: str | Path | None = None) -> dict[str,
         con = sqlite3.connect(f"file:{resolved_db}?mode=ro", uri=True)
         con.row_factory = sqlite3.Row
         try:
-            # Path 1: InChIKey-first (full key, so stereoisomers stay apart). A named
-            # non-COCONUT row wins over a COCONUT row with the same key.
+            # Path 1: InChIKey-first (full key, so stereoisomers stay apart). A row with
+            # a trivial name wins (an empty name or a COCONUT accession is none), then a
+            # non-COCONUT row: an unnamed NMRShiftDB row no longer hides a named one.
             row = con.execute(
                 "SELECT name, source FROM compounds "
                 "WHERE inchi_key = ? AND inchi_key != '' "
-                "ORDER BY CASE WHEN source = 'coconut' THEN 1 ELSE 0 END, id LIMIT 1",
+                "ORDER BY CASE WHEN name IS NULL OR TRIM(name) = '' OR UPPER(TRIM(name)) "
+                "GLOB 'CNP[0-9]*' THEN 1 ELSE 0 END, "
+                "CASE WHEN source = 'coconut' THEN 1 ELSE 0 END, id LIMIT 1",
                 (inchi_key,),
             ).fetchone()
             # Path 2: canonical-SMILES fallback (older DB files, empty COCONUT keys).

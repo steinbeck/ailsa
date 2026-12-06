@@ -70,6 +70,31 @@ def test_nmrshiftdb_preferred_on_shared_key(tmp_path: Path) -> None:
     assert result["confidence"] == "confirmed"
 
 
+def test_named_row_preferred_over_unnamed_rows(tmp_path: Path) -> None:
+    """An unnamed NMRShiftDB row with a lower id does not hide a named one (IN-03)."""
+    db = _db(
+        tmp_path,
+        [
+            ("", _canon(L_ALANINE), _key(L_ALANINE), "nmrshiftdb"),
+            ("CNP9999004.1", _canon(L_ALANINE), _key(L_ALANINE), "coconut"),
+            ("L-alanine", "", _key(L_ALANINE), "nmrshiftdb"),
+        ],
+    )
+    result = derive_identity(L_ALANINE, db)
+    assert (result["name"], result["confidence"]) == ("L-alanine", "confirmed")
+    # without a named row, the unnamed non-COCONUT row still comes before the accession
+    (tmp_path / "b").mkdir()
+    db2 = _db(
+        tmp_path / "b",
+        [
+            ("CNP9999004.1", _canon(L_ALANINE), _key(L_ALANINE), "coconut"),
+            ("", _canon(L_ALANINE), _key(L_ALANINE), "nmrshiftdb"),
+        ],
+    )
+    result = derive_identity(L_ALANINE, db2)
+    assert (result["source"], result["confidence"]) == ("nmrshiftdb", "confirmed-structure")
+
+
 def test_other_stereoisomer_not_matched_by_key(tmp_path: Path) -> None:
     db = _db(tmp_path, [("CNP9999004", _canon(D_ALANINE), _key(D_ALANINE), "coconut")])
     result = derive_identity(L_ALANINE, db)
