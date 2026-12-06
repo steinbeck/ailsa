@@ -531,14 +531,17 @@ def import_coconut(
 def download(output: Path, force: bool) -> None:
     """Download pre-built compound database from Figshare.
 
-    Downloads the ailsa compound database containing 928K compounds
-    (COCONUT + NMRShiftDB) with 13C NMR shifts and 7.9M HOSE statistics
+    Downloads the ailsa compound database containing 1.11M compounds
+    (COCONUT + NMRShiftDB) with 13C NMR shifts and 8.0M HOSE statistics
     for 13C shift prediction.
 
     The COCONUT 13C shifts are predicted, not measured; the NMRShiftDB
-    shifts are experimental. COCONUT structures: COCONUT v5 (M. Sorokina,
-    C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina
-    et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9).
+    shifts are experimental. COCONUT structures: COCONUT 2.0, December
+    2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634
+    (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net,
+    full SQL dump
+    https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql;
+    licence: CC0 as stated on the COCONUT download page).
     COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier,
     https://github.com/steinbeck/shiftpred), not measured.
 
