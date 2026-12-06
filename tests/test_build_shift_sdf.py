@@ -277,6 +277,19 @@ def test_source_props_carried(tmp_path):
     report = json.loads((tmp_path / "report.json").read_text())
     assert report["source_props_used"] == 1
     assert report["molblock_key_differs_from_source"] == 1
+    # the flat molblock lost the stereo of the dump key: flagged per record
+    assert mol.GetProp("MOLBLOCK_STEREO_DIFFERS") == "1"
+
+
+def test_stereo_flag_zero_when_molblock_matches(tmp_path):
+    key = Chem.MolToInchiKey(Chem.MolFromSmiles("CC(N)C(=O)O"))
+    src, prefix = _alanine_source(tmp_path, "CC(N)C(=O)O", key)
+    mod = _load()
+    assert mod.main(_args(mod, tmp_path, src, prefix)) == 0
+    mol = next(iter(Chem.SDMolSupplier(str(tmp_path / "out.sdf"), removeHs=False)))
+    assert mol.GetProp("MOLBLOCK_STEREO_DIFFERS") == "0"
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert report["molblock_key_differs_from_source"] == 0
 
 
 def test_source_props_constitution_mismatch_exits_1(tmp_path, capsys):

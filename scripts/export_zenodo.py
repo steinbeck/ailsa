@@ -17,7 +17,9 @@ COCONUT identifiers). Output directory (must not exist) holds
   SHA256SUMS, MD5SUMS          checksums of every other file (Zenodo shows md5)
 
 Columns: coconut_id, inchikey, smiles, atom_index, shift, sigma, status, support, h_count.
-``atom_index`` is the 1-based atom number of the molfile block of that record.
+``atom_index`` is the 1-based atom number of the molfile block of that record. MANIFEST.json
+counts the records flagged MOLBLOCK_STEREO_DIFFERS = 1 (the 2D molblock lost or changed the
+stereo of the record's INCHIKEY and SMILES).
 
 Runs on the compute host in a throwaway venv with pyarrow; the records are streamed, so
 memory stays constant (Parquet is written in row groups). Stdlib otherwise.
@@ -223,8 +225,11 @@ def export(args: argparse.Namespace) -> int:
             by_status[row[6]] = by_status.get(row[6], 0) + 1
             records_seen.add(row[0])
     n_records = 0
+    stereo_differs = 0
     for p in iter_records(sdf):
         n_records += 1
+        if p.get("MOLBLOCK_STEREO_DIFFERS", "").strip() == "1":
+            stereo_differs += 1
         if not versions:
             versions = {
                 "shiftpred_version": p.get("SHIFTPRED_VERSION", ""),
@@ -270,6 +275,12 @@ def export(args: argparse.Namespace) -> int:
         **versions,
         "atom_index_base": 1,
         "atom_index_meaning": "1-based atom number in the molfile block of the same record",
+        "molblock_stereo_differs": stereo_differs,
+        "molblock_stereo_differs_meaning": (
+            "records whose 2D molfile block does not reproduce the stereo of their INCHIKEY and "
+            "SMILES (SDF property MOLBLOCK_STEREO_DIFFERS = 1); INCHIKEY and SMILES describe the "
+            "predicted stereoisomer, the atom order is the same"
+        ),
         "solvent": "unknown",
         "values": "predicted, not measured",
         "columns": COLUMNS,

@@ -19,7 +19,8 @@ def _load():
     return mod
 
 
-def _record(name: str, atoms: list[int], shifts: list[str], status: list[str]) -> str:
+def _record(name: str, atoms: list[int], shifts: list[str], status: list[str],
+            stereo_differs: str = "0") -> str:
     n = 3
     lines = [name, "  test", "", f"{n:3d}  2  0  0  0  0  0  0  0  0999 V2000"]
     for k, el in enumerate(["C", "C", "O"]):
@@ -29,6 +30,7 @@ def _record(name: str, atoms: list[int], shifts: list[str], status: list[str]) -
         "COCONUT_ID": name,
         "INCHIKEY": f"KEY{name}",
         "SMILES": "CCO",
+        "MOLBLOCK_STEREO_DIFFERS": stereo_differs,
         "SHIFTPRED_ATOMS": ";".join(str(a) for a in atoms),
         "SHIFTPRED_SHIFTS": ";".join(shifts),
         "SHIFTPRED_SIGMA": ";".join(["1.20"] * len(atoms)),
@@ -49,7 +51,7 @@ def inputs(tmp_path: Path):
     sdf = tmp_path / "derived.sdf"
     sdf.write_text(
         _record("TEST0001", [1, 2], ["18.40", "58.00"], ["ok", "low support"])
-        + _record("TEST0002", [2], ["57.10"], ["ok"])
+        + _record("TEST0002", [2], ["57.10"], ["ok"], stereo_differs="1")
     )
     prov = tmp_path / "provenance.json"
     prov.write_text(json.dumps({"shifts_source": "shiftpred"}))
@@ -93,6 +95,8 @@ def test_export_tsv_manifest_checksums(tmp_path: Path, inputs) -> None:
     assert manifest["shiftpred_version"] == "1.2.0"
     assert manifest["shiftpred_tier"] == "accurate"
     assert manifest["atom_index_base"] == 1
+    assert manifest["molblock_stereo_differs"] == 1
+    assert "MOLBLOCK_STEREO_DIFFERS" in manifest["molblock_stereo_differs_meaning"]
     assert manifest["solvent"] == "unknown"
     assert manifest["provenance"] == {"shifts_source": "shiftpred"}
 

@@ -30,10 +30,13 @@ Every source record is either written or listed as skipped; any misalignment bet
 parts and the source (identifier, atom element, header, accounting) exits with status 1.
 
 Properties per record, in this order (all on one line except NMREDATA_ASSIGNMENT):
-  COCONUT_ID, INCHIKEY, SMILES, NMREDATA_VERSION, NMREDATA_LEVEL, NMREDATA_ASSIGNMENT,
-  SHIFTPRED_ATOMS (1-based molfile atom numbers, ';'-joined), SHIFTPRED_SHIFTS,
-  SHIFTPRED_SIGMA, SHIFTPRED_STATUS, SHIFTPRED_SUPPORT, CARBON_H_COUNT,
+  COCONUT_ID, INCHIKEY, SMILES, MOLBLOCK_STEREO_DIFFERS, NMREDATA_VERSION, NMREDATA_LEVEL,
+  NMREDATA_ASSIGNMENT, SHIFTPRED_ATOMS (1-based molfile atom numbers, ';'-joined),
+  SHIFTPRED_SHIFTS, SHIFTPRED_SIGMA, SHIFTPRED_STATUS, SHIFTPRED_SUPPORT, CARBON_H_COUNT,
   SHIFTPRED_VERSION, SHIFTPRED_TIER.
+MOLBLOCK_STEREO_DIFFERS is 1 when the InChIKey of the 2D molblock differs (stereo layer only)
+from INCHIKEY: the depiction lost or changed stereo, while INCHIKEY and SMILES describe the
+stereoisomer that was predicted (from its SMILES); otherwise 0. The atom order is the same.
 NMREDATA_VERSION and NMREDATA_LEVEL end with a backslash as the NMReDATA tag format asks.
 """
 from __future__ import annotations
@@ -252,6 +255,7 @@ def format_record(  # noqa: PLR0913 - one argument per contract field
     hcounts: list[int],
     version: str,
     tier: str,
+    stereo_differs: bool = False,
 ) -> str:
     assign = [f"{a}, {s:.2f}, {a}" for a, s in zip(atoms, shifts, strict=True)]
     assignment = " \\\n".join(assign)
@@ -259,6 +263,7 @@ def format_record(  # noqa: PLR0913 - one argument per contract field
     out.append(_prop("COCONUT_ID", title))
     out.append(_prop("INCHIKEY", inchikey))
     out.append(_prop("SMILES", smiles))
+    out.append(_prop("MOLBLOCK_STEREO_DIFFERS", "1" if stereo_differs else "0"))
     out.append("> <NMREDATA_VERSION>\n1.1\\\n\n")
     out.append("> <NMREDATA_LEVEL>\n0\\\n\n")
     out.append(f"> <NMREDATA_ASSIGNMENT>\n{assignment}\n\n")
@@ -376,6 +381,7 @@ def merge(args: argparse.Namespace) -> int:
                 hcounts.append(mol.GetAtomWithIdx(atom_idx).GetTotalNumHs())
                 _bump(carbons_by_status, status)
             mol_key = Chem.MolToInchiKey(mol)
+            stereo_differs = False
             if "DUMP_SMILES" in props and "DUMP_INCHIKEY" in props:
                 out_smiles, out_key = props["DUMP_SMILES"], props["DUMP_INCHIKEY"]
                 if mol_key[:14] != out_key[:14]:
@@ -385,6 +391,7 @@ def merge(args: argparse.Namespace) -> int:
                     )
                 if mol_key != out_key:
                     key_differs += 1
+                    stereo_differs = True
                 source_props_used += 1
             elif args.require_source_props:
                 raise MergeError(
@@ -396,6 +403,7 @@ def merge(args: argparse.Namespace) -> int:
                 format_record(
                     block, title, out_key, out_smiles, atoms, shifts,
                     sigmas, statuses, supports, hcounts, ref["version"], ref["tier"],
+                    stereo_differs,
                 )
             )
             written += 1
