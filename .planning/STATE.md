@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: planning
-last_updated: "2026-12-06T13:17:19.228Z"
+status: Ready to discuss (`/gsd-discuss-phase 108.2`); afterwards Phase 109
+last_updated: "2026-12-06T14:02:21.921Z"
 last_activity: 2026-12-06
 progress:
   total_phases: 13
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 
 Phase: 108.2 (fresh COCONUT export as structure source, inserted 2026-12-06)
 Plan: Not started
-Status: Ready to discuss (`/gsd-discuss-phase 108.2`); afterwards Phase 109
+Status: Context gathered 2026-12-06 (`108.2-CONTEXT.md`, D-01..D-16) — next `/gsd-plan-phase 108.2 --chain`; afterwards Phase 109
 
 **Resume here (2026-12-06) — Phase 108.1 COMPLETE (verification passed):**
 
@@ -52,8 +52,10 @@ Status: Ready to discuss (`/gsd-discuss-phase 108.2`); afterwards Phase 109
   `/gsd-discuss-phase 108.2`;
   then Phase 109. Deferred by the owner (2026-12-06): passphrase for vitus `~/.ssh/id_ed25519` (Draco rules require
   passphrase-secured keys).
+
 - Running: nothing (Sheldon, Draco and Ponder idle for this lane). Local commits not pushed yet: the 108.2 roadmap
   entries (`917869af`, `fb01d4b9`) — push needs the owner's yes, best together with the next work.
+
 - Pitfalls of this phase: the uni VPN on vitus cuts Tailscale (owner cannot reach the lane while it is up); `srun`
   without `-n 1` ran commands twice on Draco; SQLite on Draco `/work` (BeeGFS) is ~100x slower — copy DBs to the
   node-local `/scratch` in the job; Python envs belong in Draco `/home`, not `/work` (URZ rules); Sheldon's system SSD
@@ -1446,7 +1448,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-05T20:19:18.946Z
+Last session: 2026-12-06T14:02:21.912Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
