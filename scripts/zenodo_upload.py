@@ -65,24 +65,27 @@ ailsa database info
     }
 }
 
-# Standalone shift dataset (Phase 108.1). The owner uploads this record in the browser (no token
-# is stored); these fields mirror the staged RECORD-TEXT.md so the record is reproducible.
-# Published 2026-12-05 as doi:10.5281/zenodo.24872452. Corrected 2026-12-06: the structures are
-# credited to COCONUT v5 (the 1.0 text named the shift file's publisher as their source); the
-# owner applies the corrected description and related identifiers as a metadata edit and
-# publishes a version 1.1 with the corrected README (data files unchanged).
+# Standalone shift dataset (Phases 108.1 and 108.2). The owner uploads this record in the
+# browser (no token is stored); these fields mirror the staged RECORD-TEXT.md (description
+# variant A, licence wording CC0 as stated on the COCONUT download page).
+# Version 1.x is published as doi:10.5281/zenodo.24872452 (concept doi:10.5281/zenodo.24872451).
+# Version 2.0 (cleaned COCONUT 2.0 December 2026 structure set, shifts recomputed, removal list
+# included) is published by the owner in the browser as a NEW VERSION of record 24872452;
+# ZENODO_SHIFT_DOI_V2 below marks the DOI of that version until it is known.
 SHIFT_DATASET_METADATA = {
     "metadata": {
-        "title": "Predicted 13C NMR chemical shifts of the COCONUT natural products (shiftpred 1.2.0, accurate tier)",
+        "title": "Predicted 13C NMR chemical shifts of the COCONUT natural products (COCONUT 2.0, December 2026 release; shiftpred 1.2.0, accurate tier)",
         "upload_type": "dataset",
-        "version": "1.0",
-        "description": """Predicted 13C NMR chemical shifts for 891,850 natural-product structures of the COCONUT collection (23,721,142 carbon rows). Each shift comes with a per-carbon uncertainty (sigma) and a support status (ok, low support, unknown environment). The values are predictions, not measurements, made with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred, git commit 66dcb4a9f595e3274f8a33672dc404dfc4ec213f; model sha256 421b0cd8bfc7bf66f63dc845c5f91f0e52449d23dc100c27a47ee91110ec59d7), a model trained on openly licensed measured data (nmrshiftdb2 and NMRexp). The dataset is a licence-clean successor of the commercially predicted shift values distributed with doi:10.5281/zenodo.6561449.
+        "version": "2.0",
+        "description": """Predicted 13C NMR chemical shifts for 1,075,213 natural-product structures of the COCONUT 2.0 December 2026 release (30,912,821 carbon rows). Each shift comes with a per-carbon uncertainty (sigma) and a support status (ok, low support, unknown environment). The values are predictions, not measurements, made with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred, git commit 66dcb4a9f595e3274f8a33672dc404dfc4ec213f; model sha256 421b0cd8bfc7bf66f63dc845c5f91f0e52449d23dc100c27a47ee91110ec59d7), a model trained on openly licensed measured data (nmrshiftdb2 and NMRexp).
 
-Files: NMReDATA SDF (one record per compound), flat table as TSV and Parquet (coconut_id, inchikey, smiles, atom_index, shift, sigma, status, support, h_count), list of skipped records, MANIFEST, SHA256SUMS and MD5SUMS. atom_index is the 1-based atom number in the molfile block of the same record.
+Version 2.0 (December 2026) replaces the structure set of version 1.x (COCONUT v5, 891,850 records) by the cleaned COCONUT 2.0 December 2026 release: all approved entries (stereoisomers and flat parents included) minus 21,078 removed entries. 14,143 entries were removed because the COCONUT issue tracker flags them as not natural products (issues #878, #880, #881 tiers 1 and 2a, #882, #759, #428), and 6,935 more because the structure record is damaged (counter-ion, radical, multi-component, unparseable, missing identifier, InChIKey mismatch). The full removal list is part of this dataset (coconut-removed-entries-2026-12.tsv.gz, 22,225 rows with list, reason and disposition; manifest and count table included). Each dump entry is predicted from its own SMILES, so stereoisomers are separate records.
 
-Conventions and limitations: solvent unknown, shifts on the literature solvent-line scale as described in shiftpred; isomers that differ only at tetrahedral stereocentres almost always receive different values (identical in 0.3 % of such families), E/Z isomers received identical values in all 37 such families found, and the chemical correctness of these differences was not evaluated; 3,270 of 895,120 input records are skipped (3,249 with more than 120 heavy atoms, 19 without a carbon atom, 2 unparsable).
+Files: NMReDATA SDF (one record per compound), flat table as TSV and Parquet (coconut_id, inchikey, smiles, atom_index, shift, sigma, status, support, h_count), list of skipped records, removal list with manifest and count table, MANIFEST, SHA256SUMS and MD5SUMS. atom_index is the 1-based atom number in the molfile block of the same record.
 
-Sources: COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Database versions 1–5 used the COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9); versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449). Version 1.0 of this dataset covers the COCONUT v5 structure set; its structures were read from the file predicted_coconut.sdf distributed with doi:10.5281/zenodo.6561449; the shift values of that file were not used. Training data of shiftpred: nmrshiftdb2 (measured spectra, attribution required) and NMRexp (Zenodo 17296666, CC BY 4.0). Please attribute nmrshiftdb2 and NMRexp when reusing these predictions. The shifts are used in the AILSA reference database (doi:10.6084/m9.figshare.31073554) for computer-assisted structure elucidation (https://github.com/steinbeck/ailsa).""",
+Conventions and limitations: solvent unknown, shifts on the literature solvent-line scale as described in shiftpred; 4,970 of 1,080,183 cleaned records are skipped (4,764 with more than 120 heavy atoms, 206 without a carbon atom); the chemical correctness of the predicted differences between stereoisomers was not evaluated.
+
+Sources: COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Database versions 1–5 used the COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9); versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449). Training data of shiftpred: nmrshiftdb2 (measured spectra, attribution required) and NMRexp (Zenodo 17296666, CC BY 4.0). Please attribute nmrshiftdb2 and NMRexp when reusing these predictions. The shifts and the cleaned structure set are used in the AILSA reference database (doi:10.6084/m9.figshare.31073554) for computer-assisted structure elucidation (https://github.com/steinbeck/ailsa).""",
         "creators": [
             {"name": "Steinbeck, Christoph", "affiliation": "Friedrich Schiller University Jena"}
         ],
@@ -95,13 +98,14 @@ Sources: COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar e
             "shift prediction",
             "structure elucidation",
             "nmrshiftdb2",
+            "data cleaning",
         ],
         "license": "cc-by-4.0",
         "related_identifiers": [
             {"identifier": "https://github.com/steinbeck/shiftpred", "relation": "isCompiledBy", "resource_type": "software"},
             {"identifier": "10.1093/nar/gkae1063", "relation": "isDerivedFrom", "resource_type": "publication-article"},
-            {"identifier": "10.5281/zenodo.5336220", "relation": "isDerivedFrom", "resource_type": "dataset"},
-            {"identifier": "10.1186/s13321-020-00478-9", "relation": "references", "resource_type": "publication-article"},
+            {"identifier": "https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql", "relation": "isDerivedFrom", "resource_type": "dataset"},
+            {"identifier": "10.5281/zenodo.5336220", "relation": "references", "resource_type": "dataset"},
             {"identifier": "10.5281/zenodo.6561449", "relation": "references", "resource_type": "dataset"},
             {"identifier": "10.6084/m9.figshare.31073554", "relation": "isSupplementTo", "resource_type": "dataset"},
             {"identifier": "https://github.com/steinbeck/ailsa", "relation": "isSupplementTo", "resource_type": "software"},
