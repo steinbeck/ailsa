@@ -127,3 +127,93 @@ def test_iter_rows_and_refusal_without_pyarrow_free_parts(tmp_path: Path, inputs
     existing = tmp_path / "exists"
     existing.mkdir()
     assert mod.main(["--derived-sdf", str(sdf), "--out", str(existing)]) == 1
+
+
+def _stub_parquet(mod) -> None:
+    if not mod._pyarrow_available():
+        mod._pyarrow_available = lambda: True
+        mod._write_parquet = lambda src, dst: Path(dst).write_bytes(b"PAR1stub")
+
+
+@pytest.fixture
+def removal_inputs(tmp_path: Path):
+    removed = tmp_path / "removed.tsv.gz"
+    with gzip.open(removed, "wt") as fh:
+        fh.write("coconut_id\tissue\treason\n")
+        fh.write("TEST0001\ti1\tnot a natural product\n")
+        fh.write("TEST0002\ti2\tdamaged\n")
+    manifest = tmp_path / "rm.json"
+    manifest.write_text(json.dumps({"lists": 2}))
+    counts = tmp_path / "rc.json"
+    counts.write_text(json.dumps({"removed": 2}))
+    return removed, manifest, counts
+
+
+def test_export_with_removal_list(tmp_path: Path, inputs, removal_inputs) -> None:
+    mod = _load()
+    _stub_parquet(mod)
+    sdf, _, _ = inputs
+    removed, manifest, counts = removal_inputs
+    out = tmp_path / "out"
+    rc = mod.main(
+        ["--derived-sdf", str(sdf), "--out", str(out), "--basename", "ds",
+         "--removed", str(removed), "--removal-manifest", str(manifest),
+         "--removal-counts", str(counts)]
+    )
+    assert rc == 0
+    names = {
+        "removed": "coconut-removed-entries-2026-12.tsv.gz",
+        "manifest": "coconut-removal-manifest-2026-12.json",
+        "counts": "coconut-removal-counts-2026-12.json",
+    }
+    assert (out / names["removed"]).read_bytes() == removed.read_bytes()
+    assert (out / names["manifest"]).read_bytes() == manifest.read_bytes()
+    assert (out / names["counts"]).read_bytes() == counts.read_bytes()
+    m = json.loads((out / "MANIFEST.json").read_text())
+    sec = m["removal"]
+    assert sec["removed_entries"]["file"] == names["removed"]
+    assert sec["removed_entries"]["rows"] == 2
+    assert sec["removed_entries"]["sha256"] == hashlib.sha256(removed.read_bytes()).hexdigest()
+    assert sec["removed_entries"]["md5"] == hashlib.md5(removed.read_bytes()).hexdigest()
+    assert sec["manifest"]["file"] == names["manifest"]
+    assert sec["counts"]["file"] == names["counts"]
+    for sumfile in ("SHA256SUMS", "MD5SUMS"):
+        listed = {ln.split("  ", 1)[1] for ln in (out / sumfile).read_text().splitlines()}
+        assert set(names.values()) <= listed
+
+
+def test_export_removed_name_option(tmp_path: Path, inputs, removal_inputs) -> None:
+    mod = _load()
+    _stub_parquet(mod)
+    sdf, _, _ = inputs
+    removed, manifest, counts = removal_inputs
+    out = tmp_path / "out"
+    rc = mod.main(
+        ["--derived-sdf", str(sdf), "--out", str(out), "--basename", "ds",
+         "--removed", str(removed), "--removal-manifest", str(manifest),
+         "--removal-counts", str(counts), "--removed-name", "other.tsv.gz"]
+    )
+    assert rc == 0
+    assert (out / "other.tsv.gz").exists()
+    assert not (out / "coconut-removed-entries-2026-12.tsv.gz").exists()
+
+
+def test_export_default_basename(tmp_path: Path, inputs) -> None:
+    mod = _load()
+    _stub_parquet(mod)
+    sdf, _, _ = inputs
+    out = tmp_path / "out"
+    assert mod.main(["--derived-sdf", str(sdf), "--out", str(out)]) == 0
+    assert (out / "coconut-2026-12-shiftpred-1.2.0.tsv.gz").exists()
+
+
+def test_export_without_removal_unchanged(tmp_path: Path, inputs) -> None:
+    mod = _load()
+    _stub_parquet(mod)
+    sdf, _, _ = inputs
+    out = tmp_path / "out"
+    assert mod.main(["--derived-sdf", str(sdf), "--out", str(out), "--basename", "ds"]) == 0
+    assert {p.name for p in out.iterdir()} == {
+        "ds-nmredata.sdf.gz", "ds.tsv.gz", "ds.parquet", "MANIFEST.json", "SHA256SUMS", "MD5SUMS",
+    }
+    assert "removal" not in json.loads((out / "MANIFEST.json").read_text())

@@ -9,6 +9,10 @@ COCONUT identifiers). Output directory (must not exist) holds
   <basename>.tsv.gz            one row per predicted carbon
   <basename>.parquet           the same rows as Parquet (pyarrow required)
   <basename>-skipped.tsv       records the predictor skipped, with reason (if given)
+  coconut-removed-entries-2026-12.tsv.gz, coconut-removal-manifest-2026-12.json,
+  coconut-removal-counts-2026-12.json
+                               the removal list of the structure release (optional; copied
+                               byte-identical, listed in MANIFEST.json under "removal")
   MANIFEST.json                counts, versions, provenance, conventions
   SHA256SUMS, MD5SUMS          checksums of every other file (Zenodo shows md5)
 
@@ -238,6 +242,24 @@ def export(args: argparse.Namespace) -> int:
             with open(args.skipped, encoding="utf-8") as fh:
                 skipped_count = max(sum(1 for _ in fh) - 1, 0)
 
+    removal: dict[str, dict] = {}
+    for key, src, name in (
+        ("removed_entries", args.removed, args.removed_name),
+        ("manifest", args.removal_manifest, "coconut-removal-manifest-2026-12.json"),
+        ("counts", args.removal_counts, "coconut-removal-counts-2026-12.json"),
+    ):
+        if not src:
+            continue
+        dst = out / name
+        shutil.copyfile(src, dst)
+        entry: dict = {"file": name}
+        if key == "removed_entries":
+            with _open_text(dst) as fh:
+                entry["rows"] = max(sum(1 for _ in fh) - 1, 0)
+        entry["sha256"] = _digest(dst, "sha256")
+        entry["md5"] = _digest(dst, "md5")
+        removal[key] = entry
+
     provenance = json.loads(Path(args.provenance).read_text()) if args.provenance else {}
     manifest = {
         "basename": base,
@@ -253,6 +275,8 @@ def export(args: argparse.Namespace) -> int:
         "columns": COLUMNS,
         "provenance": provenance,
     }
+    if removal:
+        manifest["removal"] = removal
     (out / "MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
     files = sorted(p for p in out.iterdir() if p.is_file())
@@ -270,7 +294,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--merge-report")
     ap.add_argument("--skipped")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--basename", default="coconut-shiftpred-1.2.0")
+    ap.add_argument("--basename", default="coconut-2026-12-shiftpred-1.2.0")
+    ap.add_argument("--removed", help="removal list (gzip TSV), copied byte-identical")
+    ap.add_argument("--removal-manifest", help="removal manifest JSON, copied byte-identical")
+    ap.add_argument("--removal-counts", help="removal count table JSON, copied byte-identical")
+    ap.add_argument("--removed-name", default="coconut-removed-entries-2026-12.tsv.gz")
     return ap
 
 
