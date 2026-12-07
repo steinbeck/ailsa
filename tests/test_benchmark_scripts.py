@@ -1426,7 +1426,11 @@ def test_generator_keeps_the_specialists_and_adds_sendmessage(tmp_path):
         body = text.split("\n---\n", 1)[1]
         assert entry["prompt"] == body and entry["prompt"].strip()
         assert entry["tools"].count("SendMessage") == 1
-        assert entry["tools"][:-1] == gen.parse_agent(text)["fields"]["tools"]
+        own = gen.parse_agent(text)["fields"]["tools"]
+        # the specialists now carry SendMessage themselves; the generator adds it only if absent
+        assert [t for t in entry["tools"] if t != "SendMessage"] == [
+            t for t in own if t != "SendMessage"
+        ]
         assert "\n" not in entry["description"] and entry["description"]
         assert "model" not in entry
     fence = out_f.read_text()
