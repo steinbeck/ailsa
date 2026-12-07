@@ -44,7 +44,7 @@ OLD_CURRENT = "COCONUT structures: COCONUT v5"
 # COCONUT is cited only with the NAR paper. The old publications are not cited anywhere.
 # The patterns are assembled from pieces so that this file does not match its own search.
 REQUIRED_CITATION = "10.1093/nar/gkae1063"
-FORBIDDEN_PATTERNS = ("Soro" + "kina", "zenodo." + "5336220", "s13321-020-" + "00478")
+FORBIDDEN_PATTERNS = ("Soro" + "kina", "zenodo.533" + "6220", "s13321-020-" + "00478")
 
 FILE_GROUPS: dict[str, list[str]] = {
     "docs": [

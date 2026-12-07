@@ -13,7 +13,7 @@ cc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cc)
 
 
-OLD_PUBLICATIONS = ("Soro" + "kina", "zenodo." + "5336220", "s13321-020-" + "00478")
+OLD_PUBLICATIONS = ("Soro" + "kina", "zenodo.533" + "6220", "s13321-020-" + "00478")
 
 
 def _good(licence: str = "cc0") -> str:
