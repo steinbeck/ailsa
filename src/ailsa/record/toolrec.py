@@ -211,6 +211,16 @@ def _record(
         print(f"ailsa: record write failed: {exc}", file=sys.stderr)
 
 
+def _gate_failed(ref: RunRef, exc: Exception) -> None:
+    """A gate that cannot run fails open: one warning event, the command goes on."""
+    try:
+        from ailsa.record import gates
+
+        gates.warn(Path(ref.run_dir), "gate_error", f"gate skipped: {type(exc).__name__}")
+    except Exception:
+        pass
+
+
 def invoke_recorded(invoke: Callable[[Any], Any], ctx: Any) -> Any:
     argv = _pending_argv(ctx)
     name = argv[0] if argv else ""
@@ -233,6 +243,14 @@ def invoke_recorded(invoke: Callable[[Any], Any], ctx: Any) -> Any:
     started = time.monotonic()
     exit_code = 0
     try:
+        try:
+            from ailsa.record import gates
+
+            gates.dispatcher_gate(Path(ref.run_dir), argv)
+        except SystemExit:
+            raise
+        except Exception as exc:
+            _gate_failed(ref, exc)
         return invoke(ctx)
     except BaseException as exc:
         exit_code = _exit_code(exc)

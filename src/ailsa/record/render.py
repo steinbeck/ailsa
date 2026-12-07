@@ -52,6 +52,8 @@ DIARY_TEMPLATES: dict[str, str] = {
     "run.finished": "Run finished: {state}",
     "session.ended": "Session ended: {reason}",
     "warning.raised": "Warning {code}",
+    "gate.result": "Gate {gate}: {verdict}",
+    "validation.result": "Validation by {validator}: {verdict} ({check_ids})",
 }
 
 
