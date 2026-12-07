@@ -30,7 +30,7 @@ DATABASE_ARCHIVE_NAME = "ailsa-derep.db.zip"
 # figshare version-6 archive (staged, not yet published). DATABASE_URL still names the
 # version-5 file (id 72269005) until the owner publishes version 6, so the md5 check fails
 # loudly (never silently accepts the old archive) until the URL is switched to the new file.
-DATABASE_MD5 = "0b8cfadb1c373ed3b6c355cfbe274d5c"
+DATABASE_MD5 = "d13ad76a9012df8f0a66ad81e804bac9"  # rebuilt version-6 archive
 # PKG-05: the default output/lookup path uses the new filename, but an
 # existing data/reference/lucy-ng-derep.db keeps resolving — see
 # DatabaseFinder.resolve_default_derep_path() and its uses below.
