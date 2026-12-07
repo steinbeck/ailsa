@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: ready_to_plan
-last_updated: 2026-12-07T14:10:49.227Z
+status: planning
+last_updated: "2026-12-07T17:25:43.339Z"
 last_activity: 2026-12-07
 progress:
   total_phases: 13
@@ -11,7 +11,6 @@ progress:
   total_plans: 122
   completed_plans: 122
   percent: 69
-stopped_at: Phase 108.2 complete (20/20) — ready to discuss Phase 109
 ---
 
 # lucy-ng State
@@ -37,17 +36,21 @@ Status: Ready to plan
   Stereo-Varianten markierter Strukturen fliegen mit (D-17 `remove-all`; Christoph hat „Organismus mit Literaturstelle in
   COCONUT" als Naturstoff-Beleg verworfen). shiftpred 1.2.0 (genaue Stufe) neu gerechnet; Version 6 live auf Sheldon
   und vitus (md5 20cd7ded…, alte Dateien behalten).
+
 - **Veröffentlicht (Christoph, 2026-12-07):** figshare 31073554 **Version 6** (Datei 72320854, Zip-md5 d13ad76a…, jetzt
   `DATABASE_URL`) und Zenodo-Verschiebungsdatensatz **2.0** doi:10.5281/zenodo.24927199 (11 Dateien inkl.
   Entfernungsliste; in allen Texten die Konzept-DOI 10.5281/zenodo.24872451; Lizenzwortlaut CC0 laut
   COCONUT-Downloadseite). API-Prüfung und echter Testdownload bestanden.
+
 - **Quellenangabe (Christoph, 2026-12-07):** COCONUT wird NUR mit dem NAR-Paper zitiert (Chandrasekhar et al., Nucleic
   Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063); die alten Sorokina-Publikationen nie mehr
   (`scripts/coconut_credit.py check` und der Outside-Face-Check lehnen sie ab). Versionsgeschichte: Versionen 1–5 nutzten
   eine frühere COCONUT-Ausgabe, Versionen 1–4 die von J.-M. Nuzillard veröffentlichten vorhergesagten Verschiebungen.
+
 - **Ergebnisse** (`108.2-MEASUREMENT.md`): Dereplikation Rang 1 von 102 auf 108 der 234 bewerteten Läufe (6:0,
   p 0,031); HOSE-Weg 138 gegen 135 von 202 (p 0,375, im Zufall); Detektionsstatistik Log-Loss +0,0023. Todos für
   Phase 109: Log-Loss, Rangverlust bei vorhandener Antwort, widerrufene Antwort, Atomindex-Basis im DB-Pfad.
+
 - **Gepusht:** `28218e58..daa2c62d` (beide Male mit Christophs Ja).
 - **Läuft gerade:** nichts (Sheldon, Ponder, Draco für diese Lane leer).
 - **Offen bei Christoph (Aufräumen, kein Zeitdruck):** (1) Auf Sheldon liegen unter `/mnt/raid_drive/chris/ailsa-1082/`
@@ -58,6 +61,7 @@ Status: Ready to plan
   Ordner `ailsa-1082-scratch/` und `ailsa-1082/meta12/`. (2) `~/Dropbox/temp/superseded-1082-pre-review/` enthält die
   überholten Upload-Pakete von vor der Code-Prüfung; kann weg. (3) Weiter zurückgestellt: Passphrase für vitus
   `~/.ssh/id_ed25519` (das URZ verlangt für Draco Schlüssel mit Passphrase; Phase 108.2 brauchte Draco nicht).
+
 - **Nächster Schritt:** Phase 109 (CASE-Workflow überarbeiten) mit `/gsd-discuss-phase 109`.
 - **Fallstricke dieser Phase:** Ausführende Subagenten haken Anforderungen in REQUIREMENTS.md vorschnell ab (im Prompt
   verbieten); Subagenten, die nach dem Bericht „auf eigene Hintergrundarbeit warten", beenden (TaskStop), sonst wachen
@@ -1497,7 +1501,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-07T14:08:20.867Z
+Last session: 2026-12-07T17:25:43.326Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
