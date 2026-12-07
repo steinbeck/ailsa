@@ -27,6 +27,15 @@ Applies to: ailsa (frontier skill).
   removed (supported by the measured error distribution of the shift predictions: it fired in a
   small share of runs, and in some of them the correct structure was already in the set); new
   pattern "Review loop stalls" for an objection that recurs in two consecutive copies.
+- Run loop without task tools: `monitoring.md` drives the run by messages and the generated
+  progress log only; the coordinator no longer relays the devil's advocate's verdict, waits for
+  `[ITERATION-COMPLETE]` after a passed copy and leaves a single objection alone. Stall recovery
+  reads the artefacts and `ailsa run status`.
+- The ranking directive to the analyst requests the accurate shift tier on both ranking calls and
+  asks for the Margin; results templates report posterior, margin, error and per-carbon support as
+  facts, without error tiers; the fixed ppm windows in the diagnose steps use the peak widths of
+  the run.
+- New advisory for the Review loop stalls pattern in the intervention and advisory references.
 - The run-record reference follows the copies for validation notes, the ranking note carries the
   Margin, and the gates and refusals are described.
 - The coordinator command states the failure behind each rule; rules without evidence were removed

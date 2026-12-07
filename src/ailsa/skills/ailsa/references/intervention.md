@@ -32,7 +32,7 @@ Do not escalate ELIM beyond N=3. Instead:
    - If mismatch, review HSQC peak assignments
 
 3. Check HMBC correlations for 1J artifacts
-   - Compare against HSQC positions (±1.5 ppm C, ±0.3 ppm H)
+   - Compare against HSQC positions (within the peak widths of the run)
    - Exclude flagged artifacts
 
 Escalate to diagnostic specialist — do not continue ELIM escalation.
@@ -46,7 +46,7 @@ Diagnose:
 1. Remove last HMBC batch (iteration <N> constraints)
 2. Confirm solutions return
 3. Test each correlation individually to find the conflict
-4. Check if any carbons are within 3 ppm (could be misassigned due to digital resolution)
+4. Check if any carbons are closer than one data point (could be misassigned due to digital resolution)
 5. Check for 1J artifacts (compare HMBC to HSQC positions)
 
 Only re-add correlations after resolving the conflict.
@@ -75,7 +75,7 @@ Reset to last known-good state (iteration <N> with <X> solutions).
 
 Follow the incremental HMBC strategy:
 1. Select 3-5 high-confidence correlations per batch:
-   - Isolated carbon shifts (>3 ppm from nearest neighbor)
+   - Isolated carbon shifts (well separated from the nearest neighbour)
    - Unique proton assignments
    - Strong peak intensities (top quartile)
 2. Add batch, run LSD, evaluate effectiveness
@@ -83,6 +83,25 @@ Follow the incremental HMBC strategy:
 4. If reduction < 10%, re-evaluate selection criteria
 
 Do not add/remove randomly. Be systematic.
+```
+
+**Review loop stalls:**
+```
+Review loop stall detected: the devil's advocate has blocked your last two files for the same
+reason (<recurring check ids or concern>).
+
+Your next file has to address that objection, or you have to say why it does not apply. Decide
+which of the two holds:
+
+1. If the objection names a constraint problem (<which constraint, in the devil's advocate's words>),
+   fix that in the file you send next.
+2. If you changed the file on purpose and the change is documented, tell devils-advocate in the
+   review request what the change is and why it is warranted.
+
+devils-advocate: state what in the next file would satisfy the objection, so the engineer does not
+have to guess.
+
+Do not send the same file again.
 ```
 
 Proceed to the track_and_decide step with the generated advisory.
@@ -98,6 +117,7 @@ delegate to the diagnostic specialist, or escalate.
 - SOLUTION_EXPLOSION: count_explosion
 - CONSTRAINT_CHURNING: count_churning
 - QUALITY_CONVERGENCE_FAILURE: count_quality
+- REVIEW_LOOP_STALLS: count_review
 
 After an intervention is generated, increment the counter for this pattern only.
 
@@ -111,9 +131,9 @@ After an intervention is generated, increment the counter for this pattern only.
   the deliver_advisory step).
 - **Counter for this pattern >= 10:** escalate to the user (proceed to the escalate step).
 
-Threshold = 2: the basic diagnosis handles the common issues (odd sp2 count, missing H); the
-specialist escalation prevents wasted cycles on complex root causes. Per-pattern counters avoid
-masking which failure mode recurs.
+The basic diagnosis handles the common issues (odd sp2 count, missing H), so the specialist is
+called only at the second recurrence; a specialist called earlier is overkill. Per-pattern counters
+avoid masking which failure mode recurs.
 
 **Decision for QUALITY_CONVERGENCE_FAILURE:**
 - count_quality == 0: deliver the assumption re-examination advisory (proceed to the

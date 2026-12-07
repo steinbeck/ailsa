@@ -125,3 +125,40 @@ def test_run_record_ranking_note_has_margin() -> None:
     line = next(ln for ln in text.splitlines() if ln.lstrip().startswith('ailsa run note "Ranking:'))
     assert "Margin:" in line
     assert "Quality: <from message>" not in text
+
+
+MONITORING_FILES = (
+    "references/monitoring.md",
+    "references/intervention.md",
+    "references/advisory-templates.md",
+)
+
+
+def test_monitoring_has_no_task_tools_or_relay() -> None:
+    text = _read("references/monitoring.md")
+    for term in ("TaskCreate", "TaskList", "TaskUpdate"):
+        assert term not in text, term
+    assert "Relay the DA decision" not in text
+
+
+def test_ranking_directive_requests_accurate_tier() -> None:
+    lines = [ln for ln in _read("references/monitoring.md").splitlines() if "ailsa lsd rank" in ln]
+    assert lines
+    for line in lines:
+        assert line.count("ailsa lsd rank") == line.count("--backend shiftpred-accurate"), line
+
+
+def test_review_loop_advisory() -> None:
+    assert "Review loop stalls" in _read("references/intervention.md")
+    assert "Review loop stalls" in _read("references/advisory-templates.md")
+
+
+def test_no_recipient_keyword() -> None:
+    for rel in MONITORING_FILES:
+        assert "recipient=" not in _read(rel), rel
+
+
+def test_results_templates_have_no_mae_tiers() -> None:
+    text = _read("references/advisory-templates.md")
+    assert "Margin to rank 2" in text
+    assert "Under-determined" not in text and "Medium (under-determined)" not in text

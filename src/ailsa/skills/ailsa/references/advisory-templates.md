@@ -8,6 +8,7 @@
 - extract_diagnostic_findings: turn its report into an advisory
 - quality_convergence_advisory: re-examination by the NMR chemist
 - multiplicity_coverage_reopen_advisory: search the missing multiplicity family
+- review_loop_advisory: break a repeated objection between engineer and devil's advocate
 - What Not to Do
 
 ## Templates
@@ -19,17 +20,14 @@ Before sending, record the intervention note:
 `ailsa run note "Intervention: Pattern: <pattern_name>; Counter: <n>/10; Advisory sent: <one line>; Diagnosis: <none, or root cause, primary fix and confidence from DIAGNOSTIC-REPORT.md>" --sender coordinator`.
 
 **Why SendMessage instead of re-spawn:**
-- Team retains all context and state (no restart overhead)
-- Constraint inventory and progress are preserved
-- The devil's advocate (DA) can immediately verify the fix
-- No risk of losing team coordination state
+- The teammate retains all context and state, including its constraint inventory and progress
+- The devil's advocate can immediately verify the fix
 
 **Deliver advisory to the LSD engineer (`lsd-engineer`, primary recipient):**
 ```
 SendMessage(
-  type="message",
-  recipient="lsd-engineer",
-  content="[SUPERVISOR ADVISORY] {advisory_text_from_intervene_step}
+  to="lsd-engineer",
+  message="[SUPERVISOR ADVISORY] {advisory_text_from_intervene_step}
 
   Apply this advisory guidance in your next iteration. Read the generated progress
   log for current state (run `ailsa run render`; it prints the path). Resume from iteration {N+1}.
@@ -42,9 +40,8 @@ SendMessage(
 **Notify the devil's advocate (`devils-advocate`) to monitor the fix:**
 ```
 SendMessage(
-  type="message",
-  recipient="devils-advocate",
-  content="[SUPERVISOR] {pattern_name} detected. Advisory sent to lsd-engineer:
+  to="devils-advocate",
+  message="[SUPERVISOR] {pattern_name} detected. Advisory sent to lsd-engineer:
            {brief_summary_of_advisory}
            Monitor the next iteration. Verify the fix is applied correctly.
            Report back if the issue persists or new problems arise.",
@@ -80,12 +77,17 @@ Report:
 
 <Present top 1-3 structures from ranking results>
 
-| Rank | SMILES | MAE (ppm) | Confidence |
-|------|--------|-----------|------------|
-| 1    | <smiles> | <mae> | <confidence> |
-| 2    | <smiles> | <mae> | <confidence> |
+| Rank | SMILES | Posterior | MAE (ppm) |
+|------|--------|-----------|-----------|
+| 1    | <smiles> | <posterior_1> | <mae> |
+| 2    | <smiles> | <posterior_2> | <mae> |
 
-### Quality Assessment
+### Ranking Facts
+
+- Margin to rank 2: posterior <posterior_1> against <posterior_2>, log-evidence gap <gap>, error gap <mae_gap> ppm (from the ranking record, as reported)
+- Per-carbon support for rank 1: <carbons with weak support or a flagged status, as reported, or "none flagged">
+
+### Run Assessment
 
 - Convergence: <describe solution count trend across iterations>
 - HMBC correlations used: X/Y
@@ -114,9 +116,12 @@ Report with caveats:
 
 <Present top 1-3 structures from ranking results WITH caveat>
 
-| Rank | SMILES | MAE (ppm) | Confidence |
-|------|--------|-----------|------------|
-| 1    | <smiles> | <mae> | Medium (under-determined) |
+| Rank | SMILES | Posterior | MAE (ppm) |
+|------|--------|-----------|-----------|
+| 1    | <smiles> | <posterior_1> | <mae> |
+
+Margin to rank 2: posterior <posterior_1> against <posterior_2>, error gap <mae_gap> ppm. The
+solution set is under-determined; read the margin as a statement about this set only.
 
 ### Why Convergence Failed
 
@@ -172,7 +177,7 @@ Delegate to diagnostic specialist agent for deep root cause analysis.
 
 **This step executes when:** counter for detected pattern == 2 (routed from track_and_decide).
 
-**Note:** The diagnostic specialist is spawned via Task() without team_name -- it operates independently from the team for objectivity. It reads team artifacts (the generated progress log CASE-PROGRESS.md, the LSD files under `{work_dir}`) but does not participate in team communication.
+**Note:** The diagnostic specialist is spawned as a plain subagent, not as a named teammate -- it operates independently from the team for objectivity. It reads team artifacts (the generated progress log CASE-PROGRESS.md, the LSD files under `{work_dir}`) but does not participate in team communication.
 
 **Identify failure type from detected pattern:**
 - ZERO_SOLUTION_LOOP -> failure_type = "0 solutions"
@@ -261,8 +266,9 @@ Proceed to deliver_advisory step with the specialist-informed advisory.
 
 **Deliver to:** the NMR chemist (`nmr-chemist`, reactivation advisory) via SendMessage.
 
-**When to use:** QUALITY_CONVERGENCE_FAILURE detected (count_quality == 0). All top-3
-solutions are `IMPLAUSIBLE`/`QUESTIONABLE` despite a converged solution count.
+**When to use:** QUALITY_CONVERGENCE_FAILURE detected (count_quality == 0) by its primary
+criterion: all top candidates are `IMPLAUSIBLE`/`QUESTIONABLE` in the ranking despite a converged
+solution count. No shift-error value triggers it.
 
 **Advisory text:**
 
@@ -316,7 +322,7 @@ floor is already at k=3.
 
 **When to use:** the case.md `coverage_gate` step returned `FAIL` — a `[MULTIPLICITY-AMBIGUOUS]`
 run is about to accept but a viable multiplicity family (`viable_families ⊄ searched_families`)
-or the model X of a DA `[MULT-EVIDENCE-FOR] model=X` message was never searched. This advisory is
+or the model X of a devil's advocate `[MULT-EVIDENCE-FOR] model=X` message was never searched. This advisory is
 triggered by coverage, not by MAE: do not wait for a poor MAE, because a structure of the wrong
 multiplicity class can score a low MAE.
 
@@ -361,14 +367,42 @@ passes.
 
 </step>
 
+<step name="review_loop_advisory">
+
+## Advisory: Review loop stalls
+
+**Deliver to:** the LSD engineer (`lsd-engineer`) via SendMessage, with a copy to the devil's
+advocate (`devils-advocate`).
+
+**When to use:** the Review loop stalls pattern was detected: two consecutive [COPY]
+[VALIDATION-BLOCKED] results for the same file lineage with the same blocking check ids or the same
+concern. A repeated objection burns iterations without progress, and neither teammate can see the
+repetition from inside its own turn.
+
+**Advisory text (what, not how):**
+
+```
+[SUPERVISOR ADVISORY - REVIEW LOOP STALL]
+
+devils-advocate has blocked your last two files for the same reason: <check ids or concern, in its
+own words>. Your next file has to address that objection, or has to say why it does not apply.
+
+lsd-engineer: if the objection names a constraint problem, fix it in the next file. If you made a
+documented, deliberate change, say so in the review request and give the reason.
+devils-advocate: state what in the next file would satisfy the objection.
+
+Do not send the same file again.
+```
+
+**SendMessage targets:** `lsd-engineer` first, then `devils-advocate` with the same text.
+**After delivering advisory:** Return to monitor_progress and wait for the engineer's next file and
+the next [COPY]. Record the intervention note as for every advisory.
+
+</step>
+
 <anti_patterns>
 
 ## What Not to Do
-
-**Do not duplicate agent knowledge in Task instructions:**
-- The specialist agents each have their own domain knowledge
-- Task(team_name) prompts should provide only task-specific details (compound path, formula)
-- Agent definitions contain the domain expertise
 
 **Do not use directive interventions:**
 - Advisory says what to fix (e.g., "sp2 count is odd")
@@ -385,16 +419,9 @@ passes.
 - Dereplication is a completely separate workflow (/ailsa:dereplicate)
 - The two workflows stay completely separate
 
-**Do not re-spawn the team to deliver an advisory:**
-- Killing and re-spawning the agent with advisory text does not work with teams
-- Use SendMessage to deliver advisory to the running team
-- Team retains context, constraint inventory, and coordination state
-- Re-spawning creates isolated agents outside the team
-
-**Do not call TeamDelete before shutdown_request:**
-- TeamDelete fails if teammates are still active
-- Send shutdown_request to all 4 teammates first, every time
-- Wait for shutdown confirmations before cleanup
+**Do not re-spawn a teammate to deliver an advisory:**
+- A re-spawned agent starts without its context and constraint inventory
+- Use SendMessage to deliver the advisory to the running teammate
 
 **Do not delegate to the diagnostic specialist on the first loop detection:**
 - First detection (counter = 0) -> basic diagnosis only

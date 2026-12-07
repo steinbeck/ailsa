@@ -3,10 +3,11 @@
 How the coordinator drives the run after the kick-off: it reacts to each teammate reply, pushes the
 next `[BEGIN]` directive, decides when to iterate, rank or stop, and watches the iteration history
 for unproductive loops. The monitor_progress, detect_loops and diagnose steps use this file; the
-definitions of the five loop patterns are read with it.
+definitions of the loop patterns are read with it.
 
-The devil's advocate (DA) validates every LSD file before the solver runs and reviews the reported
-name after the ranking.
+The team works by messages only. The devil's advocate (`devils-advocate`) validates every LSD file
+before the solver runs and reviews the reported name after the ranking. It answers the LSD engineer
+(`lsd-engineer`) directly and sends you a copy, so you never relay its verdict.
 
 ## Contents
 
@@ -15,6 +16,7 @@ name after the ranking.
 - Stall recovery
 - Smoke test early exit
 - Completion signals and the gates before results
+- Review results
 - Iteration management
 - Detect loops
 - Diagnose
@@ -22,36 +24,41 @@ name after the ranking.
 ## The monitoring loop
 
 Teammate replies arrive as SendMessage notifications, that is as conversation turns that wake you.
-TaskList is read only as a status ledger: the workflow advances because you push the next
-`[BEGIN]` directive after each reply, never because a teammate polls.
+The workflow advances because you push the next `[BEGIN]` directive after each reply, never because
+a teammate polls: an idle teammate wakes on a message only.
 
 Before processing any structured message, run validate_message to check its required fields.
 
 **Shift list retention:** when processing [SETUP-COMPLETE] from the NMR chemist, extract and retain
-the experimental 13C shift list (comma-separated ppm values). The ranking tasks need it later. The
-setup note carries it as `13C shifts:`.
+the experimental 13C shift list (comma-separated ppm values). The ranking directive needs it later.
+The setup note carries it as `13C shifts:`.
 
-**Loop:** receive structured messages from teammates (they arrive as conversation turns),
-optionally read `TaskList()` for status, and for loop detection run `ailsa run render` and read
-the progress log at the path it prints. On each structured message ([SETUP-COMPLETE],
-[ITERATION-COMPLETE], [VALIDATION-PASSED], [VALIDATION-BLOCKED], [RANKING-COMPLETE]): first record
-one note that summarises it, in the note format of record_progress, with the sending agent as
-sender; then write the note that starts the next step,
-`ailsa run note "<one line>" --phase <task> --sender coordinator`, push that step's `[BEGIN]`
-directive to whichever agent owns it, and continue monitoring. Phase invariant: every `[BEGIN]` you
-push is preceded by a `--phase` note; the record times each phase from these notes, so you take no
-separate stamps. You write nothing into the progress log by hand: `ailsa run render` generates it
-from the notes and the tools' own events.
+**Loop:** receive structured messages from teammates (they arrive as conversation turns). For loop
+detection run `ailsa run render` and read the progress log at the path it prints. On each
+structured message ([SETUP-COMPLETE], [ITERATION-COMPLETE], the [COPY] copies of
+[VALIDATION-PASSED] and [VALIDATION-BLOCKED], [RANKING-COMPLETE]): first record one note that
+summarises it, in the note format of record_progress, with the sending agent as sender; then write
+the note that starts the next step,
+`ailsa run note "<one line>" --phase <phase> --sender coordinator`, push that step's `[BEGIN]`
+directive to whichever agent owns it, and continue monitoring. A [BEGIN] without its preceding
+`--phase` note leaves the record unable to time the phase, so every `[BEGIN]` you push is preceded
+by one. You write nothing into the progress log by hand: `ailsa run render` generates it from the
+notes and the tools' own events.
 
 **Read from the generated progress log** (after `ailsa run render`): solution count per iteration,
 constraints added and removed, sp2 checks, H budget status, HMBC correlations used (X/Y), last
 iteration number.
 
+**Gate refusals are normal results.** A command that refuses with exit 3 names the step to do
+first, and the progress log shows the verdict as "Gate <name>: <verdict>". A refusal of the solver
+input means the engineer has to send that exact file to the devil's advocate again and wait for
+its approval; a refusal at the final checks means a verdict is still missing. Neither is a fault of
+the run, and neither needs your intervention beyond making sure the missing step happens.
+
 ## Push iteration 1
 
-This push is due right after [SETUP-COMPLETE]. The lsd-iteration-01 task created at spawn does not
-start on its own: immediately after recording the setup note, open the phase and push the LSD
-engineer:
+This push is due right after [SETUP-COMPLETE]. The LSD engineer does not start on its own:
+immediately after recording the setup note, open the phase and push it:
 
 ```bash
 ailsa run note "LSD iteration 1" --phase lsd-iteration-01 --sender coordinator
@@ -59,9 +66,8 @@ ailsa run note "LSD iteration 1" --phase lsd-iteration-01 --sender coordinator
 
 ```
 SendMessage(
-  type="message",
-  recipient="lsd-engineer",
-  content="[BEGIN] lsd-iteration-01 — peak assignments are ready (see the setup note in the progress log that `ailsa run render` generates). Build the initial LSD file in {work_dir}/iteration_01/ (MULT from HSQC, first 3-5 HMBC), request DA validation, run the solver. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run.",
+  to="lsd-engineer",
+  message="[BEGIN] lsd-iteration-01 — peak assignments are ready (see the setup note in the progress log that `ailsa run render` generates). Build the initial LSD file in {work_dir}/iteration_01/ (MULT from HSQC, first 3-5 HMBC), send it to devils-advocate for review, run the solver after its approval of that exact file. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run.",
   summary="Kick off LSD iteration 1"
 )
 ```
@@ -72,24 +78,24 @@ This is the self-rescue for a missing [ITERATION-COMPLETE] when you are woken. T
 is the LSD engineer sending [ITERATION-COMPLETE] the instant the solver exits, which every
 lsd-iteration directive repeats. As a backstop: whenever you are woken for any reason (another
 teammate's message, a user nudge) and an lsd-iteration directive is still outstanding with no
-[ITERATION-COMPLETE], do not wait passively again. Check the filesystem directly: if
-`{work_dir}/iteration_NN/solncounter` (or a `*.sol` file) exists and no LSD process is running, the
-solver has already finished and the engineer stalled before signalling. Read the solution count
-from `solncounter` yourself, record the iteration note from the filesystem with
-`--sender coordinator` (the solver row in the generated log shows the same count, because
-`ailsa lsd run` records it itself), and resume the workflow by pushing the next directive. This
-turns an indefinite hang into an immediate recovery.
+[ITERATION-COMPLETE], do not wait passively again. Read the artefacts: run `ailsa run status` and
+`ailsa run render`, and check the filesystem. If `{work_dir}/iteration_NN/solncounter` (or a
+`*.sol` file) exists and no LSD process is running, the solver has already finished and the
+engineer stalled before signalling. Read the solution count from `solncounter` yourself, record the
+iteration note from the filesystem with `--sender coordinator` (the solver row in the generated log
+shows the same count, because `ailsa lsd run` records it itself), and resume the workflow by
+pushing the next directive. A headless run that waits for a signal that never comes exits when the
+turn ends, so this turns an indefinite hang into an immediate recovery.
 
 ## Smoke test early exit
 
 If SMOKE_TEST is true, track these checkpoints as they arrive:
 - [ ] [SETUP-COMPLETE] received from the NMR chemist (peak picking done)
 - [ ] [ITERATION-COMPLETE] received from the LSD engineer (LSD file built and run)
-- [ ] [VALIDATION-PASSED] or [VALIDATION-BLOCKED] received from the DA
+- [ ] a [COPY] of [VALIDATION-PASSED] or [VALIDATION-BLOCKED] received from the devil's advocate
 
-When all three checkpoints are complete, or any checkpoint fails with an error or a timeout after
-5 minutes:
-- Create no further iteration tasks.
+When all three checkpoints are complete, or any checkpoint fails with an error:
+- Push no further iteration.
 - Do not proceed to ranking.
 - Proceed directly to the smoke_test_report step.
 
@@ -98,140 +104,75 @@ When all three checkpoints are complete, or any checkpoint fails with an error o
 **Completion signals (normal mode only, when SMOKE_TEST is false):**
 - solution_count <= 10 → ranking → coverage_gate (when ambiguous) → identity_gate
 - [RANKING-COMPLETE] received → coverage_gate (when ambiguous) → identity_gate (post-solution
-  G-IDENT review) → present_results
+  identity review) → present_results
 - 10 iterations reached → ranking → coverage_gate (when ambiguous) → identity_gate →
   present_results with caveats
-- the DA flags an issue → detect_loops
+- the devil's advocate blocks the same input twice → detect_loops
 
-**Do not go straight from [RANKING-COMPLETE] to present_results or terminate_team.** Once
+Do not go straight from [RANKING-COMPLETE] to present_results or terminate_team. Once
 [RANKING-COMPLETE] has arrived, the run is not done until (a), when a `[MULTIPLICITY-AMBIGUOUS]`
 record exists, the pre-accept coverage_gate step has passed, and (b) the post-solution
-identity_gate step has run (the DA's independent G-IDENT cross-check of name and structure), and
-the result is declared with `ailsa run finalize` in terminate_team (or the record is closed with
-`ailsa run close`); a report file is no result. The coverage_gate runs first, because it can
+identity_gate step has run (the devil's advocate's independent cross-check of name and structure),
+and the result is declared with `ailsa run finalize` in terminate_team (or the record is closed
+with `ailsa run close`); a report file is no result. The coverage_gate runs first, because it can
 reopen the run to search a missing family; only once it passes does identity_gate run. Skipping
-identity_gate silently drops the independent advisory layer, so a recalled name that does not
-match the structure goes out unchallenged; skipping coverage_gate silently accepts a run in which a
-viable multiplicity family was never searched.
+identity_gate lets a recalled name that does not match the structure go out unchallenged; skipping
+coverage_gate accepts a run in which a viable multiplicity family was never searched.
+
+## Review results
+
+The devil's advocate answers the LSD engineer directly and sends you the same text prefixed
+[COPY]. You do not relay anything: the engineer already has the verdict. From each copy:
+
+1. Record one note summarising it (sender `devils-advocate`).
+2. After a [COPY] [VALIDATION-PASSED], wait for [ITERATION-COMPLETE]. The engineer runs the solver
+   on its own; pushing a relay here only adds a message the engineer does not need.
+3. After a [COPY] [VALIDATION-BLOCKED], wait for the engineer's next file. A single objection needs
+   nothing from you: the engineer fixes the file and sends it again, and the devil's advocate
+   reviews the new version.
+4. If the next blocked copy for the same file lineage names the same blocking check ids or the same
+   concern, the review loop has stalled: go to detect_loops (pattern Review loop stalls).
 
 ## Iteration management
 
-**Relay the DA decision.** After recording the DA note, relay the approval decision to the LSD
-engineer.
-
-If [VALIDATION-PASSED] was received:
-```
-SendMessage(
-  type="message",
-  recipient="lsd-engineer",
-  content="[DA-APPROVED] Iteration {N} — Validation passed. Proceed with solver run.
-           DA findings: {brief summary from [VALIDATION-PASSED] message}",
-  summary="DA approved iteration {N} — proceed with solver"
-)
-```
-
-If [VALIDATION-BLOCKED] was received:
-```
-SendMessage(
-  type="message",
-  recipient="lsd-engineer",
-  content="[DA-BLOCKED] Iteration {N} — Validation blocked. Critical issues:
-           {issues from [VALIDATION-BLOCKED] message}
-           Fix these before running solver.",
-  summary="DA blocked iteration {N} — fix required"
-)
-```
-
-**Create the next tasks.** After receiving [ITERATION-COMPLETE] from the LSD engineer and
-[VALIDATION-PASSED] or [VALIDATION-BLOCKED] from the DA, and after recording both notes:
+After [ITERATION-COMPLETE] from the LSD engineer, and after recording its note and the notes of the
+copies since the last iteration:
 
 1. Extract solution_count from the [ITERATION-COMPLETE] message.
 2. Run detect_loops.
-3. **If no loop, solution_count > 10 and iterations < 10 (safety cap):**
+3. If no loop, solution_count > 10 and iterations < 10 (safety cap):
 
-   Use the shift list retained from [SETUP-COMPLETE]. The setup note in the generated progress
-   log carries it as `13C shifts:`; read it from there if needed.
-
-   Create the next iteration task:
-   ```
-   TaskCreate(
-     subject="lsd-iteration-{next_iter:02d}",
-     description="Build LSD file for iteration {next_iter} of {formula} at {compound_path}.
-                  Read previous: {work_dir}/iteration_{current_iter:02d}/compound.lsd
-                  Use constraint inventory to copy all constraints forward.
-                  Add next HMBC batch (3-5 correlations, best remaining from the setup note in the generated progress log).
-                  Send validation request to the devil's advocate.
-                  Wait for approval before running solver.
-                  Run LSD from {work_dir}/iteration_{next_iter:02d}/.
-                  Send [ITERATION-COMPLETE] to coordinator.",
-     activeForm="LSD iteration {next_iter}"
-   )
-   ```
-
-   Then write the phase note `--phase lsd-iteration-{next_iter:02d}` and push the task at once;
-   the LSD engineer is idle and does not pick it up on its own:
+   Write the phase note `--phase lsd-iteration-{next_iter:02d}` and push the next iteration at
+   once; the LSD engineer is idle and does not start on its own:
    ```
    SendMessage(
-     type="message",
-     recipient="lsd-engineer",
-     content="[BEGIN] lsd-iteration-{next_iter:02d} — build iteration {next_iter} now: read {work_dir}/iteration_{current_iter:02d}/compound.lsd, carry all constraints forward, add the next HMBC batch, request DA validation, then run the solver. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run.",
+     to="lsd-engineer",
+     message="[BEGIN] lsd-iteration-{next_iter:02d} — build iteration {next_iter} now: read {work_dir}/iteration_{current_iter:02d}/compound.lsd, carry all constraints forward, add the next HMBC batch (3-5 correlations, best remaining from the setup note in the progress log), send the file to `devils-advocate` for review, then run the solver after its approval of that exact file. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run.",
      summary="Kick off LSD iteration {next_iter}"
    )
    ```
 
-   **Parallel task creation (when solution_count is 10-50 and iterations >= 2):** also create an
-   HMBC selection task for the NMR chemist:
-   ```
-   TaskCreate(
-     subject="hmbc-selection-{next_iter:02d}",
-     description="Select next HMBC batch (3-5 correlations) for iteration {next_iter}.
-                  Review the iteration notes in the generated progress log for already-used correlations.
-                  Apply selection criteria: isolated carbons, unique protons, strong intensity.
-                  Send selected batch to lsd-engineer via SendMessage.",
-     activeForm="Selecting HMBC batch {next_iter}"
-   )
-   ```
-
-   Then write the phase note `--phase hmbc-selection-{next_iter:02d}` and push the task at once
-   to the NMR chemist:
+   When solution_count is 10-50 and iterations >= 2, also ask the NMR chemist for the next HMBC
+   batch. Write the phase note `--phase hmbc-selection-{next_iter:02d}`, then:
    ```
    SendMessage(
-     type="message",
-     recipient="nmr-chemist",
-     content="[BEGIN] hmbc-selection-{next_iter:02d} — select the next 3-5 HMBC correlations now (avoid already-used ones in the iteration notes of the progress log that `ailsa run render` generates) and send the batch to lsd-engineer.",
+     to="nmr-chemist",
+     message="[BEGIN] hmbc-selection-{next_iter:02d} — select the next 3-5 HMBC correlations now (avoid already-used ones in the iteration notes of the progress log that `ailsa run render` generates; prefer isolated carbons, unique protons, strong intensity) and send the batch to lsd-engineer.",
      summary="Kick off HMBC selection {next_iter}"
    )
    ```
 
-4. **If solution_count <= 10:**
+4. If solution_count <= 10:
 
    Read the shift list from the setup note in the generated progress log (the `13C shifts:`
-   field, the 13C peak positions from [SETUP-COMPLETE]).
-
-   Create the ranking task with the shifts embedded:
-   ```
-   TaskCreate(
-     subject="ranking-iteration-{current_iter:02d}",
-     description="Rank LSD solutions from iteration {current_iter}.
-                  LSD input: {work_dir}/iteration_{current_iter:02d}/compound.lsd
-                  solutions.smi path: {work_dir}/iteration_{current_iter:02d}/solutions.smi
-                  Experimental 13C shifts: {shift_list}
-                  Run (decides): ailsa lsd rank --assigned {work_dir}/iteration_{current_iter:02d}/compound.lsd
-                  Cross-check: ailsa lsd rank {work_dir}/iteration_{current_iter:02d}/solutions.smi --shifts '{shift_list}'
-                  Assess chemical plausibility of top candidates.
-                  Report the Ranking id of the atom-by-atom ranking and a Declaration draft in [RANKING-COMPLETE]; write no report file.
-                  Send [RANKING-COMPLETE] to coordinator.",
-     activeForm="Ranking LSD solutions"
-   )
-   ```
-
-   Then write the phase note `--phase ranking` and push the task at once to the solution analyst.
-   Embed the shift list and the path in the message, so that the analyst never needs the TaskList:
+   field, the 13C peak positions from [SETUP-COMPLETE]). Write the phase note `--phase ranking`
+   and push the solution analyst. Embed the shift list and the paths in the message: the analyst
+   has no other source for them. Both ranking calls request the accurate shift tier, because the
+   ranking otherwise silently differs from the one the skill relies on:
    ```
    SendMessage(
-     type="message",
-     recipient="solution-analyst",
-     content="[BEGIN] ranking — rank solutions now. LSD input: {work_dir}/iteration_{current_iter:02d}/compound.lsd (rank atom by atom with --assigned; this decides) ; solutions.smi: {work_dir}/iteration_{current_iter:02d}/solutions.smi ; experimental 13C: {shift_list} (nearest-line cross-check). Assess plausibility, then send [RANKING-COMPLETE] with the Ranking id of the atom-by-atom ranking and a Declaration draft; write no report file.",
+     to="solution-analyst",
+     message="[BEGIN] ranking — rank solutions now. LSD input: {work_dir}/iteration_{current_iter:02d}/compound.lsd ; solutions: {work_dir}/iteration_{current_iter:02d}/solutions.smi ; experimental 13C: {shift_list}. Decisive ranking, atom by atom: ailsa lsd rank --assigned {work_dir}/iteration_{current_iter:02d}/compound.lsd --backend shiftpred-accurate . Cross-check: ailsa lsd rank {work_dir}/iteration_{current_iter:02d}/solutions.smi --shifts '{shift_list}' --backend shiftpred-accurate . Assess plausibility, then send [RANKING-COMPLETE] with the Ranking id of the atom-by-atom ranking, the Margin (posterior of ranks 1 and 2, error gap) and a Declaration draft; write no report file.",
      summary="Kick off ranking"
    )
    ```
@@ -239,25 +180,25 @@ SendMessage(
    The declaration names that ranking id, never the newest ranking: the cross-check ranking comes
    after the atom-by-atom one.
 
-5. **If iterations >= 10 (safety cap) and solution_count > 10:** create the ranking task (same as
-   above), push the [BEGIN] ranking directive to the solution analyst, and proceed to
-   present_results with a caveat.
+5. If iterations >= 10 (safety cap) and solution_count > 10: push the ranking directive to the
+   solution analyst as above and proceed to present_results with a caveat.
 
-Every task you create has its `[BEGIN]` directive pushed before you return to monitoring. Do not
-end a turn on a bare `TaskCreate`: an idle agent does not pick up a task on its own, so an
-un-pushed task stalls the run.
+Every phase you open has its `[BEGIN]` directive pushed before you return to monitoring. Do not end
+a turn on a phase note alone: an idle agent does not start on its own, so an un-pushed directive
+stalls the run.
 
 ## Detect loops
 
-Check the parsed iteration history against the five loop patterns: ELIM Thrashing, Zero-Solution
-Loop, Solution Explosion, Constraint Churning, Quality Convergence Failure. Their definitions and
-detection criteria are read with this file. Two criteria apply in addition:
+Check the parsed iteration history and the copies of the devil's advocate's verdicts against the
+loop patterns: ELIM Thrashing, Zero-Solution Loop, Solution Explosion, Constraint Churning,
+Quality Convergence Failure, Multiplicity Coverage Gap and Review loop stalls. Their definitions
+and detection criteria are read with this file. Two criteria apply in addition:
 
 - **ELIM thrashing as runaway escalation.** `elim_budget > 3` in consecutive
   `[ITERATION-COMPLETE]` messages without a plausible solution is runaway ELIM escalation. At N=3
   with 0 plausible solutions, the problem is a constraint conflict, not a 4J issue.
-- **Quality Convergence Failure guard.** Do not fire it when solution_count = 0; the Zero-Solution
-  Loop covers that case.
+- **Quality Convergence Failure guard.** Do not fire it when solution_count = 0, because there is
+  no ranking to judge; the Zero-Solution Loop covers that case.
 
 If no loop pattern is detected, check convergence:
 - **solution_count <= 10:** success, proceed to present_results.
@@ -277,15 +218,18 @@ For the detected loop pattern, perform a basic diagnosis to identify the root ca
 3. Count MULT commands with hybridisation = 2 (sp2 atoms); verify the count is even.
 4. Sum all hydrogen counts from the MULT commands; verify the sum matches the formula.
 5. Check the latest HMBC correlations against the HSQC positions for 1J artefacts: an HMBC (C, H)
-   within ±1.5 ppm (carbon) and ±0.3 ppm (proton) of any HSQC correlation is a 1J artefact.
+   that falls within the peak widths of the run itself of an HSQC correlation, in both
+   dimensions, is a 1J artefact.
 6. If all checks pass at N=3 and there are still 0 solutions, this is a constraint conflict, not a
    4J issue: escalate to the diagnostic specialist.
 
 **Zero-Solution Loop:**
 1. Identify which iteration first returned 0 solutions.
 2. Identify the constraints added in that iteration.
-3. Check whether any HMBC correlations match HSQC positions (1J artefacts, ±1.5 ppm C, ±0.3 ppm H).
-4. Check whether carbons in that batch are within 3 ppm of each other (ambiguous assignment).
+3. Check whether any HMBC correlations match HSQC positions (1J artefacts, within the peak widths
+   of the run).
+4. Check whether carbons in that batch are closer than one data point of the carbon spectrum
+   (ambiguous assignment).
 
 **Solution Explosion:**
 1. Check whether an ELIM command is present in the latest LSD file.
@@ -298,5 +242,12 @@ For the detected loop pattern, perform a basic diagnosis to identify the root ca
 2. Check whether correlations were selected by the criteria (isolated carbons, unique protons,
    strong intensity).
 3. Check whether correlations were selected randomly without a clear strategy.
+
+**Review loop stalls:**
+1. Read the two blocked copies and the engineer's files they refer to.
+2. Decide whether the objection names a real constraint problem (an unsupported hard constraint, a
+   lost constraint, an inconsistent hydrogen budget) or a disagreement about a deliberate change
+   the engineer made and documented.
+3. Note what would satisfy the devil's advocate, if it stated that, or what it has not stated.
 
 Document the diagnostic findings for the intervention.

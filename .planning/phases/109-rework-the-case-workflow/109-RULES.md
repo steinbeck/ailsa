@@ -129,6 +129,15 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-mult-01 | multiplicity-ambiguity | Every viable family searched separately | The correct family is otherwise never handed to LSD | benchmark |
 | R-mult-02 | multiplicity-ambiguity | Decide ambiguity from the program's boolean, not by eye | A judgement by eye missed the unedited spectrum | phase-report |
 | R-mult-03 | multiplicity-ambiguity | Cap of three families, truncation documented | Each family is a full solver run; a silent drop hides a viable family | phase-report |
+| R-mon-01 | monitoring | Stall recovery from the artefacts and the run status when woken without an iteration signal | A headless run that waits for a signal that never comes exits when the turn ends | run-record |
+| R-mon-03 | monitoring | Safety cap of ten iterations, then ranking with a caveat | A loop without a cap never ends | phase-report |
+| R-mon-04 | monitoring | The ranking directive embeds the shift list and the paths and requests the accurate tier | The analyst has no other source for the inputs, and a ranking on another tier differs silently | phase-report |
+| R-intv-01 | intervention | An advisory says what to fix, not how | The agent keeps the autonomy to decide the implementation | phase-report |
+| R-intv-02 | intervention | One counter per loop pattern | A global counter masks which failure mode recurs | phase-report |
+| R-intv-03 | intervention | The diagnostic specialist only at the second recurrence | The specialist is overkill for issues the basic diagnosis catches | phase-report |
+| R-intv-04 | intervention | Escalate after ten failed cycles of one pattern and declare the hand-over | A loop without a cap never hands over to the owner | phase-report |
+| R-intv-05 | intervention | One re-examination for the quality pattern, then honest termination | A quality failure is a peak-picking issue the solver specialist cannot fix | uat-log |
+| R-adv-01 | advisory-templates | Advisories go by message to the running teammate, never by re-spawn | A re-spawned agent starts without its context and constraint inventory | phase-report |
 
 ## Replaced by this phase
 
@@ -140,6 +149,11 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-case-26 | case | Quality (mean error) field in the ranking message | The Margin field, from the measured error distribution (replaced-measured) |
 | R-case-27 | case | Validation verdicts relayed through the coordinator | The direct channel between engineer and devil's advocate, with copies to the coordinator (replaced-route) |
 | R-loop-05 | loop-patterns | Quality pattern also fires on best shift error above a fixed ppm value with at most a fixed solution count | Fixed ppm thresholds removed on the measured basis of the shift-error distribution (replaced-measured) |
+| R-case-25 (also in monitoring and advisory-templates) | monitoring, advisory-templates | Task list as status ledger, task blocks for iterations, team deletion after shutdown requests | The named-spawn route: messages, the run record and `ailsa run status` (replaced-route) |
+| R-case-27 (also in monitoring) | monitoring | The coordinator relays the devil's advocate's verdict | The direct channel with a copy to the coordinator (replaced-route) |
+| R-case-26 (also in advisory-templates) | advisory-templates | Error tier and confidence words in the results tables | Posterior, margin to rank 2, error and per-carbon support reported as facts (replaced-measured) |
+| R-loop-05 (also in advisory-templates) | advisory-templates | Quality advisory triggered by a fixed shift-error value | The primary criterion only (replaced-measured) |
+| R-zero-04 (also in monitoring and intervention) | monitoring, intervention | Fixed ppm windows for the one-bond artefact in the diagnose steps and advisories | The peak widths of the run itself (replaced-measured) |
 | R-gates-09 | coordinator-gates | Proceed with a note "review unavailable" when the devil's advocate does not reply | The two-request rule and the evidenced unavailable verdict, accepted by the command only with the request on record (replaced-gate) |
 
 ## Removal list
@@ -159,6 +173,8 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-lsdsearch-08 | lsd-search | Family with more than about 50 solutions is not converted | The number had no source |
 | R-case-23 | case | A fixed number of failed intervention cycles named in the command | The number had no source; the reference carries the procedure and the limit |
 | R-case-24 | case | Tell the user which file the formula came from | A courtesy line with no failure behind it |
+| R-mon-02 | monitoring | Smoke test: a five-minute timeout per checkpoint | The number had no source; the checkpoints stay |
+| R-adv-02 | advisory-templates | Do not duplicate agent knowledge in prompts | A style rule with no failure behind it |
 
 ## Loss audit
 
