@@ -790,6 +790,11 @@ def _flow_run(tmp_path: Path, name: str) -> Path:
     return run
 
 
+def _crit(run: Path) -> dict[str, Any]:
+    """Criteria without closing the run, so that events can still be added afterwards."""
+    return team_gate(mechanics(run), GOOD_POST, flow=True)
+
+
 def _flow(run: Path) -> dict[str, Any]:
     try:
         finish(run, {"kind": "tool", "name": "ailsa run close"})
@@ -811,13 +816,15 @@ def test_channels_count_the_two_direct_routes(tmp_path: Path) -> None:
 def test_chemist_channel_and_off_route(tmp_path: Path) -> None:
     run = _flow_run(tmp_path, "ch2")
     a = IDS
+    before = mechanics(run)["channels"]
     _text_msg(run, a["ailsa-lsd-engineer"], "nmr-chemist", "[REANALYSIS-REQUEST] x")
     _text_msg(run, a["ailsa-nmr-chemist"], "lsd-engineer", "[REANALYSIS-RESULT] x")
     _text_msg(run, a["ailsa-solution-analyst"], "nmr-chemist", "hello")
     ch = mechanics(run)["channels"]
-    assert ch["chemist_requests"] == 1
-    assert ch["chemist_replies"] == 1
-    assert ch["off_route"] == {"solution-analyst -> nmr-chemist": 1}
+    assert ch["chemist_requests"] == before["chemist_requests"] + 1
+    assert ch["chemist_replies"] == before["chemist_replies"] + 1
+    assert ch["off_route"]["solution-analyst -> nmr-chemist"] == 1
+    assert "lsd-engineer -> devils-advocate" not in ch["off_route"]
     assert _flow(run)["criteria"]["review_loop_both_directions"] is True
 
 
@@ -855,9 +862,9 @@ def test_gate_decisions_and_solver_starts(tmp_path: Path) -> None:
     assert gates["solver_starts"] == 1 and gates["solver_passes"] == 1
     assert gates["final_passed"] is False
     # the fixture declares a proposal: it needs a passed final-checks decision
-    assert _flow(run)["criteria"]["gate_decisions_recorded"] is False
+    assert _crit(run)["criteria"]["gate_decisions_recorded"] is False
     _gate_event(run, "final-checks", "passed")
-    assert _flow(run)["criteria"]["gate_decisions_recorded"] is True
+    assert _crit(run)["criteria"]["gate_decisions_recorded"] is True
     assert _flow(run)["pass"] is True
 
 
@@ -910,10 +917,11 @@ def test_gate_warnings_are_counted(tmp_path: Path) -> None:
     gates = mechanics(run)["gates"]
     assert gates["unattributed"] == 1 and gates["identity_unavailable"] == 1
     assert gates["errors"] == 0
-    assert _flow(run)["pass"] is True  # unavailable identity reviews are a warning only
+    # an unavailable identity review is a warning only
+    assert _crit(run)["criteria"]["no_gate_errors"] is True
     add(run, "warning.raised", {"code": "gate_error", "message": "m"}, TOOL)
     assert mechanics(run)["gates"]["errors"] == 1
-    assert _flow(run)["criteria"]["no_gate_errors"] is False
+    assert _crit(run)["criteria"]["no_gate_errors"] is False
 
 
 def test_exit_3_is_a_refusal_not_an_unusable_result(tmp_path: Path) -> None:

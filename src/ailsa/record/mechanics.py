@@ -17,6 +17,7 @@ from typing import Any
 
 from ailsa.record.events import HEARTBEAT, HOOK_ERRORS
 from ailsa.record.fold import fold
+from ailsa.record.gates import GATE_REFUSED_EXIT
 from ailsa.record.launcher import RESUME_NUDGE
 from ailsa.record.log import read_events
 
@@ -33,6 +34,21 @@ GATE_MAX_NUDGES = 0
 GATE_MAX_RESUMES = 0
 PERMISSION_WAITS = frozenset({"permission_prompt", "permission_request"})
 CLOSE_REASON_CAP = 120
+# Phase 109 flow criteria: refusals of one gate in a row beyond this count as a stall.
+FLOW_MAX_CONSECUTIVE_REFUSALS = 3
+# The direct specialist-to-specialist directions the workflow allows (labels, from -> to).
+DIRECT_ROUTES = frozenset(
+    {
+        ("lsd-engineer", "devils-advocate"),
+        ("devils-advocate", "lsd-engineer"),
+        ("lsd-engineer", "nmr-chemist"),
+        ("devils-advocate", "nmr-chemist"),
+        ("nmr-chemist", "lsd-engineer"),
+        ("nmr-chemist", "devils-advocate"),
+    }
+)
+VALIDATION_TAGS = ("[VALIDATION-PASSED]", "[VALIDATION-BLOCKED]")
+COPY_TAG = "[COPY]"
 
 Tables = dict[str, Any]
 
@@ -287,6 +303,109 @@ def _messages(events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
     }
 
 
+def _channels(events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
+    """The two direct channels of the workflow, from agent.message events.
+
+    Review loop: lsd-engineer <-> devils-advocate, every devil's advocate result copied to the
+    coordinator. Chemist channel: lsd-engineer or devils-advocate ask the nmr-chemist directly.
+    Any other specialist-to-specialist direction is reported as off-route (a warning only).
+    """
+    out: dict[str, Any] = {
+        "review_requests": 0,
+        "review_replies": 0,
+        "copies": 0,
+        "chemist_requests": 0,
+        "chemist_replies": 0,
+    }
+    off_route: dict[str, int] = {}
+    uncopied = 0
+    pending = False  # a validation result sent to the engineer and not yet copied
+    for ev in events:
+        if ev.get("type") != "agent.message":
+            continue
+        p = _payload(ev)
+        sk, sl = _classify(p.get("from"), t)
+        rk, rl = _classify(p.get("to"), t)
+        text = str(p.get("text") or "")
+        if sk == "specialist" and rk == "coordinator":
+            if sl == "devils-advocate" and text.lstrip().startswith(COPY_TAG):
+                out["copies"] += 1
+                pending = False
+            continue
+        if sk != "specialist" or rk != "specialist" or sl == rl:
+            continue
+        route = (sl, rl)
+        if route not in DIRECT_ROUTES:
+            key = f"{sl} -> {rl}"
+            off_route[key] = off_route.get(key, 0) + 1
+        elif route == ("lsd-engineer", "devils-advocate"):
+            out["review_requests"] += 1
+        elif route == ("devils-advocate", "lsd-engineer"):
+            out["review_replies"] += 1
+            if any(tag in text for tag in VALIDATION_TAGS):
+                if pending:
+                    uncopied += 1
+                pending = True
+        elif rl == "nmr-chemist":
+            out["chemist_requests"] += 1
+        else:
+            out["chemist_replies"] += 1
+    out["off_route"] = dict(sorted(off_route.items()))
+    out["uncopied_results"] = uncopied + (1 if pending else 0)
+    return out
+
+
+GATES_WITH_RETRY = ("solver-input", "final-checks")
+
+
+def _gates(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Gate decisions from gate.result events and the gate warnings."""
+    decisions: dict[str, dict[str, int]] = {}
+    refusals: dict[str, int] = {}
+    run_len: dict[str, int] = {}
+    longest: dict[str, int] = {}
+    last: dict[str, str] = {}
+    solver_starts = solver_passes = 0
+    final_passed = False
+    warn = {"gate_unattributed": 0, "gate_error": 0, "identity_review_unavailable": 0}
+    for ev in events:
+        typ = ev.get("type")
+        p = _payload(ev)
+        if typ == "solver.started":
+            solver_starts += 1
+        elif typ == "warning.raised":
+            code = str(p.get("code"))
+            if code in warn:
+                warn[code] += 1
+        elif typ == "gate.result":
+            gate, verdict = str(p.get("gate")), str(p.get("verdict"))
+            row = decisions.setdefault(gate, {})
+            row[verdict] = row.get(verdict, 0) + 1
+            last[gate] = verdict
+            if verdict == "refused":
+                refusals[gate] = refusals.get(gate, 0) + 1
+                run_len[gate] = run_len.get(gate, 0) + 1
+                longest[gate] = max(longest.get(gate, 0), run_len[gate])
+            else:
+                run_len[gate] = 0
+            if gate == "solver-input" and verdict == "passed":
+                solver_passes += 1
+            if gate == "final-checks" and verdict == "passed":
+                final_passed = True
+    return {
+        "decisions": {g: dict(sorted(v.items())) for g, v in sorted(decisions.items())},
+        "refusals": dict(sorted(refusals.items())),
+        "max_consecutive_refusals": dict(sorted(longest.items())),
+        "unresolved_refusals": [g for g in GATES_WITH_RETRY if last.get(g) == "refused"],
+        "solver_starts": solver_starts,
+        "solver_passes": solver_passes,
+        "final_passed": final_passed,
+        "unattributed": warn["gate_unattributed"],
+        "errors": warn["gate_error"],
+        "identity_unavailable": warn["identity_review_unavailable"],
+    }
+
+
 def _input(events: list[dict[str, Any]]) -> dict[str, Any]:
     nudges = humans = prompts = resumes = 0
     waits = {"permission_waits": 0, "idle_waits": 0, "other_waits": 0}
@@ -455,6 +574,7 @@ def _tools(
     invoked = usable = negative = solver_only = 0
     recorded = inferred = unattributed = 0
     overrides = 0
+    gate_refusals = 0
     # Solver outcomes not yet tied to a call, per agent id ("" when none was stamped). The
     # solver writes solver.finished during the call; tool.invoked follows when the call ends.
     pending: dict[str, list[tuple[str, str]]] = {}
@@ -507,7 +627,11 @@ def _tools(
                 else []
             )
             code_ = p.get("exit_code")
-            if code_ != 0:
+            if code_ == GATE_REFUSED_EXIT:
+                # A gate refusal is a normal tool result: the agent completes the step and retries.
+                gate_refusals += 1
+                row(label)["refused"] = row(label).get("refused", 0) + 1
+            elif code_ != 0:
                 bad(label, "exit_code")
             elif outcomes:
                 judge_solver(label, outcomes)
@@ -551,6 +675,7 @@ def _tools(
         "inferred_count": inferred,
         "unattributed_count": unattributed,
         "agent_id_overrides": overrides,
+        "gate_refusals": gate_refusals,
         "warnings_by_code": dict(sorted(warnings.items())),
     }
 
@@ -671,6 +796,44 @@ def _models_as_requested(report: dict[str, Any], expect_model: str) -> bool | No
     return True
 
 
+def _flow_criteria(
+    report: dict[str, Any], errors: dict[str, Any], declared: bool
+) -> dict[str, bool | None]:
+    """The phase-109 workflow criteria; None when the section they read failed."""
+    ch = report.get("channels") or {}
+    ga = report.get("gates") or {}
+    ch_ok = bool(ch) and "channels" not in errors
+    ga_ok = bool(ga) and "gates" not in errors
+    proposal = declared and report.get("outcome") == "proposal"
+    longest = max((ga.get("max_consecutive_refusals") or {}).values(), default=0)
+    return {
+        "review_loop_both_directions": (
+            (int(ch.get("review_requests") or 0) >= 1 and int(ch.get("review_replies") or 0) >= 1)
+            if ch_ok
+            else None
+        ),
+        "da_results_copied": (
+            (int(ch.get("uncopied_results") or 0) == 0 and int(ch.get("copies") or 0) >= 1)
+            if ch_ok
+            else None
+        ),
+        "gate_decisions_recorded": (
+            (
+                int(ga.get("solver_passes") or 0) >= int(ga.get("solver_starts") or 0)
+                and (not proposal or ga.get("final_passed") is True)
+            )
+            if ga_ok
+            else None
+        ),
+        "no_gate_stall": (
+            (longest <= FLOW_MAX_CONSECUTIVE_REFUSALS and not ga.get("unresolved_refusals"))
+            if ga_ok
+            else None
+        ),
+        "no_gate_errors": (int(ga.get("errors") or 0) == 0) if ga_ok else None,
+    }
+
+
 def team_gate(
     report: dict[str, Any],
     post: dict[str, Any] | None,
@@ -678,6 +841,7 @@ def team_gate(
     max_nudges: int = GATE_MAX_NUDGES,
     max_resumes: int = GATE_MAX_RESUMES,
     expect_model: str | None = None,
+    flow: bool = False,
 ) -> dict[str, Any]:
     """The unattended-run criteria of D-07 for one report plus the driver's post-run evidence.
 
@@ -755,6 +919,8 @@ def team_gate(
     }
     if expect_model:
         criteria["models_as_requested"] = _models_as_requested(report, expect_model)
+    if flow:
+        criteria.update(_flow_criteria(report, errors, declared))
     missing = [k for k, v in criteria.items() if v is None]
     return {
         "pass": all(v is True for v in criteria.values()),
@@ -816,6 +982,40 @@ def render_markdown(report: dict[str, Any]) -> str:
     )
     lines += [""]
     lines += _kv_table(sorted((msgs.get("matrix") or {}).items()), ("sender -> receiver", "count"))
+    ch = r.get("channels") or {}
+    lines += ["", "## Channels", ""]
+    lines += _kv_table(
+        [
+            ("review requests (lsd-engineer -> devils-advocate)", ch.get("review_requests")),
+            ("review replies (devils-advocate -> lsd-engineer)", ch.get("review_replies")),
+            ("copies to the coordinator", ch.get("copies")),
+            ("devils-advocate results without a copy", ch.get("uncopied_results")),
+            ("requests to the nmr-chemist", ch.get("chemist_requests")),
+            ("replies from the nmr-chemist", ch.get("chemist_replies")),
+        ]
+    )
+    lines += [""]
+    lines += _kv_table(
+        sorted((ch.get("off_route") or {}).items()), ("off-route direction", "count")
+    )
+    ga = r.get("gates") or {}
+    lines += ["", "## Gates", ""]
+    lines += _kv_table(
+        [
+            ("decisions", json.dumps(ga.get("decisions") or {})),
+            ("refusals by gate", json.dumps(ga.get("refusals") or {})),
+            ("longest run of refusals", json.dumps(ga.get("max_consecutive_refusals") or {})),
+            ("unresolved refusals", ", ".join(ga.get("unresolved_refusals") or []) or "none"),
+            (
+                "solver starts / solver-input passes",
+                f"{ga.get('solver_starts')} / {ga.get('solver_passes')}",
+            ),
+            ("final checks passed", ga.get("final_passed")),
+            ("unattributed gate calls", ga.get("unattributed")),
+            ("gate errors", ga.get("errors")),
+            ("results on an unavailable identity review (warning)", ga.get("identity_unavailable")),
+        ]
+    )
     lines += ["", "## Tools", ""]
     lines += _kv_table(
         [
@@ -824,6 +1024,7 @@ def render_markdown(report: dict[str, Any]) -> str:
             ("negative (usable)", tools.get("negative")),
             ("unusable", tools.get("unusable")),
             ("unusable by reason", json.dumps(tools.get("unusable_by_reason") or {})),
+            ("gate refusals (exit 3)", tools.get("gate_refusals")),
             ("solver runs without a recorded call", tools.get("solver_only")),
             ("harness errors (any tool, not counted above)", tools.get("harness_errors")),
             ("attribution", tools.get("attribution")),
@@ -917,6 +1118,10 @@ TABLE_COLUMNS = (
     "direct_messages",
     "unusable_tools",
     "permission_waits",
+    "review_loop",
+    "copies",
+    "gate_refusals",
+    "identity_unavailable",
     "claude_code",
     "models",
 )
@@ -945,6 +1150,13 @@ def sample_table(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "direct_messages": (r.get("messages") or {}).get("specialist_to_specialist"),
                 "unusable_tools": (r.get("tools") or {}).get("unusable"),
                 "permission_waits": (r.get("input") or {}).get("permission_waits"),
+                "review_loop": (
+                    f"{(r.get('channels') or {}).get('review_requests')}/"
+                    f"{(r.get('channels') or {}).get('review_replies')}"
+                ),
+                "copies": (r.get("channels") or {}).get("copies"),
+                "gate_refusals": (r.get("tools") or {}).get("gate_refusals"),
+                "identity_unavailable": (r.get("gates") or {}).get("identity_unavailable"),
                 "claude_code": (r.get("execution") or {}).get("harness_version"),
                 "models": ", ".join(models),
             }
@@ -994,6 +1206,8 @@ def mechanics(run_dir: str | Path, *, case: str | None = None) -> dict[str, Any]
         "models": {},
         "hooks": {},
         "tools": {},
+        "channels": {},
+        "gates": {},
         "tokens": {},
         "errors": {},
     }
@@ -1036,6 +1250,8 @@ def mechanics(run_dir: str | Path, *, case: str | None = None) -> dict[str, Any]
         ("tools", lambda: _tools(events, tables, harness_errors)),
         ("team", lambda: _team(events, tables)),
         ("messages", lambda: _messages(events, tables)),
+        ("channels", lambda: _channels(events, tables)),
+        ("gates", lambda: _gates(events)),
         ("input", lambda: _input(events)),
         ("models", lambda: _models(manifest, tables)),
         ("hooks", lambda: _hooks(path, manifest)),

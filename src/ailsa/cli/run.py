@@ -964,6 +964,12 @@ def _inside_run_folder(target: Path) -> bool:
 )
 @click.option("--gate", is_flag=True, help="Apply the unattended-run criteria; exit 1 on failure.")
 @click.option(
+    "--flow",
+    is_flag=True,
+    help="With --gate: also apply the phase-109 workflow criteria (review loop, copies, gate "
+    "decisions, no gate stall, no gate errors).",
+)
+@click.option(
     "--max-nudges",
     type=int,
     default=None,
@@ -991,6 +997,7 @@ def mechanics_cmd(
     results: Path | None,
     out: Path | None,
     gate: bool,
+    flow: bool,
     max_nudges: int | None,
     max_resumes: int | None,
     expect_model: str | None,
@@ -1007,6 +1014,8 @@ def mechanics_cmd(
 
     if run_ref is None and results is None:
         raise click.UsageError("give --run <run> or --results <results tree>")
+    if flow and not gate:
+        raise click.UsageError("--flow needs --gate")
     if cases_file is not None and results is None:
         raise click.UsageError("--cases-file needs --results <results tree>")
     expected = _read_cases_file(cases_file) if cases_file is not None else []
@@ -1046,7 +1055,9 @@ def mechanics_cmd(
         report["run_folder"] = run_dir.name
         if gate:
             post = _read_post(case_dir) if case_dir is not None else None
-            report["gate"] = mech.team_gate(report, post, expect_model=expect_model, **caps)
+            report["gate"] = mech.team_gate(
+                report, post, expect_model=expect_model, flow=flow, **caps
+            )
         reports.append(report)
     if results is not None:
         reports += [_no_run_report(case, gate, caps) for case in no_run]
