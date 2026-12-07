@@ -43,7 +43,8 @@ and flat parent) is removed with it.
 - **Lichen Database collection** ([issue 882](https://github.com/Steinbeck-Lab/coconut/issues/882)):
   entries that are in COCONUT only through this collection, are not Lichen Database metabolites and
   have no natural-origin evidence are removed. The 12 entries with natural-origin evidence from other
-  sources stay and are listed as "checked and kept".
+  sources are listed as "checked and kept"; 11 stay, one is removed by the structure check (its row
+  says so).
 - **Closed issues** are inventoried. Entries a closed issue names explicitly are removed if they are
   still approved in the dump (all were already revoked). Closed issues that state only a criterion
   (for example "remove all fluorinated compounds") are checked for whether COCONUT carried them out;
@@ -58,7 +59,9 @@ with its own reason and the disposition "removed by constitution, conflicts with
 and it is counted per list. The build option `--sibling-policy keep-evidenced` keeps such an entry
 instead when COCONUT itself links one of its organisms to a citation (disposition "kept: own
 natural-origin evidence (sibling of a flagged entry)"); the default, `remove-all`, removes it. The
-counts below hold for `remove-all`.
+reference database and the shift dataset use `remove-all` (decision of the maintainer, 2026-12-07;
+the policy is recorded in the database as `coconut_removal_sibling_policy`). The counts below hold
+for `remove-all`.
 
 ## Removed as damaged
 
@@ -80,18 +83,20 @@ shifts, as the shift predictor does not handle them.
 
 Rebuilt from the frozen issue data and the dump with RDKit 2026.03.3.
 
-| list | listed | approved in dump | entries after constitution expansion | constitutions |
-|---|---:|---:|---:|---:|
-| issue 878 | 271 | 271 | 292 | 258 |
-| issue 880 | 1 | 1 | 2 | 1 |
-| issue 428 (revoked in dump: 22) | 24 | 2 | 5 | 2 |
-| issue 759 | 647 | 647 | 806 | 508 |
-| issue 881 tier 1 | 4,512 | 4,512 | 4,926 | 3,100 |
-| issue 881 tier 2a | 7,234 | 7,234 | 7,561 | 5,579 |
-| issue 882 (removed part) | 1,520 | 1,520 | 1,538 | 1,083 |
-| closed issue 354 (revoked in dump: 3) | 3 | 0 | 0 | 0 |
-| **union of all lists** | | | **14,143** | **9,734** |
-| issue 882, checked and kept | 12 | 12 | 42 (not removed) | |
+| list | listed | approved in dump | entries after constitution expansion | of these, siblings that conflict with the list criterion | constitutions |
+|---|---:|---:|---:|---:|---:|
+| issue 878 | 271 | 271 | 292 | 21 | 258 |
+| issue 880 | 1 | 1 | 2 | 1 | 1 |
+| issue 428 (revoked in dump: 22) | 24 | 2 | 5 | 3 | 2 |
+| issue 759 | 647 | 647 | 806 | 159 | 508 |
+| issue 881 tier 1 | 4,512 | 4,512 | 4,926 | 414 | 3,100 |
+| issue 881 tier 2a | 7,234 | 7,234 | 7,561 | 327 | 5,579 |
+| issue 882 (removed part) | 1,520 | 1,520 | 1,538 | 18 | 1,083 |
+| closed issue 354 (revoked in dump: 3) | 3 | 0 | 0 | 0 | 0 |
+| **union of all lists** | | | **14,143** | **939** (distinct entries) | **9,734** |
+| issue 882, checked and kept | 12 | 12 | 42 (not removed by a list; one of the 12 is removed by the structure check) | | |
+
+No sibling is kept for its own evidence under `remove-all`.
 
 | damaged, entry level | entries |
 |---|---:|
@@ -136,7 +141,7 @@ python scripts/build_coconut_removal_list.py snapshot --out-dir DIR/snapshot
 
 # 2. build the removal list, the clean table and the counts from the dump
 python scripts/build_coconut_removal_list.py build --dump coconut-dump-12-2026.sql \
-    --snapshot-dir DIR/snapshot --out-dir DIR/removal \
+    --snapshot-dir DIR/snapshot --out-dir DIR/removal --sibling-policy remove-all \
     --expect-dump-sha256 0eca8a2248bbfe56d076ff3d8bfabe0f5d31486682733490b937062b767e0fba --workers 8
 
 # 3. write the aligned structure files that feed the shift prediction
