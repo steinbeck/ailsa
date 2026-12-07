@@ -13,6 +13,7 @@ and the frontier skill `ailsa` ([SKILLS.md](SKILLS.md)).
 - [Environment variables](#environment-variables)
 - [Starting a run](#starting-a-run)
 - [Team runs](#team-runs)
+- [Gates](#gates)
 - [Mechanics report](#mechanics-report)
 - [Agent ids on tool events](#agent-ids-on-tool-events)
 - [Commands](#commands)
@@ -181,10 +182,48 @@ route is the interactive session driven through tmux.** The named-helper result 
 the fallback if the interactive route regresses on a later Claude Code version. Nothing in the
 spike was graded.
 
+## Gates
+
+Gates are active only in runs of the frontier skill (`run.created.request.skill` is `ailsa`);
+plain CLI use, the lean skill and manual runs behave as before. They cover **process order
+only**: which step must have happened before another. Chemical judgements stay with the agents.
+A gate refusal names what is missing, is recorded, and is a normal tool result: the agent
+completes the missing step and retries.
+
+There are three gates:
+
+- **Solver input.** `ailsa lsd run` is refused unless the devil's advocate approved exactly this
+  file content with `ailsa lsd validate FILE --approve` (an edit after the approval invalidates
+  it; a CRITICAL check needs `--override-reason`). Every purpose is included (control and
+  diagnostic solves too), and the alternate solver entries (`ailsa pylsd run`, `ailsa case
+  solve`) are closed, so the solver cannot be started around the gate.
+- **Final checks.** `ailsa run finalize` of a proposal is refused until an identity verdict for
+  the declared structure is recorded and, after a multiplicity-ambiguous signal, a coverage
+  `pass` as well. Both are recorded with `ailsa run gate identity --verdict passed|flagged|
+  unavailable --ranking R --candidate N` and `ailsa run gate coverage --verdict pass|fail`.
+  `passed` and `flagged` come from the devil's advocate; a flagged review never blocks, it adds
+  a caveat to the result. `unavailable` is written by the coordinator and accepted only with
+  evidence in the record: its identity request to the devil's advocate and no devil's advocate
+  message after it (or two replies without a recorded verdict). A result finalized that way
+  carries a caveat automatically, and the mechanics report counts it as a warning.
+- **Coordinator.** The coordinator is refused for picking peaks, running the solver and ranking;
+  the work stays with the specialists.
+
+Every refusal exits with **exit code 3** (exit 1 and 2 keep their usual meaning of a failed
+check and an unreadable input). The record holds `gate.result` events (gate, verdict, what was
+missing), `validation.result` events and the warning codes `gate_error`, `gate_unattributed`
+and `identity_review_unavailable`.
+
+**Fail-open.** A defective gate must not stall an unattended run, so an unreadable log or an
+unexpected payload counts as "no evidence" for the check and writes one `gate_error` warning
+instead of blocking. The caller is identified by `AILSA_AGENT_ID`, which the hook injects
+(see below). That makes the gates a process guard, not a security boundary: an agent can
+overwrite its own id, and the mechanics report shows such cases after the fact.
+
 ## Mechanics report
 
 `ailsa run mechanics --run RUN | --results DIR [--cases-file FILE] [--out DIR] [--gate]
-[--max-nudges N] [--max-resumes N] [--expect-model M] [--format text|json]` reports how a run executed, read from
+[--flow] [--max-nudges N] [--max-resumes N] [--expect-model M] [--format text|json]` reports how a run executed, read from
 its record, its transcripts and the driver's post-run files. It is a pure read: it never writes
 into a run folder, and `--out` refuses a folder inside one (the reports go next to the run, for
 example in the results folder). The reports contain no structures or names.
@@ -197,6 +236,16 @@ What it reports:
   directly; one-at-a-time spawns alone are not a team.
 - **Messages.** The sender-to-receiver matrix, with the number of messages between two
   specialists (not through the coordinator).
+- **Channels.** The two direct channels of the workflow, counted from the message text tags:
+  review requests (LSD engineer to devil's advocate), review replies (back), copies of the
+  devil's advocate's results to the coordinator (text starting `[COPY]`), requests to and
+  replies from the NMR chemist, devil's advocate results without a copy, and any other
+  specialist-to-specialist direction as off-route (a warning, not a failure).
+- **Gates.** Every gate decision by gate and verdict, refusals by gate, the longest run of
+  consecutive refusals per gate, refusals still open at the end, solver starts against
+  solver-input passes, whether the final checks passed, unattributed gate calls, gate errors,
+  and results declared on an unavailable identity review. A tool call that exits 3 is counted
+  as a gate refusal (per agent and in total), not as an unusable tool result.
 - **Tool outputs, usable or not.** Judged by a rule table, not by the model; the text of each
   rule is printed in the report:
   a tool call that exits non-zero is unusable; a call that exits 0 but prints nothing where the
@@ -232,6 +281,16 @@ resume to rescue it. For a headless run whose agent sealed the record itself, th
 append its attempt-ended event; the runner then writes the launcher's reason and exit code into
 `postcheck.json` and the gate uses them only when no attempt-ended event exists (a non-zero exit,
 a resume or an unsettled run still fail).
+
+**The flow criteria** (`--gate --flow`; `--flow` alone is refused) add the phase criteria for the
+reworked workflow: `review_loop_both_directions` (at least one review request and one reply),
+`da_results_copied` (at least one copy and no devil's advocate result without one),
+`gate_decisions_recorded` (every solver start has a solver-input pass and, for a declared
+proposal, the final checks passed), `no_gate_stall` (no gate refused more than three times in a
+row and no refusal of the solver-input or final-checks gate is still open at the end) and
+`no_gate_errors`. Each is missing evidence, and fails, when the section it reads failed.
+`--gate` alone keeps exactly the criteria listed above, so later measurements stay comparable
+with the first team-route spike.
 
 Over a results tree the gate also fails when a run is missing: a case folder that holds
 `driver.json`, `postcheck.json` or `meta.json` but no run folder (its launcher was refused or
@@ -273,12 +332,15 @@ ailsa run index --rebuild                        # rescan the workspace
 ailsa run finalize --outcome proposal --ranking latest --candidate 1 --confidence medium
 ailsa run finalize --outcome proposal --ranking rk02 --candidate 1 --confidence medium  # a named ranking (team runs)
 ailsa run close --reason "abandoned"             # close without a declared result
+ailsa run gate identity --verdict passed --ranking latest --candidate 1   # identity review (G-IDENT)
+ailsa run gate coverage --verdict pass           # multiplicity coverage verdict
+ailsa lsd validate FILE --approve                # the devil's advocate approves this file content
 ailsa run start DATASET --model M                # launcher, lean skill
 ailsa run start DATASET --model M --skill ailsa --formula F --resume-attempts 4 --deadline 9000
 ailsa run hooks show                             # what `hooks install` would write
 ```
 
-`finalize` refuses a ranking the agent wrote by hand and a ranking older than the last solver run.
+In a frontier-skill run `finalize` also needs the final-checks verdicts (see Gates). It refuses a ranking the agent wrote by hand and a ranking older than the last solver run.
 `--withdraw --reason TEXT` withdraws a declaration; a later `finalize` replaces it.
 
 ## Hooks for open sessions
