@@ -69,6 +69,22 @@ Applies to: ailsa (frontier skill).
 - The LSD references state the failure behind each rule; rules without evidence were removed (the
   ELIM ceiling and plausibility numbers, the solution-count bands, the single-fragment limit, the
   family size number).
+- Solution analyst: both ranking calls use the accurate tier. The quality tier table, "quality
+  from the mean error alone" and the per-atom error tiers with the downgrade above a fixed ppm
+  value are removed, supported by the measured shift-error distribution (a quarter of the correct
+  answers lie above the old tier line with the accurate tier). The analyst judges from the
+  posterior, the margin to rank 2 and the per-carbon sigma, status and support; the mean error
+  stays a reported field. A near tie (gap small against the sigma of the deciding carbons, no
+  numeric cutoff) is reported with the deciding carbons, and rank 2 goes into the declaration draft
+  as an alternative that is not excluded. `[RANKING-COMPLETE]` carries Margin instead of Quality.
+- NMR chemist: no prediction-quality tiers and no HOSE wording. The detection statistics are named
+  as the reference database's shiftpred-based statistics and rebuilt bond-pair table; the
+  hybridisation percentage cutoffs, the quality tier tables, the trust percentages and the
+  intensity ratio factor are removed for lack of evidence. `detect hhb` with no data means no
+  exclusion and is reported as "HHB: no data". The chemist answers `[REANALYSIS-REQUEST]` from the
+  engineer and the devil's advocate directly with `[REANALYSIS-RESULT]`.
+- Both agents list `SendMessage`, carry no task-tool wording and state the failure behind each
+  rule.
 
 ## 0.2.3
 

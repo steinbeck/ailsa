@@ -10,7 +10,7 @@ Shared reference for all CASE team agents. Read by agents that need NMR experime
 |------------|---------------------|-------------|
 | **1H** | Proton chemical shifts | Hydrogen environment |
 | **13C** | Carbon chemical shifts | All carbons including quaternary |
-| **DEPT-135** | Protonated carbons only | CH/CH3 positive, **CH2 negative** (sign is critical!) |
+| **DEPT-135** | Protonated carbons only | CH/CH3 positive, **CH2 negative** |
 | **DEPT-90** | CH only | Distinguishes CH from CH3 |
 | **HSQC** | Direct C-H connections | Which H is attached to which C |
 | **HMBC** | 2-3 bond C-H correlations | Connectivity through bonds |
@@ -34,4 +34,4 @@ Shared reference for all CASE team agents. Read by agents that need NMR experime
 
 ## DEPT-135 Sign Convention
 
-DEPT-135: positive peaks = CH and CH3, negative peaks = CH2. Sign is critical for multiplicity assignment. Do not invert or ignore negative peaks — they are CH2 carbons, not noise.
+DEPT-135: positive peaks = CH and CH3, negative peaks = CH2. The sign decides the multiplicity assignment. Do not invert or ignore negative peaks: they are CH2 carbons, and reading them as noise (or flipping the sign) assigns the wrong multiplicity and excludes the right structure.

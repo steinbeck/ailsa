@@ -194,6 +194,49 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-invv-07 | inventory-validation | Plain equivalence COSY can be dropped by ELIM | ELIM drops the aromatic pair | lsd-necessity |
 | R-invv-09 | inventory-validation | Hard heteroatom constraint needs direct or convergent evidence | A wrong hard constraint excludes the true structure | uat-log |
 | R-invv-11 | inventory-validation | Legacy fallback when the inventory block is missing | Older files lack the block | phase-report |
+| R-nmrc-01 | ailsa-nmr-chemist | No LSD files, no ranking, no solver run by the chemist | The independent reviews of the engineer and the analyst are bypassed | phase-report |
+| R-nmrc-02 | ailsa-nmr-chemist | Fewer signals than atoms usually means equivalent atoms; check symmetry and HSQC intensities | Equivalent atoms read as missing data lose the structure | chemistry-necessity |
+| R-nmrc-03 | ailsa-nmr-chemist | Guided HMBC picking with 13C, DEPT and HSQC cross-validation | Raw HMBC picking finds hundreds of noise peaks | phase-report |
+| R-nmrc-04 | ailsa-nmr-chemist | Neighbour output is advisory, never the sole basis of a hard heteroatom constraint; read the whole distribution | Typical means sometimes, and a wrong hard constraint excludes the true structure | uat-log |
+| R-nmrc-05 | ailsa-nmr-chemist | Report raw frequencies, never renormalised | A renormalised frequency is inflated and fabricated | phase-report |
+| R-nmrc-06 | ailsa-nmr-chemist | Aromatic carbon at 145-160 ppm is ambiguous between ring-oxygen and benzylic substitution | Detection oxygen frequency is raised in both cases and cannot separate them | uat-log |
+| R-nmrc-07 | ailsa-nmr-chemist | Carbonyl is the only hard heteroatom constraint that may draw on detection, from converging sources | A single probability does not establish a carbonyl | chemistry-necessity |
+| R-nmrc-08 | ailsa-nmr-chemist | Heteroatom placement from direct evidence, otherwise left open for ranking | An over-constrained heteroatom excludes the true structure, which ranking cannot recover | uat-log |
+| R-nmrc-09 | ailsa-nmr-chemist | Hydrogen budget gap: check OH and NH first, change multiplicities last and only with DEPT evidence | OH and NH are invisible in HSQC | lsd-necessity |
+| R-nmrc-10 | ailsa-nmr-chemist | Check the formula before applying detection; DEPT and HSQC outrank detection | Detection gives database frequencies, not chemical laws | uat-log |
+| R-nmrc-11 | ailsa-nmr-chemist | Run detection for the three shift ranges and grouping for all shifts | Mandatory neighbours found but never entered | phase-report |
+| R-nmrc-12 | ailsa-nmr-chemist | SNR floor 5; no manual curation by deleting peaks; overcount: symmetry first, then re-pick | Peaks below the floor are baseline ripple, not carbons | phase-report |
+| R-nmrc-13 | ailsa-nmr-chemist | A carbonyl peak above the SNR floor is never discarded | Losing it misallocates the DBE and excludes the correct structure before LSD runs | uat-log |
+| R-nmrc-14 | ailsa-nmr-chemist | SNR-floor HMBC pick; weak long-range correlations that clear the floor are real | A fraction-of-max threshold discards genuine 3J correlations | uat-log |
+| R-nmrc-15 | ailsa-nmr-chemist | Flag potential 4J aromatic-to-benzylic correlations and report them, never drop them silently | The engineer needs the deferral decision | uat-log |
+| R-nmrc-19 | ailsa-nmr-chemist | Intensity-symmetry check on HSQC-confirmed aromatic CH peaks | A para-substituted ring gives two signals of about twice the intensity, which the aromatic equivalence step needs | uat-log |
+| R-nmrc-24 | ailsa-nmr-chemist | Hhb with no data means no exclusion, reported as no data | A missing table must not read as an absence of the bond | phase-report |
+| R-nmrc-25 | ailsa-nmr-chemist | Detection overrides documented under conflicts | The coordinator records them | phase-report |
+| R-nmrc-26 | ailsa-nmr-chemist | DBE self-check before the setup message | A deficit reveals an unassigned or lost peak such as a weak carbonyl | chemistry-necessity |
+| R-nmrc-28 | ailsa-nmr-chemist | Multiplicity ambiguity check before the setup message | With one fixed multiplicity model the correct family is never searched | benchmark |
+| R-nmrc-29 | ailsa-nmr-chemist | Evidence order: DEPT-135 sign, HSQC, HMBC, shift ranges, detection | The DEPT-135 sign is definitive and detection is a prior | chemistry-necessity |
+| R-nmrc-31 | ailsa-nmr-chemist | Carbons closer than one data point are unresolvable and reported for grouping | The correlation may be assigned to the wrong carbon | chemistry-necessity |
+| R-nmrc-32 | ailsa-nmr-chemist | Multiplicity conflict resolved to one value in the evidence order, conflict documented | An unresolved conflict reaches LSD as two answers | chemistry-necessity |
+| R-nmrc-36 | ailsa-nmr-chemist | Downgrades: ambiguity at most Medium, no HMBC on a quaternary Low, unresolved DEPT/HSQC conflict Medium at best | An atom without support cannot be reported as confident | chemistry-necessity |
+| R-nmrc-41 | ailsa-nmr-chemist | Answer a re-analysis request from the engineer or the devil's advocate directly | A gap in the peak data waits on the coordinator otherwise | phase-report |
+| R-ana-01 | ailsa-solution-analyst | No LSD files, no peak picking, no solver run by the analyst | The independent reviews of the engineer and the chemist are bypassed | phase-report |
+| R-ana-02 | ailsa-solution-analyst | Both ranking calls on the accurate tier | A ranking on another tier differs silently from the one the skill relies on | measurement |
+| R-ana-03 | ailsa-solution-analyst | Order by the shiftpred posterior | The posterior uses the calibrated per-carbon uncertainty | measurement |
+| R-ana-04 | ailsa-solution-analyst | Report error, within-tolerance and match counts next to the posterior as facts | Incomplete coverage suggests a wrong structure | measurement |
+| R-ana-05 | ailsa-solution-analyst | A support flag is information for judgement, never a reason to discard a candidate | A flagged environment can still be the right structure | measurement |
+| R-ana-08 | ailsa-solution-analyst | Report both rankings; the atom-by-atom ranking decides, disagreement reported | Nearest-line borrows lines that belong to other atoms | phase-report |
+| R-ana-09 | ailsa-solution-analyst | Report a missing DUPL 1 to the coordinator | LSD kept one arbitrary assignment, so a right structure may be judged wrongly | phase-report |
+| R-ana-10 | ailsa-solution-analyst | Near tie: report rank 1 and rank 2, name the deciding carbons, draft rank 2 as an alternative not excluded | A wrong winner is declared in a near tie | phase-report |
+| R-ana-11 | ailsa-solution-analyst | Canonicalise a candidate before predicting | An un-aromatised ring predicts as a diene and gives a false implausible verdict | phase-report |
+| R-ana-12 | ailsa-solution-analyst | Plausibility checks: functional groups, DBE, strain, natural-product likelihood | A structure that contradicts the formula or the spectrum is not a result | chemistry-necessity |
+| R-ana-14 | ailsa-solution-analyst | Aromatic ring verification in two tiers, warning only | A solution set without the expected ring is accepted | chemistry-necessity |
+| R-ana-15 | ailsa-solution-analyst | 4J explanation is a post-hoc annotation, no advice to remove correlations | ELIM already handles them | phase-report |
+| R-ana-17 | ailsa-solution-analyst | Downgrades: ambiguity at most Medium, no HMBC on a quaternary Low, unresolved DEPT/HSQC conflict Medium at best | An atom without support cannot be reported as confident | chemistry-necessity |
+| R-ana-20 | ailsa-solution-analyst | Identity derived by the tool, never from recalled knowledge | Agents attach wrong trivial names to correct structures | uat-log |
+| R-ana-21 | ailsa-solution-analyst | Identity rendered by the tool verdict; non-confirmed names marked tentative | The name is downgraded, never the structural result | uat-log |
+| R-ana-22 | ailsa-solution-analyst | Declaration draft names the decisive ranking id | The newest ranking is the cross-check ranking | phase-report |
+| R-ana-23 | ailsa-solution-analyst | No report or ranking file written by the analyst | A hand-written copy is not the record | phase-report |
+| R-nmrb-01 | nmr-basics | DEPT-135 negative peaks are CH2, never inverted or ignored | A negative peak is a CH2 carbon, not noise | chemistry-necessity |
 
 ## Replaced by this phase
 
@@ -218,6 +261,16 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-da-14 | ailsa-devils-advocate | The coordinator relays the verdict to the engineer | The direct reply with a copy to the coordinator (replaced-route) |
 | R-gates-09 | coordinator-gates | Proceed with a note "review unavailable" when the devil's advocate does not reply | The two-request rule and the evidenced unavailable verdict, accepted by the command only with the request on record (replaced-gate) |
 | R-invv-08 | inventory-validation | File hash check by the engineer at the solver call (md5 in the approval message) | The content-bound approval in `ailsa lsd validate --approve` and the solver refusal (replaced-gate) |
+| R-nmrc-17 | ailsa-nmr-chemist | Digital resolution tiers with 1.5, 2.0 and 3.0 ppm windows | Peak widths of the run (replaced-measured) |
+| R-nmrc-18 | ailsa-nmr-chemist | 1J leakage window of 1.5 ppm and 0.3 ppm | Peak widths of the run (replaced-measured) |
+| R-nmrc-34 | ailsa-nmr-chemist | Per-atom confidence with a prediction-quality factor from mean error tiers | Resolution and correlation support (replaced-measured) |
+| R-nmrc-35 | ailsa-nmr-chemist | Mean error above 3.5 ppm makes an atom Low | Replaced-measured (replaced-measured) |
+| R-nmrc-39 | ailsa-nmr-chemist | Task claiming, task updates and task-list monitoring | Named spawns and messages (replaced-route) |
+| R-ana-06 | ailsa-solution-analyst | Quality tier table by matched share and mean error | Posterior, margin and support (replaced-measured) |
+| R-ana-07 | ailsa-solution-analyst | Quality from mean error alone in the nearest-line output | Replaced-measured (replaced-measured) |
+| R-ana-16 | ailsa-solution-analyst | Per-atom confidence with mean error tiers and a downgrade above 3.5 ppm | Per-carbon sigma, status and support (replaced-measured) |
+| R-ana-24 | ailsa-solution-analyst | Task claiming, task updates and team posts | Named spawns and messages (replaced-route) |
+| R-ana-25 | ailsa-solution-analyst | Quality field in the ranking message | The Margin field (replaced-measured) |
 
 ## Removal list
 
@@ -246,6 +299,20 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-vchk-19 | validation-checks | ELIM above a fixed N is excessive | No run or measurement singles out the ceiling; the value is judged from the run's history |
 | R-invv-04 | inventory-validation | Excessive ELIM value without documented escalation history | The same ceiling without evidence, as above |
 | R-invv-10 | inventory-validation | Detection item pending three or more iterations | The number had no source; the check now asks for a stated reason |
+| R-nmrc-16 | ailsa-nmr-chemist | SNR quality tiers with threshold, HMBC share and batch-size strategy | Numbers without any measurement behind them: no evidence |
+| R-nmrc-20 | ailsa-nmr-chemist | Cutoff of 1.6 times the class median intensity | Factor without measurement: no evidence |
+| R-nmrc-21 | ailsa-nmr-chemist | Hybridisation cutoffs 80 percent and 40-60 percent | Cutoffs without measurement; the frequencies are read, not thresholded: no evidence |
+| R-nmrc-22 | ailsa-nmr-chemist | Numeric restatement of the neighbour labels (0.95, 0.5-0.9, 0.01) | The tool reports the label; a second copy can drift: no evidence |
+| R-nmrc-23 | ailsa-nmr-chemist | Numeric restatement of the hhb forbidden cutoff (1 percent) | The tool reports the verdict: no evidence |
+| R-nmrc-27 | ailsa-nmr-chemist | SNR 3-4 ripple and SNR 8 carbonyl numbers in the DBE flag | Numbers without measurement: no evidence |
+| R-nmrc-30 | ailsa-nmr-chemist | Trust percentages 100/95/80/70/60 and SNR bands 30 and 10 for conflicts | Numbers without measurement: no evidence |
+| R-nmrc-33 | ailsa-nmr-chemist | Shift heuristics with fixed ppm ranges for multiplicity fallback | Ranges without evidence: no evidence |
+| R-nmrc-37 | ailsa-nmr-chemist | Targeted threshold reduction failed makes a quaternary Low | No stated failure behind it: no evidence |
+| R-nmrc-38 | ailsa-nmr-chemist | Per-structure confidence percentages in the chemist file | The structure confidence is the analyst's part and the percentages have no measurement: no evidence |
+| R-nmrc-40 | ailsa-nmr-chemist | The pitfall that too many LSD solutions usually mean too few constraints | Descriptive statement with no failure behind it: no evidence |
+| R-ana-13 | ailsa-solution-analyst | Systematic-deviation check with a stereochemistry guess | A guess with no incident behind it: no evidence |
+| R-ana-18 | ailsa-solution-analyst | Per-structure confidence percentages 80 and 50 | Cutoffs without measurement; the analyst judges from the atoms: no evidence |
+| R-ana-19 | ailsa-solution-analyst | Err on the side of honesty | A style rule with no incident behind it: no evidence |
 
 ## Loss audit
 

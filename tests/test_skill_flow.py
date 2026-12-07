@@ -210,3 +210,49 @@ def test_da_references_follow_review_loop() -> None:
     assert "--approve" in checks and "[COPY]" in checks
     for text in (checks, inventory):
         assert "relay" not in text.lower()
+
+
+ANALYST_MD = "agents/ailsa-solution-analyst.md"
+CHEMIST_MD = "agents/ailsa-nmr-chemist.md"
+
+
+def test_analyst_ranks_with_accurate_tier() -> None:
+    lines = [ln for ln in _read(ANALYST_MD).splitlines() if "ailsa lsd rank" in ln]
+    assert lines
+    for line in lines:
+        assert "--backend shiftpred-accurate" in line, line
+
+
+def test_no_mae_tiers() -> None:
+    banned = ("Quality Tiers", "< 2.0", "2.0-3.5", "MAE > 3.5", "from MAE alone", "HOSE prediction quality")
+    for rel in (ANALYST_MD, CHEMIST_MD):
+        text = _read(rel)
+        for term in banned:
+            assert term not in text, (rel, term)
+
+
+def test_analyst_reports_margin() -> None:
+    text = _read(ANALYST_MD)
+    template = text.split("[RANKING-COMPLETE] — sent after", 1)[1].split("```", 2)[1]
+    assert "Margin:" in template and "Quality:" not in template
+    assert "not_excluded" in text and "near tie" in text.lower()
+
+
+def test_chemist_hhb_no_data_branch() -> None:
+    text = _read(CHEMIST_MD)
+    hhb = text.split("**HHB:**", 1)[1].split("**Grouping:**", 1)[0]
+    assert "no data" in hhb.lower() and "nothing is excluded" in hhb
+
+
+def test_chemist_reanalysis_channel() -> None:
+    text = _read(CHEMIST_MD)
+    assert "[REANALYSIS-RESULT]" in text and "[REANALYSIS-REQUEST]" in text
+    assert "`lsd-engineer`" in text and "`devils-advocate`" in text
+
+
+def test_chemist_and_analyst_have_sendmessage_and_no_task_tools() -> None:
+    for rel in (CHEMIST_MD, ANALYST_MD):
+        assert "SendMessage" in _frontmatter_tools(rel), rel
+        text = _read(rel)
+        for term in TASK_TOOL_TERMS + ("Task(team_name)",):
+            assert term not in text, (rel, term)
