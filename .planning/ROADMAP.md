@@ -721,7 +721,7 @@ Plans:
 
 **Wave 3**
 
-- [ ] 109-11-PLAN.md — mechanics: channels, gate decisions, `--flow` criteria; gates in docs/RUN-RECORD.md
+- [x] 109-11-PLAN.md — mechanics: channels, gate decisions, `--flow` criteria; gates in docs/RUN-RECORD.md
 - [ ] 109-12-PLAN.md — coordinator command on the Phase 107 route: named spawns, two direct channels, gates, accurate-tier prerequisite, Margin field; evidence rule
 
 **Wave 4**
@@ -796,6 +796,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 10/21 | In Progress|  |
+| 109. Rework the CASE workflow | 11/21 | In Progress|  |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
