@@ -59,6 +59,15 @@ Not in this phase: the measurement of the reworked skill on the 25-dataset evalu
      exists, the coverage gate verdict PASS is recorded.
   3. **Coordinator does not compute**: peak picking, solver runs and ranking are refused when the
      coordinator itself calls them; the work stays with the team.
+  Gate 1 applies to every solver start in a frontier run, control and diagnostic solves included.
+- **D-12 (owner, 2026-12-07, after research):** **Silent DA at the identity check.** Gate 2 accepts
+  a coordinator-written "identity review unavailable" verdict **only with evidence**: the record
+  must show the coordinator's G-IDENT request to the DA and no DA message after it. The gate
+  checks this mechanically; otherwise the substitute verdict is refused. A run finalized this way
+  carries a caveat on the result, and the mechanics report counts such cases (warning, not a gate
+  failure). So a run never stalls on a silent DA, and the review can only fail to happen, never be
+  skipped. (The identity review itself stays advisory: a flagged verdict never blocks, it adds a
+  caveat.)
 
 ### Old rules (owner, 2026-12-07) — FLOW-03
 - **D-05:** Evidence standard for keeping a rule: **observed or compelling**. Either the failure it
