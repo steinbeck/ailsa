@@ -18,7 +18,7 @@ the devil's advocate (DA) checks that no model with spectral evidence is left ou
 
 When aliphatic CH/CH₂/CH₃ multiplicity cannot be determined from the spectra, the search covers
 every viable whole-molecule multiplicity family. Otherwise the correct constitution is excluded
-from the solution set before LSD runs: with a single hard-coded multiplicity model, a correct
+from the solution set before LSD runs, which ranking cannot repair: with a single hard-coded multiplicity model, a correct
 structure from another family is never searched.
 
 ## Trigger
@@ -63,7 +63,7 @@ viable; list both.
 
 ## Cap of three families
 
-Cap the viable families at 3. If more than 3 partitions are formally valid, rank them by prior
+Cap the viable families at 3, because each family is a full solver run and the budget of a run does not carry more. If more than 3 partitions are formally valid, rank them by prior
 chemical plausibility, list the top 3, and state the truncation explicitly so that the
 coordinator records it in a note. Do not drop a valid family silently; a truncation is
 always documented.
@@ -93,9 +93,11 @@ not send this record and assigns multiplicities normally from the sign evidence.
 ## Who uses the record
 
 - **Coordinator:** records the message and keeps the coverage ledger as `Multiplicity coverage:`
-  notes, read in the generated progress log. Its pre-accept coverage gate closes the ledger: the
-  run does not accept until every viable family, and every model the DA has mandated, has been
-  searched in its own LSD run.
+  notes, read in the generated progress log. Its pre-accept coverage gate closes the ledger and records
+  its verdict with `ailsa run gate coverage`: the run does not accept until every viable family,
+  and every model the DA has mandated, has been searched in its own LSD run, because a family never
+  searched cannot be recovered by ranking, and `ailsa run finalize` refuses to declare without the
+  recorded verdict.
 - **LSD engineer:** runs each viable family as a separate, fully constrained LSD run in its own
   `iteration_NN_<family>/` directory.
 - **DA:** the multiplicity gate (G-MULT). Positive spectral evidence for a whole-molecule model

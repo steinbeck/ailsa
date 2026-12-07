@@ -19,6 +19,16 @@ Applies to: ailsa (frontier skill).
 - The prerequisite check requires the accurate shift tier.
 - The ranking message carries a Margin field in place of the mean-error Quality label, supported
   by the measured error distribution of the shift predictions.
+- Gate references: the coordinator records the coverage verdict, the devil's advocate records the
+  identity verdict, and a devil's advocate that stays silent (no reply, or a reply without a
+  recorded verdict) is asked a second time and then recorded as unavailable, which `finalize`
+  turns into a caveat; the review can fail to happen but is never skipped silently.
+- Loop patterns: the fixed trigger on the best shift error together with a small solution count is
+  removed (supported by the measured error distribution of the shift predictions: it fired in a
+  small share of runs, and in some of them the correct structure was already in the set); new
+  pattern "Review loop stalls" for an objection that recurs in two consecutive copies.
+- The run-record reference follows the copies for validation notes, the ranking note carries the
+  Margin, and the gates and refusals are described.
 - The coordinator command states the failure behind each rule; rules without evidence were removed
   (list in the phase's rule inventory).
 

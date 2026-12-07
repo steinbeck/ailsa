@@ -109,6 +109,26 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-status-02 | status | Exit 127 means the CLI is missing: stop with that message | There is no JSON to report from | phase-report |
 | R-status-03 | status | On exit 2 the detail comes from the stdout JSON | The probe's message is on stdout, not on stderr | phase-report |
 | R-status-04 | status | Check the accurate shift tier | Without it the ranking silently differs from the one the skill relies on | measurement |
+| R-gates-01 | coordinator-gates | Coverage gate before the identity gate and the declaration, deterministic | A family never searched cannot be recovered by ranking | benchmark |
+| R-gates-02 | coordinator-gates | Count searched, not ranked, families | A ranked-only count loses families whose conversion was skipped | phase-report |
+| R-gates-03 | coordinator-gates | Record the coverage verdict with the command | Finalize reads the recorded verdict, not the note | phase-report |
+| R-gates-04 | coordinator-gates | Reopen through the analyst; the coordinator ranks nothing | The identity gate and the declaration would read a stale ranking | phase-report |
+| R-gates-05 | coordinator-gates | Identity review of the declared candidate, before the declaration | Agents attach wrong trivial names to correct structures | uat-log |
+| R-gates-06 | coordinator-gates | The devil's advocate records its own identity verdict | The coordinator cannot write a verdict that is the other agent's judgement | phase-report |
+| R-gates-07 | coordinator-gates | A flag becomes a caveat and never blocks | A blocked run hands the owner no result | phase-report |
+| R-gates-08 | coordinator-gates | A silent devil's advocate is asked twice, then recorded as unavailable | A run that waits for a silent teammate never finishes | phase-report |
+| R-loop-01 | loop-patterns | Quality pattern reopens only on all top candidates implausible or questionable, once | Without the ranking record the pattern fires falsely before ranking | uat-log |
+| R-loop-02 | loop-patterns | Review loop stalls: same objection twice in a row triggers the coordinator | A repeated objection burns iterations without progress | run-record |
+| R-loop-03 | loop-patterns | Coverage gap counts searched, not ranked, families and reopens until covered | A whole multiplicity class was never in the search space | benchmark |
+| R-loop-04 | loop-patterns | The solver-level patterns (elimination thrashing, zero solutions, explosion, churning) with their counts | Repeated blind retries of one approach waste the iteration budget | uat-log |
+| R-rrec-01 | run-record | The coordinator never writes the progress log or the results by hand | A hand-written copy is not the record | phase-report |
+| R-rrec-02 | run-record | Work files outside the dataset, absolute paths | A later blind run of the same data finds earlier results | phase-report |
+| R-rrec-03 | run-record | Declare against the explicit ranking id, never latest | The newest ranking is the cross-check ranking | phase-report |
+| R-rrec-04 | run-record | Close the record right after finalize | An open record stays bound to the session | phase-report |
+| R-rrec-05 | run-record | A refusal with exit 3 is a normal result; do the named step and repeat | A refusal read as a failure stops an unattended run | phase-report |
+| R-mult-01 | multiplicity-ambiguity | Every viable family searched separately | The correct family is otherwise never handed to LSD | benchmark |
+| R-mult-02 | multiplicity-ambiguity | Decide ambiguity from the program's boolean, not by eye | A judgement by eye missed the unedited spectrum | phase-report |
+| R-mult-03 | multiplicity-ambiguity | Cap of three families, truncation documented | Each family is a full solver run; a silent drop hides a viable family | phase-report |
 
 ## Replaced by this phase
 
@@ -119,6 +139,8 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-case-25 | case | Team namespace, task ledger, task-list monitoring and team cleanup | The route of the preceding spike: named spawns, messages and the run record (replaced-route) |
 | R-case-26 | case | Quality (mean error) field in the ranking message | The Margin field, from the measured error distribution (replaced-measured) |
 | R-case-27 | case | Validation verdicts relayed through the coordinator | The direct channel between engineer and devil's advocate, with copies to the coordinator (replaced-route) |
+| R-loop-05 | loop-patterns | Quality pattern also fires on best shift error above a fixed ppm value with at most a fixed solution count | Fixed ppm thresholds removed on the measured basis of the shift-error distribution (replaced-measured) |
+| R-gates-09 | coordinator-gates | Proceed with a note "review unavailable" when the devil's advocate does not reply | The two-request rule and the evidenced unavailable verdict, accepted by the command only with the request on record (replaced-gate) |
 
 ## Removal list
 

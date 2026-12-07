@@ -291,7 +291,7 @@ def test_coverage_reopen_ranks_through_the_analyst() -> None:
     gate = _section(GATES_MD.read_text(), "## Coverage gate")
     fail = gate.split("- **FAIL**", 1)[1]
     assert "re-run the deduplicated union rank" not in fail
-    assert '--phase ranking' in fail and 'recipient="solution-analyst"' in fail
+    assert '--phase ranking' in fail and 'to="solution-analyst"' in fail
     assert "[BEGIN] ranking" in fail
     assert "Wait for the new `[RANKING-COMPLETE]`" in fail
     for ref in ("advisory-templates.md", "loop-patterns.md"):

@@ -93,3 +93,35 @@ def test_coordinator_runs_no_compute() -> None:
         if in_block and line.strip().startswith("ailsa"):
             for cmd in ("ailsa pick", "ailsa lsd run", "ailsa lsd rank"):
                 assert cmd not in line, line
+
+
+def test_gates_reference_records_verdicts() -> None:
+    text = _read("references/coordinator-gates.md")
+    assert "ailsa run gate coverage" in text
+    assert "ailsa run gate identity" in text
+    assert "unavailable" in text
+    assert "reopens on MAE" not in text
+    assert "recipient=" not in text
+
+
+def test_gates_reference_reply_without_verdict() -> None:
+    text = _read("references/coordinator-gates.md")
+    assert "without recording" in text
+    assert "two replies without a recorded verdict" in text
+
+
+def test_no_fixed_mae_trigger() -> None:
+    text = _read("references/loop-patterns.md")
+    assert "4.0 ppm" not in text
+    assert "MAE >" not in text
+
+
+def test_review_loop_pattern() -> None:
+    assert "Review loop stalls" in _read("references/loop-patterns.md")
+
+
+def test_run_record_ranking_note_has_margin() -> None:
+    text = _read("references/run-record.md")
+    line = next(ln for ln in text.splitlines() if ln.lstrip().startswith('ailsa run note "Ranking:'))
+    assert "Margin:" in line
+    assert "Quality: <from message>" not in text

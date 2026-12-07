@@ -12,6 +12,7 @@ closes the run at the end. Agents decide; tools write.
 - Note formats
 - Model reports
 - Reading the progress log
+- Gates and refusals
 - Declaring the result
 - Hooks
 
@@ -89,7 +90,9 @@ ailsa run note "Setup: DBE: <n>; Spectra found: <list>; Peak counts: <13C, HSQC,
 ailsa run note "Iteration <NN>: LSD file: <absolute path>; Solution count: <n>; Constraints added: <list>; Constraints removed: <list>; Constraint inventory delta: <from message>; HMBC correlations used: <X>/<Y>; Fragment search: <none or summary>; Fragment file: <none or path>; Why: <reason>; Constraint effectiveness: <from message>; Confidence: <level>" --sender ailsa-lsd-engineer
 ```
 
-**Validation**, from `[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]`:
+**Validation**, from the `[COPY]` that the devil's advocate sends the coordinator with each
+`[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]` verdict it gives the engineer (the verdict itself
+goes to the engineer, not to you):
 
 ```bash
 ailsa run note "Validation: <PASSED or BLOCKED>; sp2 count: <n> (<even or odd>); H budget: <ok or mismatch>; Dropped constraints: <none or list>; Ring exclusion: <from message>; DEFF FEXP: <from message>; COSY-equiv: <from message>; Grouped notation: <from message>; Correlation order: <from message>; Concerns: <list or None>" --sender ailsa-devils-advocate
@@ -101,8 +104,14 @@ note.
 **Ranking**, from `[RANKING-COMPLETE]`:
 
 ```bash
-ailsa run note "Ranking: Ranking id: <rkNN>; Solutions: <n>; Top candidate: rank <n>, SMILES <smiles>, MAE <ppm>, posterior <p>; Strained rings: <from message>; Chemical plausibility: <from message>; Quality: <from message>; Recommendation: <text>; Declaration draft: <outcome>, candidate <n>, confidence <level>" --sender ailsa-solution-analyst
+ailsa run note "Ranking: Ranking id: <rkNN>; Solutions: <n>; Top candidate: rank <n>, SMILES <smiles>, MAE <ppm>, posterior <p>; Strained rings: <from message>; Chemical plausibility: <from message>; Margin: <from message>; Recommendation: <text>; Declaration draft: <outcome>, candidate <n>, confidence <level>" --sender ailsa-solution-analyst
 ```
+
+**Gate verdicts** are recorded with their own commands, not with notes:
+`ailsa run gate coverage --verdict pass|fail [--missing "<what>"]` by the coordinator, and
+`ailsa run gate identity --verdict passed|flagged --ranking rkNN --candidate N --rationale "..."` by
+the devil's advocate (the coordinator records `--verdict unavailable` only as the coordinator's
+gates reference describes). The progress log shows each as a "Gate <name>: <verdict>" line.
 
 **Intervention**, when the coordinator sends an advisory:
 
@@ -163,6 +172,19 @@ advocate's checks and the diagnostic specialist read the other fields: for examp
 setup note's `Statistical detection:` or `Key observations:` documents a call to
 `ailsa detect aromatic-cosy` or announces a PROP constraint, the `Grouping:` and `HHB:` results,
 and the `Why:` of each iteration.
+
+## Gates and refusals
+
+A command that exits with 3 has refused, and the refusal names the step to do first. That is a
+normal result, not a failure: do the named step and repeat the command, because a refusal read as a
+failure stops an unattended run.
+
+- `ailsa run finalize` refuses until the identity verdict exists and, after a
+  `[MULTIPLICITY-AMBIGUOUS]` record, the coverage verdict. The message names the missing verdict;
+  record it with the gate commands above and repeat the declaration with the same options.
+- `ailsa run gate identity --verdict unavailable` refuses unless a G-IDENT request is on record that
+  the devil's advocate left unanswered.
+- The progress log's "Gate <name>: <verdict>" lines show which verdicts are on record.
 
 ## Declaring the result
 

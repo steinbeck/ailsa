@@ -8,6 +8,7 @@
 - Constraint Churning
 - Quality Convergence Failure
 - Multiplicity Coverage Gap
+- Review loop stalls
 
 <loop_detection_reference>
 
@@ -70,14 +71,16 @@ Detailed definitions for the detect_loops step:
 **Definition:** Solutions converge to a small count but all top-K candidates are
 `IMPLAUSIBLE` or `QUESTIONABLE` per the solution analyst's verdict.
 
-**Detection criteria (primary — check first):**
+**Detection criteria:**
 - The solution analyst's most recent [RANKING-COMPLETE] record lists Chemical plausibility
   as "IMPLAUSIBLE" or "QUESTIONABLE" for all top-3 candidates.
-- A [RANKING-COMPLETE] record for the current iteration must exist (guard against
-  false fire before ranking has run).
+- A [RANKING-COMPLETE] record for the current iteration must exist, because the pattern fires
+  falsely before the ranking has run.
 
-**Detection criteria (OR trigger):**
-- best MAE in latest [RANKING-COMPLETE] > 4.0 ppm AND solution_count ≤ 20.
+The criterion is plausibility only. A fixed cutoff on the shift error together with a solution
+count is not used: in the measured error distribution of the shift predictions, such a cutoff
+fired in a small share of runs and in some of them the correct structure was already in the set,
+so it reopened runs that did not need it.
 
 **Common root causes:**
 - A key peak was missed in initial 13C picking (e.g., weak quaternary carbonyl masked
@@ -91,7 +94,7 @@ Detailed definitions for the detect_loops step:
 ELIM Thrashing, Zero-Solution Loop, Solution Explosion and Constraint Churning detect LSD-level
 symptoms (zero solutions, explosion, churning, ELIM thrash).
 This pattern fires when LSD is healthy but the **interpretation going into LSD was wrong
-from the start**. A solution_count of ≤ 20 looks like success to the other patterns —
+from the start**. A small solution count looks like success to the other patterns —
 this is the characteristic false-convergence trap for this pattern.
 
 **Budget:** exactly one re-examination cycle. After that, honest termination.
@@ -102,9 +105,9 @@ Do not escalate to the diagnostic specialist: it is LSD-focused, not pick-focuse
 **Definition:** A `[MULTIPLICITY-AMBIGUOUS]` run is about to accept while a viable aliphatic
 multiplicity family — or a model mandated by the devil's advocate (DA) — was never actually
 searched. This is the coverage analogue of Quality Convergence Failure: it reopens the converged
-run, but its trigger is missing coverage, not a poor MAE/plausibility.
+run, but its trigger is missing coverage, not poor plausibility.
 
-**Trigger (coverage, not MAE):**
+**Trigger (coverage only):**
 - A `[MULTIPLICITY-AMBIGUOUS]` record exists AND `viable_families ⊄ searched_families`
   (some enumerated family has no `iteration_NN_<family>/` run), **OR**
 - A DA `[MULT-EVIDENCE-FOR] model=X` (G-MULT) was emitted and model X is not in
@@ -113,12 +116,12 @@ run, but its trigger is missing coverage, not a poor MAE/plausibility.
 **Data source:** the `Multiplicity coverage:` notes in the run record, read in the generated
 progress log; the latest such note is the ledger (viable_families / searched_families /
 DA-mandated models / gate verdict). This pattern is evaluated by the
-case.md `coverage_gate` step, not by detect_loops' MAE/count heuristics.
+case.md `coverage_gate` step, not by the loop heuristics on counts.
 
 **Counting rule — searched, not ranked:** a family counts as searched once it has its own
 constrained LSD run + `[ITERATION-COMPLETE]`. A family whose `solutions.smi` conversion was
 skipped because the count was large (the anti-stall rule) still counts as searched — do not drop
-it from coverage just because it produced no ranked `solutions.smi`. Do not key this off MAE.
+it from coverage just because it produced no ranked `solutions.smi`.
 
 **Action — reopen:** push the LSD engineer (via the multiplicity-coverage reopen advisory, which
 names what to search, not how) to run the missing family(ies)/model(s), each in its own
@@ -128,14 +131,31 @@ arrive, update searched_families, have the solution analyst rank the deduplicate
 Do not accept until `viable_families ⊆ searched_families` AND every DA-mandated model is searched.
 
 **Why this is different from the other patterns:** the first four are LSD-level symptoms; Quality
-Convergence Failure fires on poor quality (MAE/plausibility) of a converged run. Multiplicity
-Coverage Gap fires when the run looks *fully healthy* — converged, low-MAE, plausible — but a
+Convergence Failure fires on implausible candidates of a converged run. Multiplicity
+Coverage Gap fires when the run looks *fully healthy* — converged, a good shift match, plausible — but a
 whole multiplicity class was never in the search space: a structure of the wrong class can score a
-low MAE and a plausible verdict while the true class was never searched. MAE cannot see a class
-that was never searched; only coverage can.
+good shift match and a plausible verdict while the true class was never searched. The shift error
+cannot see a class that was never searched; only coverage can.
 
 **Budget:** Reopen as many times as needed to cover every viable family + DA-mandated model
 (bounded by the NMR chemist's hard family cap, ≤3–4). The gate is deterministic — it terminates
 once coverage is complete.
+
+### Review loop stalls
+
+**Definition:** The devil's advocate blocks the engineer's input with the same objection again and
+again, and the engineer's next file does not answer it.
+
+**Detection criteria:**
+- Two consecutive [COPY] `[VALIDATION-BLOCKED]` results for the same file lineage carry the same
+  blocking check ids (the progress log shows them in the line "Validation by ailsa lsd validate:
+  critical (<ids>)"), or the same stated concern in the note's `Concerns:` field.
+
+**Action:** the coordinator steps in. Diagnose with the coordinator's monitoring checks, then send an
+advisory that names the recurring objection and what has to change, not how.
+A review loop that repeats one objection burns iterations without progress, and neither teammate
+can see the repetition from inside its own turn.
+
+**Budget:** counted with the other interventions against the intervention cap.
 
 </loop_detection_reference>
