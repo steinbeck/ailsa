@@ -204,6 +204,72 @@ class _NoTools:
         self.outlsd: dict[str, object] | None = None
 
 
+def _solver_gate(input_file: str, purpose: str) -> tuple[Path | None, str | None, str]:
+    """Gate 1: in a frontier run the solver starts only on a file the devil's advocate approved.
+
+    Returns (run_dir, sha256, path) when the gate applies, else (None, None, ""). A read error
+    fails open with one gate_error warning; a refusal exits with code 3.
+    """
+    from ailsa.record import gates
+    from ailsa.record.fsutil import sha256_bytes
+    from ailsa.record.resolve import current_run_for_tool
+
+    try:
+        ref = current_run_for_tool("lsd run")
+        if ref is None or not gates.frontier_run(ref.run_dir):
+            return None, None, ""
+        run_dir = Path(ref.run_dir)
+    except Exception:
+        return None, None, ""
+    path = str(Path(input_file).resolve())
+    try:
+        sha = sha256_bytes(Path(input_file).read_bytes())
+        approved = gates.approval_for(run_dir, sha)
+    except Exception as exc:
+        gates.warn(run_dir, "gate_error", f"solver gate skipped: {type(exc).__name__}")
+        return None, None, ""
+    if approved is None:
+        gates.refuse(
+            run_dir,
+            gates.GATE_SOLVER_INPUT,
+            "no approval by the devil's advocate for this file content "
+            f"(sha256 {sha[:12]}); send it to `devils-advocate` for review and run the solver "
+            "after its approval; any edit needs a new review",
+            lsd_sha256=sha,
+            path=path,
+            purpose=purpose,
+        )
+    return run_dir, sha, path
+
+
+def _solver_gate_after(
+    run_dir: Path, sha: str, path: str, purpose: str, record: object | None
+) -> None:
+    """Close the hash race: the registered content must be the approved content."""
+    from ailsa.record import gates
+
+    registered = getattr(record, "lsd_sha256", None) if record is not None else None
+    if registered is not None and registered != sha:
+        gates.refuse(
+            run_dir,
+            gates.GATE_SOLVER_INPUT,
+            f"the file changed after the approval check (sha256 {sha[:12]} vs "
+            f"{str(registered)[:12]}); request a new review",
+            lsd_sha256=sha,
+            path=path,
+            purpose=purpose,
+        )
+    gates.record_decision(
+        run_dir,
+        gates.GATE_SOLVER_INPUT,
+        "passed",
+        lsd_sha256=sha,
+        path=path,
+        purpose=purpose,
+        iteration=getattr(record, "iteration", None) if record is not None else None,
+    )
+
+
 @lsd.command("run")
 @click.argument("input_file", type=click.Path(exists=True))
 @click.option(
@@ -269,7 +335,10 @@ def lsd_run(
         click.echo("Error: LSD is not installed or not in PATH", err=True)
         raise SystemExit(1)
 
+    gate_run, gate_sha, gate_path = _solver_gate(input_file, purpose)
     record, _run = _begin_record(input_file, purpose, parent, timeout, host, output_dir)
+    if gate_run is not None and gate_sha is not None:
+        _solver_gate_after(gate_run, gate_sha, gate_path, purpose, record)
 
     runner: LSDRunner | None = None
     if host is not None:

@@ -123,7 +123,9 @@ def test_hash_race_refused(env: tuple[Path, Path], monkeypatch: pytest.MonkeyPat
     res = _run("compound.lsd")
     assert res.exit_code == 3
     assert "the file changed after the approval check" in res.output
-    assert _events(run_dir, "solver.started") == []
+    # the record opens before the check; the solver process itself never ran
+    assert _events(run_dir, "solver.finished") == []
+    assert not (it / "compound.sol").exists()
 
 
 def test_host_path_refused_before_ssh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
