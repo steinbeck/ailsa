@@ -344,6 +344,89 @@ def test_shiftpred_accurate_without_torch_is_a_warning(
     assert code == 0
 
 
+class _FakeAccurate:
+    """Stands in for the accurate-tier predictor; the fast tier stays real."""
+
+    def __init__(self, mode: str) -> None:
+        self.mode = mode
+
+    def predict_from_smiles(self, smiles: str) -> object:
+        from ailsa.prediction import shiftpred_backend as sb
+
+        if self.mode == "raise":
+            raise sb.ShiftpredUnavailable("accurate tier broken\nFix: reinstall")
+        return object()
+
+
+def _fake_accurate(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
+    import types
+
+    from ailsa.prediction import shiftpred_backend as sb
+
+    real = sb.ShiftpredPredictor
+    monkeypatch.setitem(sys.modules, "torch", types.ModuleType("torch"))
+    monkeypatch.setattr(
+        sb,
+        "ShiftpredPredictor",
+        lambda tier, *a, **k: _FakeAccurate(mode) if tier == "accurate" else real(tier, *a, **k),
+    )
+
+
+@requires_shiftpred
+def test_require_accurate_without_torch_fails(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "torch", None)
+    items, code = readiness.run_checks(require_accurate=True)
+    by_id = {i.id: i for i in items}
+    assert readiness.exit_code(items, False) == 1
+    item = by_id["shiftpred-accurate"]
+    assert item.required and item.status == "fail" and item.fix and item.detail
+    assert code is False
+
+
+@requires_shiftpred
+def test_require_accurate_predicts_is_ok(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_accurate(monkeypatch, "ok")
+    items, _ = readiness.run_checks(require_accurate=True)
+    by_id = {i.id: i for i in items}
+    assert by_id["shiftpred-accurate"].required
+    assert by_id["shiftpred-accurate"].status == "ok"
+    assert readiness.exit_code(items, False) == 0
+
+
+@requires_shiftpred
+def test_require_accurate_unavailable_fails(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_accurate(monkeypatch, "raise")
+    items, _ = readiness.run_checks(require_accurate=True)
+    by_id = {i.id: i for i in items}
+    assert by_id["shiftpred-accurate"].status == "fail" and by_id["shiftpred-accurate"].required
+    assert readiness.exit_code(items, False) == 1
+
+
+@requires_shiftpred
+def test_plain_check_keeps_the_accurate_warning(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_accurate(monkeypatch, "raise")
+    items, _ = readiness.run_checks()
+    by_id = {i.id: i for i in items}
+    assert by_id["shiftpred-accurate"].status == "warn"
+    assert not by_id["shiftpred-accurate"].required
+    assert readiness.exit_code(items, False) == 0
+
+
+@requires_shiftpred
+def test_cli_require_accurate_flag(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json
+
+    monkeypatch.setitem(sys.modules, "torch", None)
+    result = _invoke("--require-accurate", "--format", "json")
+    assert result.exit_code == 1
+    item = next(c for c in json.loads(result.output)["checks"] if c["id"] == "shiftpred-accurate")
+    assert item["required"] is True and item["status"] == "fail" and item["fix"]
+    plain = _invoke("--format", "json")
+    assert plain.exit_code == 0
+    warn = next(c for c in json.loads(plain.output)["checks"] if c["id"] == "shiftpred-accurate")
+    assert warn["status"] == "warn"
+
+
 def test_probe_error_gives_exit_2(env: _Env, monkeypatch: pytest.MonkeyPatch) -> None:
     def boom() -> dict:
         raise RuntimeError("kaputt")

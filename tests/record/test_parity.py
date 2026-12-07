@@ -212,14 +212,36 @@ def test_compare_exit_codes(field: str, value: Any) -> None:
     assert parity.result_exit_code(waived, None) == 0
 
 
+def _fake_accurate(monkeypatch: pytest.MonkeyPatch, *, fail: bool = False) -> None:
+    from ailsa.prediction import shiftpred_backend as sb
+
+    real = sb.ShiftpredPredictor
+
+    class Fake:
+        def predict_from_smiles(self, smiles: str) -> object:
+            if fail:
+                raise sb.ShiftpredUnavailable("accurate tier broken")
+            return object()
+
+    monkeypatch.setattr(
+        sb,
+        "ShiftpredPredictor",
+        lambda tier, *a, **k: Fake() if tier == "accurate" else real(tier, *a, **k),
+    )
+
+
 @requires_shiftpred
 
 
-def test_prediction_fingerprint_fields(tmp_path: Path, shims: dict[str, str]) -> None:
+def test_prediction_fingerprint_fields(
+    tmp_path: Path, shims: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_accurate(monkeypatch)
     fp = parity.fingerprint(database=_make_db(tmp_path / "p.db"), **shims)
     assert fp["libraries"]["shiftpred"] == "1.2.0"
-    assert fp["libraries"]["torch"] is None  # torch stays out of the pinned envs
     pred = fp["prediction"]
+    assert pred["accurate_loads"] is True
+    assert pred["torch_version"] == fp["libraries"]["torch"]
     assert pred["default_backend"] == "shiftpred-fast"
     assert pred["tier"] == "fast"
     assert pred["shiftpred_version"] == "1.2.0"
@@ -241,6 +263,36 @@ def test_prediction_section_fails_soft_without_shiftpred(
     fp = parity.fingerprint(database=_make_db(tmp_path / "q.db"), **shims)
     assert "error" in fp["prediction"]
     assert parity.probe_errors(fp, "local")  # reported, never read as equal
+
+
+@requires_shiftpred
+
+
+def test_accurate_tier_failure_is_a_probe_error(
+    tmp_path: Path, shims: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_accurate(monkeypatch, fail=True)
+    fp = parity.fingerprint(database=_make_db(tmp_path / "r.db"), **shims)
+    assert "error" in fp["prediction"]
+    errors = parity.probe_errors(fp, "local")
+    assert errors
+    assert parity.result_exit_code([], "; ".join(errors)) == 2
+
+
+def test_torch_build_label_is_info_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib.metadata as md
+
+    real = md.version
+    monkeypatch.setattr(md, "version", lambda n: "2.15.0+cpu" if n == "torch" else real(n))
+    assert parity._library_versions()["torch"] == "2.15.0"
+    assert parity._torch_build() == "2.15.0+cpu"
+    a = _fp(**{"libraries.torch": "2.15.0", "prediction.torch_version": "2.15.0"})
+    b = _fp(**{"libraries.torch": "2.15.0", "prediction.torch_version": "2.15.0"})
+    a["host"]["torch_build"] = "2.15.0"
+    b["host"]["torch_build"] = "2.15.0+cpu"
+    diffs = parity.compare(a, b)
+    assert _fails(diffs) == []
+    assert [d.field for d in diffs if d.severity == "INFO"] == ["host.torch_build"]
 
 
 def test_model_checksum_difference_fails() -> None:
