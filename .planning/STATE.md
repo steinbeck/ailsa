@@ -29,27 +29,43 @@ Phase: 109
 Plan: Not started
 Status: Ready to plan
 
-**Resume here (2026-12-07 ~15:30) — Phase 108.2 COMPLETE (verification passed 5/5):**
+**Hier weitermachen (2026-12-07, ~16:00) — Phase 108.2 ABGESCHLOSSEN (Verifikation bestanden, 5/5), alles gepusht:**
 
-- COCONUT part of the reference DB rebuilt from the COCONUT 2.0 December 2026 dump (sha256 0eca8a22…): 21,078 entries
-  removed (14,143 flagged in the Steinbeck-Lab/coconut issues #878/#880/#428/#759/#881 tiers 1+2a/#882; 6,935 damaged
-  structures only), 1,080,183 kept; sibling policy D-17 `remove-all` (owner rejected organism+citation as NP evidence).
-  shiftpred 1.2.0 accurate shifts recomputed on Sheldon; v6 live on Sheldon and vitus (md5 20cd7ded…; old files kept).
-- Published (owner, 2026-12-07): figshare 31073554 **version 6** (file 72320854, zip md5 d13ad76a…, now `DATABASE_URL`)
-  and Zenodo shift dataset **version 2.0** doi:10.5281/zenodo.24927199 (concept DOI 10.5281/zenodo.24872451, used in all
-  texts; 11 files incl. the removal list; wording CC0 as stated on the COCONUT download page). API checks and a real
-  download verified.
-- Credit rule (owner, 2026-12-07): COCONUT is cited ONLY with the NAR paper (Chandrasekhar et al., Nucleic Acids Res. 53,
-  D634 (2025), doi:10.1093/nar/gkae1063); the old Sorokina publications are never cited (`scripts/coconut_credit.py check`
-  and the outside-face check reject them). History: versions 1–5 used an earlier COCONUT release; versions 1–4 the
-  predicted shifts published by J.-M. Nuzillard.
-- Results (108.2-MEASUREMENT.md): dereplication rank 1 102 → 108 of 234 (6:0, p 0.031); HOSE path 138 vs 135 of 202
-  (p 0.375); detection log-loss +0.0023 (todo filed). Todos for Phase 109: detection log-loss, rank loss while present,
-  revoked answer, DB-path atom-index base.
-- Pushed `28218e58..edd76aff` (owner's yes). Phase-close commits after that are local; push needs the owner's yes.
-- Housekeeping later: Sheldon `/mnt/raid_drive/chris/ailsa-1082/` (work data, ~tens of GB) and the scratch dirs
-  `ailsa-1082-scratch/`, `meta12/`; `~/Dropbox/temp/superseded-1082-pre-review/` (owner may delete).
-- Next: Phase 109 (rework the CASE workflow) → `/gsd-discuss-phase 109`.
+- **Erreicht:** Der COCONUT-Teil der Referenzdatenbank kommt jetzt aus dem COCONUT-2.0-Dump vom Dezember 2026
+  (sha256 0eca8a22…). 21.078 Einträge sind entfernt (14.143 in den Issues von Steinbeck-Lab/coconut als Nicht-Naturstoff
+  markiert: #878, #880, #428, #759, #881 Stufen 1+2a, #882; 6.935 nur wegen beschädigter Struktur), 1.080.183 bleiben.
+  Stereo-Varianten markierter Strukturen fliegen mit (D-17 `remove-all`; Christoph hat „Organismus mit Literaturstelle in
+  COCONUT" als Naturstoff-Beleg verworfen). shiftpred 1.2.0 (genaue Stufe) neu gerechnet; Version 6 live auf Sheldon
+  und vitus (md5 20cd7ded…, alte Dateien behalten).
+- **Veröffentlicht (Christoph, 2026-12-07):** figshare 31073554 **Version 6** (Datei 72320854, Zip-md5 d13ad76a…, jetzt
+  `DATABASE_URL`) und Zenodo-Verschiebungsdatensatz **2.0** doi:10.5281/zenodo.24927199 (11 Dateien inkl.
+  Entfernungsliste; in allen Texten die Konzept-DOI 10.5281/zenodo.24872451; Lizenzwortlaut CC0 laut
+  COCONUT-Downloadseite). API-Prüfung und echter Testdownload bestanden.
+- **Quellenangabe (Christoph, 2026-12-07):** COCONUT wird NUR mit dem NAR-Paper zitiert (Chandrasekhar et al., Nucleic
+  Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063); die alten Sorokina-Publikationen nie mehr
+  (`scripts/coconut_credit.py check` und der Outside-Face-Check lehnen sie ab). Versionsgeschichte: Versionen 1–5 nutzten
+  eine frühere COCONUT-Ausgabe, Versionen 1–4 die von J.-M. Nuzillard veröffentlichten vorhergesagten Verschiebungen.
+- **Ergebnisse** (`108.2-MEASUREMENT.md`): Dereplikation Rang 1 von 102 auf 108 der 234 bewerteten Läufe (6:0,
+  p 0,031); HOSE-Weg 138 gegen 135 von 202 (p 0,375, im Zufall); Detektionsstatistik Log-Loss +0,0023. Todos für
+  Phase 109: Log-Loss, Rangverlust bei vorhandener Antwort, widerrufene Antwort, Atomindex-Basis im DB-Pfad.
+- **Gepusht:** `28218e58..daa2c62d` (beide Male mit Christophs Ja).
+- **Läuft gerade:** nichts (Sheldon, Ponder, Draco für diese Lane leer).
+- **Offen bei Christoph (Aufräumen, kein Zeitdruck):** (1) Auf Sheldon liegen unter `/mnt/raid_drive/chris/ailsa-1082/`
+  79 GB Arbeitsdaten der Phase (Dump-Auszüge, Vorhersageteile, DB-Zwischenstände, Messungen). Die fertigen
+  DB-Versionen, Entfernungslisten und Pakete sind auf Ponder gesichert, die Ergebnisse privat auf vitus. Löschen gibt
+  Platz auf dem geteilten RAID frei, verliert aber die Zwischenstufen (Neuaufbau kostete einige Stunden); Empfehlung:
+  die großen Zwischenstände löschen, Entfernungsliste, Vorhersageteile und finale DBs behalten. Dazu die kleinen
+  Ordner `ailsa-1082-scratch/` und `ailsa-1082/meta12/`. (2) `~/Dropbox/temp/superseded-1082-pre-review/` enthält die
+  überholten Upload-Pakete von vor der Code-Prüfung; kann weg. (3) Weiter zurückgestellt: Passphrase für vitus
+  `~/.ssh/id_ed25519` (das URZ verlangt für Draco Schlüssel mit Passphrase; Phase 108.2 brauchte Draco nicht).
+- **Nächster Schritt:** Phase 109 (CASE-Workflow überarbeiten) mit `/gsd-discuss-phase 109`.
+- **Fallstricke dieser Phase:** Ausführende Subagenten haken Anforderungen in REQUIREMENTS.md vorschnell ab (im Prompt
+  verbieten); Subagenten, die nach dem Bericht „auf eigene Hintergrundarbeit warten", beenden (TaskStop), sonst wachen
+  sie später auf; Sheldon erreicht Ponder direkt nur über `stein@ponder.uni-jena.de`, nicht über den Alias; macOS hat
+  kein `setsid` (nohup nehmen); veröffentlichte Zenodo-/figshare-Einträge immer per API gegenprüfen (Version 2.0 war
+  zuerst ohne die großen Dateien und mit altem Beschreibungstext online); Planungstexte mit dem Wort für den privaten
+  Zugang neutral formulieren; Christophs Regel: keine Behaltensregel vorschlagen, ohne ihm die betroffenen Einträge mit
+  Metadaten zu zeigen.
 
 **Resume here (2026-12-06) — Phase 108.1 COMPLETE (verification passed):**
 
