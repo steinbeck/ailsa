@@ -193,8 +193,8 @@ def canonical_smiles(smiles: str) -> str:
     try:
         from rdkit import Chem, RDLogger
 
-        RDLogger.DisableLog("rdApp.*")
-        return str(Chem.CanonSmiles(text))
+        RDLogger.DisableLog("rdApp.*")  # type: ignore[attr-defined]
+        return str(Chem.CanonSmiles(text))  # type: ignore[no-untyped-call]
     except Exception:
         return text
 

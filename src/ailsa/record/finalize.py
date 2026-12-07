@@ -436,6 +436,7 @@ def finalize_run(
     iterations: list[str] = []
     chosen_id: str | None = None
     top: int | None = None
+    match: dict[str, Any] | None = None
     if ranking_event is not None:
         ranking = check_ranking(events, run, ranking_event)
         pl = _payload(ranking_event)
@@ -458,7 +459,8 @@ def finalize_run(
 
     extra_caveats: list[str] = []
     if outcome in OUTCOMES_NEEDING_CANDIDATE and candidate is not None:
-        extra_caveats = _final_checks(run, ranking_id, candidate, str(match.get("smiles") or ""))
+        smiles = str((match or {}).get("smiles") or "")
+        extra_caveats = _final_checks(run, ranking_id, candidate, smiles)
     caveats = list(caveats or []) + extra_caveats
 
     alts = [parse_alternative(a, top) for a in alternatives or []]
