@@ -41,18 +41,18 @@ Task IDs are filled in by the planner/executor; the requirement-level map from r
 | Requirement | Behavior | Test Type | Automated Command | File Exists | Status |
 |-------------|----------|-----------|-------------------|-------------|--------|
 | FLOW-01 | Gate 1: solver refuses an unapproved or edited LSD file, passes an approved one; untouched outside a run and for non-frontier runs | unit | `pytest tests/test_lsd_run_gate.py -q` | ❌ W0 | ⬜ pending |
-| FLOW-01 | Gate 2: finalize refuses without identity verdict (and coverage PASS when multiplicity-ambiguous); passes with them | unit | `pytest tests/record/test_finalize_gates.py -q` | ❌ W0 | ⬜ pending |
+| FLOW-01 | Gate 2: finalize refuses without identity verdict (and coverage PASS when multiplicity-ambiguous); passes with them | unit | `pytest tests/record/test_finalize_gates.py tests/record/test_run_gate_cmd.py -q` (plan 09) | ❌ W0 | ⬜ pending |
 | FLOW-01 | Gate 3: coordinator refused for pick / lsd run / lsd rank; specialists and unattributed callers pass | unit | `pytest tests/record/test_gate_coordinator.py -q` | ❌ W0 | ⬜ pending |
 | FLOW-01 | Gate infrastructure error fails open with a warning (no stall) | unit | `pytest tests/record/test_gates.py -q` | ❌ W0 | ⬜ pending |
 | FLOW-01 | `gate.result` / `validation.result` events written, folded, rendered; mechanics `channels`/`gates` blocks and `--flow` criteria; refusal not counted as unusable | unit | `pytest tests/record/test_mechanics.py -k "flow or gate or channel" -q` | extend | ⬜ pending |
 | FLOW-01 | `ailsa lsd validate --approve` writes the approval (DA only) | unit | `pytest tests/test_lsd_validate.py -k approve -q` | extend | ⬜ pending |
-| FLOW-01 | Skill texts: no TeamCreate/Task tools, named Agent spawns, SendMessage in specialist tools, DA replies to engineer and copies coordinator | grep-contract | `pytest tests/test_skill_frontier_record.py tests/test_skill_frontier.py -q` | rewrite | ⬜ pending |
+| FLOW-01 | Skill texts: no TeamCreate/Task tools, named Agent spawns, SendMessage in specialist tools, DA replies to engineer and copies coordinator | grep-contract | `pytest tests/test_skill_frontier_record.py tests/test_skill_frontier.py tests/test_skill_flow.py -q` (plans 12, 15, 17, 18) | rewrite | ⬜ pending |
 | FLOW-01 | Hash manifest regenerated with every skill text change | guard | `pytest tests/test_skill_files_unchanged.py -q` | ✅ | ⬜ pending |
-| FLOW-02 | Rank-1/rank-2 margin block in both ranking JSONs and the recorded ranking | unit | `pytest tests/test_ranking_posterior.py tests/record/test_rankrec.py -k margin -q` | extend | ⬜ pending |
+| FLOW-02 | Rank-1/rank-2 margin block in both ranking JSONs and the recorded ranking | unit | `pytest tests/test_ranking_margin.py tests/record/test_ranking_artefact.py -q` (plan 02) | ❌ W0 | ⬜ pending |
 | FLOW-02 | `ailsa check --require-accurate` fails without a loadable accurate tier | unit | `pytest tests/test_cli_check.py -k accurate -q` | extend | ⬜ pending |
 | FLOW-02 | Parity fingerprint reports the accurate tier | unit | `pytest tests/record/test_parity.py -k accurate -q` | extend | ⬜ pending |
-| FLOW-02 | Atom-index invariant: every COCONUT shift row points at a carbon of the stored SMILES with the stored H count | unit | `pytest tests/test_database.py tests/test_fragment_extractor.py -k atom_index -q` | ❌ W0 | ⬜ pending |
-| FLOW-02 | Detection "no data" branch present in skill text | grep-contract | `pytest tests/test_skill_frontier_record.py -q` | add | ⬜ pending |
+| FLOW-02 | Atom-index invariant: every COCONUT shift row points at a carbon of the stored SMILES with the stored H count | unit | `pytest tests/test_atom_index_base.py -q` (plan 04) | ❌ W0 | ⬜ pending |
+| FLOW-02 | Detection "no data" branch present in skill text | grep-contract | `pytest tests/test_skill_flow.py -q` (plans 07, 10, 12-18) | ❌ W0 | ⬜ pending |
 | FLOW-03 | Every kept rule has a failure sentence; removal list present; loss audit clean | script check | `python scripts/skill_rule_inventory.py …` (outputs outside the repo) | exists (106) | ⬜ pending |
 | FLOW-03 | Skill lint and answer scan stay green | lint | `pytest tests/test_skill_frontier.py tests/test_skill_answer_scan.py -q` | ✅ | ⬜ pending |
 | Folded | Team driver WR-01..WR-06 fixed test-first | unit | `pytest tests/test_team_driver.py -q` | extend | ⬜ pending |

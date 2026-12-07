@@ -700,7 +700,65 @@ Plans:
   2. The skill's use of statistical detection and fragment search matches what Phase 108 delivered.
   3. Every rule kept from the old skill states the failure it prevents in one sentence; rules without evidence are removed or marked for measurement.
 
-**Plans**: TBD
+**Plans**: 21 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 109-01-PLAN.md — gate core (`gates.py`: frontier switch, caller role, approval and verdict lookups, fail open, exit 3); coordinator gate and alternate solver entries at the dispatcher; gate lines in the progress log
+- [ ] 109-02-PLAN.md — rank-1/rank-2 margin in both ranking outputs and the recorded ranking
+- [ ] 109-03-PLAN.md — `ailsa check --require-accurate`, parity proves the accurate tier loads; torch 2.15.0 on vitus and Sheldon; cross-host agreement; BENCHMARK.md
+- [ ] 109-04-PLAN.md — COCONUT atom-index base converted at read time (invariant test); fragment DB measured with a positive control; rebuild started on Sheldon if damaged
+- [ ] 109-05-PLAN.md — team driver findings WR-01..WR-06 and stop wait, test first; runner fence names gate refusals
+- [ ] 109-06-PLAN.md — private, seeded test-set draw outside the evaluation sample (3 spike, 1 small, 4 large, 1 smoke)
+- [ ] 109-07-PLAN.md — rule inventory method and tooling; diagnostic file group through the evidence rule; skill 0.3.0
+
+**Wave 2**
+
+- [ ] 109-08-PLAN.md — solver gate in `ailsa lsd run`; `ailsa lsd validate --approve` records the devil's advocate's content-bound approval
+- [ ] 109-09-PLAN.md — final-checks gate in `ailsa run finalize`; `ailsa run gate identity|coverage`; silent-DA rule with evidence and caveat
+- [ ] 109-10-PLAN.md — LSD references: fragment search as delivered (failure branch), accurate-tier ranking, review step; evidence rule
+
+**Wave 3**
+
+- [ ] 109-11-PLAN.md — mechanics: channels, gate decisions, `--flow` criteria; gates in docs/RUN-RECORD.md
+- [ ] 109-12-PLAN.md — coordinator command on the Phase 107 route: named spawns, two direct channels, gates, accurate-tier prerequisite, Margin field; evidence rule
+
+**Wave 4**
+
+- [ ] 109-13-PLAN.md — coordinator gates, loop patterns and record notes: verdict recording, silent DA, 4-ppm trigger removed, review-loop pattern; evidence rule
+
+**Wave 5**
+
+- [ ] 109-14-PLAN.md — run loop without task tools or verdict relay; accurate-tier ranking directive; review-loop advisory; evidence rule
+
+**Wave 6**
+
+- [ ] 109-15-PLAN.md — LSD engineer and devil's advocate: direct review loop with recorded approval, G-IDENT recording, re-analysis channel; evidence rule
+
+**Wave 7**
+
+- [ ] 109-16-PLAN.md — devil's advocate check references end in a recorded approval; evidence rule
+
+**Wave 8**
+
+- [ ] 109-17-PLAN.md — analyst judges by posterior, margin and support on the accurate tier (MAE tiers removed, near ties reported); chemist follows delivered detection; evidence rule
+
+**Wave 9**
+
+- [ ] 109-18-PLAN.md — remaining commands; loss audit clean; rule inventory complete; skill-wide sweep; docs/SKILLS.md
+
+**Wave 10**
+
+- [ ] 109-19-PLAN.md — Sheldon: code and skill, full suite; fragment DB finished, backed up and installed on both hosts; accurate check and parity without waivers
+
+**Wave 11**
+
+- [ ] 109-20-PLAN.md — smoke run and the single test round (8 runs, team route, 50 % ceiling, Opus), judged by `--gate --flow`; mechanics report
+
+**Wave 12** *(final: owner actions)*
+
+- [ ] 109-21-PLAN.md — folded todos closed; push-range scans; owner decision on the push
 
 #### Phase 110: Comparison run
 
@@ -738,6 +796,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 0/? | Not started | - |
+| 109. Rework the CASE workflow | 0/21 | Planned | - |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
