@@ -83,10 +83,10 @@ BUSY_EXES = frozenset({"ailsa", "LSD", "outlsd"})
 PYTHON_EXE_RE = re.compile(r"^python(\d+(\.\d+)*)?$")
 WRAPPER_EXES = frozenset({"bash", "sh", "dash", "zsh", "tmux", "env", "nice", "timeout"})
 
-FIRST_EVENT_TYPES = ("run.bound", "session.started")
 SNAPSHOT_CAP = 2000
 LAUNCHER_PID_FILE = "launcher.pid"
 META_WAIT_S = 60.0
+PS_FAIL_LIMIT = 20  # consecutive failed ps polls before the driver gives up on a case
 
 ProcTable = dict[int, tuple[int, str]]
 
@@ -149,8 +149,8 @@ class Tmux:
 # --- process seam ----------------------------------------------------------------------------
 
 
-def ps_table() -> ProcTable:
-    """pid -> (ppid, args) of every process; empty when ps fails."""
+def ps_table() -> ProcTable | None:
+    """pid -> (ppid, args) of every process; None when ps fails (no liveness decision then)."""
     try:
         out = subprocess.run(
             ["ps", "-ww", "-A", "-o", "pid=", "-o", "ppid=", "-o", "args="],
@@ -160,7 +160,7 @@ def ps_table() -> ProcTable:
             timeout=15,
         ).stdout
     except (OSError, subprocess.SubprocessError):
-        return {}
+        return None
     table: ProcTable = {}
     for line in out.splitlines():
         parts = line.split(None, 2)
@@ -254,11 +254,24 @@ class _NeverStop:
 # --- run folder reads ------------------------------------------------------------------------
 
 
-def find_run_dir(case_results: Path) -> Path | None:
-    """The newest run folder of this case's own workspace, or None."""
+def _run_names(case_results: Path) -> frozenset[str]:
+    """Names of the run folders already present (an earlier attempt's)."""
+    try:
+        return frozenset(
+            d.name for d in (case_results / "ailsa-runs").iterdir() if d.is_dir()
+        )
+    except OSError:
+        return frozenset()
+
+
+def find_run_dir(case_results: Path, exclude: frozenset[str] = frozenset()) -> Path | None:
+    """The newest run folder of this case's own workspace (not an excluded one), or None."""
     ws = case_results / "ailsa-runs"
     try:
-        cands = [d for d in ws.iterdir() if d.is_dir() and (d / MARKER).exists()]
+        cands = [
+            d for d in ws.iterdir()
+            if d.is_dir() and d.name not in exclude and (d / MARKER).exists()
+        ]
     except OSError:
         return None
     if not cands:
@@ -280,12 +293,22 @@ def _size(path: Path) -> int | None:
         return None
 
 
+def _harness_evidence(event: Mapping[str, Any]) -> bool:
+    """True for an event only the harness can produce: the launcher's own run.bound is not."""
+    kind = event.get("type")
+    if kind == "session.started":
+        return True
+    if kind == "run.bound":
+        return (event.get("payload") or {}).get("via") != "launcher"
+    return False
+
+
 def read_state(run_dir: Path) -> dict[str, Any]:
     """first_event, settled (closed or a valid, non-stale declaration) from the log (no write)."""
     try:
         log = read_events(run_dir)
         events = log["events"]
-        first = any(e.get("type") in FIRST_EVENT_TYPES for e in events)
+        first = any(_harness_evidence(e) for e in events)
         closed = any(e.get("type") == "run.finished" for e in events)
         final = fold(events, log["integrity"]).get("final") or {}
     except Exception:  # noqa: BLE001 - an unreadable log reads as: not settled
@@ -334,7 +357,7 @@ def drive_case(
     cfg: Config,
     *,
     tmux: Any,
-    ps: Callable[[], ProcTable],
+    ps: Callable[[], ProcTable | None],
     signal_fn: Callable[[int, int], None],
     clock: Any,
     stop: Any = None,
@@ -350,7 +373,9 @@ def drive_case(
         result["exit_path"] = "no_start"
         result["ended_utc"] = clock.utc()
         return result
-    state: dict[str, Any] = {"snapshot": {}, "pid": None, "run_dir": None}
+    state: dict[str, Any] = {
+        "snapshot": {}, "pid": None, "run_dir": None, "stale_runs": frozenset(),
+    }
     try:
         _drive(case, cfg, session, result, state, tmux, ps, signal_fn, clock, stop)
     except Exception as exc:  # noqa: BLE001 - a case never takes the batch down
@@ -374,7 +399,48 @@ def _launcher_alive(
     if pid is None or pid not in table:
         return False
     args = table[pid][1]
-    return bool(LAUNCHER_RE.search(args)) and str(case_dir) in args
+    return bool(LAUNCHER_RE.search(args)) and str(case_dir) in _argv(args)
+
+
+def _table(ps: Callable[[], ProcTable | None], clock: Any, tries: int = 3) -> ProcTable | None:
+    """The process table, retried a few times; None when ps keeps failing (no decision)."""
+    for attempt in range(tries):
+        table = ps()
+        if table is not None:
+            return table
+        if attempt < tries - 1:
+            clock.sleep(1)
+    return None
+
+
+def _set_aside_stale(
+    case_results: Path,
+    case_dir: Path,
+    state: dict[str, Any],
+    result: dict[str, Any],
+    ps: Callable[[], ProcTable | None],
+    clock: Any,
+) -> bool:
+    """Keep an earlier attempt out of this one; False when the start must be refused.
+
+    A launcher.pid left by an earlier attempt is moved into ``stale-<UTC>/`` (never deleted)
+    and the run folders already present are remembered, so this attempt adopts neither. A
+    leftover pid that still is this case's live launcher refuses the start.
+    """
+    state["stale_runs"] = _run_names(case_results)
+    pid_file = case_results / LAUNCHER_PID_FILE
+    if not pid_file.exists():
+        return True
+    old_pid = _launcher_pid(case_results)
+    table = _table(ps, clock)
+    if old_pid is not None and table is not None and _launcher_alive(table, old_pid, case_dir):
+        result["error"] = f"stale_attempt: launcher {old_pid} of an earlier attempt still runs"
+        result["exit_path"] = "no_start"
+        return False
+    target = case_results / f"stale-{clock.utc()}"
+    target.mkdir(parents=True, exist_ok=True)
+    pid_file.replace(target / LAUNCHER_PID_FILE)
+    return True
 
 
 def _drive(
@@ -384,7 +450,7 @@ def _drive(
     result: dict[str, Any],
     state: dict[str, Any],
     tmux: Any,
-    ps: Callable[[], ProcTable],
+    ps: Callable[[], ProcTable | None],
     signal_fn: Callable[[int, int], None],
     clock: Any,
     stop: Any,
@@ -394,6 +460,8 @@ def _drive(
     state["case_dir"] = case_dir
     command = shlex.join(["bash", str(cfg.runner), str(case_dir), str(case_results), cfg.mode])
     case_results.mkdir(parents=True, exist_ok=True)
+    if not _set_aside_stale(case_results, case_dir, state, result, ps, clock):
+        return
     tmux.new_session(session, command, cfg.env)
     t0 = clock.monotonic()
     last_progress = t0
@@ -402,6 +470,7 @@ def _drive(
     log_size: int | None = None
     settled = False
     first_seen = False
+    ps_failures = 0
     hard_limit = cfg.time_limit_s + cfg.launcher_wait_s + cfg.exit_grace_s
     while True:
         now = clock.monotonic()
@@ -411,6 +480,15 @@ def _drive(
             _end_sequence(cfg, session, result, state, tmux, ps, signal_fn, clock, term_only=True)
             return
         table = ps()
+        if table is None:  # ps failed: no liveness decision this round
+            ps_failures += 1
+            if ps_failures >= PS_FAIL_LIMIT:
+                result["error"] = result["error"] or "ps failed repeatedly"
+                result["exit_path"] = result["exit_path"] or "no_start"
+                return
+            clock.sleep(cfg.poll_s)
+            continue
+        ps_failures = 0
         if state["pid"] is None:
             cand = _launcher_pid(case_results)
             if cand is not None and _launcher_alive(table, cand, case_dir):
@@ -420,7 +498,7 @@ def _drive(
             result["exit_path"] = result["exit_path"] or (
                 "exit_command" if state.get("exit_sent") else "launcher_ended"
             )
-            late_dir = state["run_dir"] or find_run_dir(case_results)
+            late_dir = state["run_dir"] or find_run_dir(case_results, state["stale_runs"])
             if late_dir is not None:
                 result["run_dir"] = str(late_dir)
             if not first_seen and not (late_dir and read_state(late_dir)["first"]):
@@ -432,12 +510,14 @@ def _drive(
             result["error"] = "session ended before the launcher started"
             return
         if state["run_dir"] is None:
-            state["run_dir"] = find_run_dir(case_results)
+            state["run_dir"] = find_run_dir(case_results, state["stale_runs"])
             if state["run_dir"] is not None:
                 result["run_dir"] = str(state["run_dir"])
         run_dir: Path | None = state["run_dir"]
         if pid is not None:
             snap: dict[int, str] = state["snapshot"]
+            for old_pid in [k for k, a in snap.items() if k not in table or table[k][1] != a]:
+                del snap[old_pid]
             for child in [pid, *descendants(table, pid)]:
                 if len(snap) < SNAPSHOT_CAP:
                     snap[child] = table[child][1]
@@ -505,13 +585,18 @@ def _drive(
 
 
 def _wait_gone(
-    cfg: Config, state: dict[str, Any], ps: Callable[[], ProcTable], clock: Any, seconds: float
+    cfg: Config,
+    state: dict[str, Any],
+    ps: Callable[[], ProcTable | None],
+    clock: Any,
+    seconds: float,
 ) -> bool:
     """Wait up to ``seconds`` for the launcher to end; True when it is gone."""
     step = max(1.0, min(cfg.poll_s, 5.0))
     deadline = clock.monotonic() + seconds
     while True:
-        if not _launcher_alive(ps(), state["pid"], state["case_dir"]):
+        table = ps()
+        if table is not None and not _launcher_alive(table, state["pid"], state["case_dir"]):
             return True
         if clock.monotonic() >= deadline:
             return False
@@ -524,7 +609,7 @@ def _end_sequence(
     result: dict[str, Any],
     state: dict[str, Any],
     tmux: Any,
-    ps: Callable[[], ProcTable],
+    ps: Callable[[], ProcTable | None],
     signal_fn: Callable[[int, int], None],
     clock: Any,
     *,
@@ -532,7 +617,13 @@ def _end_sequence(
 ) -> None:
     """End the launcher: /exit, a second /exit, SIGTERM, SIGKILL; each step is recorded."""
     pid = state["pid"]
-    if pid is None or not _launcher_alive(ps(), pid, state["case_dir"]):
+    if pid is None:
+        result["exit_path"] = result["exit_path"] or "launcher_ended"
+        return
+    table = _table(ps, clock)
+    if table is None:  # ps keeps failing: no decision, no signal
+        return
+    if not _launcher_alive(table, pid, state["case_dir"]):
         result["exit_path"] = result["exit_path"] or "launcher_ended"
         return
     if not term_only:
@@ -545,12 +636,14 @@ def _end_sequence(
             if _wait_gone(cfg, state, ps, clock, wait):
                 return
     # Re-validate right before every signal: the pid must still be this case's launcher.
-    if _launcher_alive(ps(), pid, state["case_dir"]):
+    table = _table(ps, clock)
+    if table is not None and _launcher_alive(table, pid, state["case_dir"]):
         signal_fn(pid, signal.SIGTERM)
         result["exit_path"] = "sigterm"
         if _wait_gone(cfg, state, ps, clock, cfg.term_grace_s):
             return
-    if _launcher_alive(ps(), pid, state["case_dir"]):
+    table = _table(ps, clock)
+    if table is not None and _launcher_alive(table, pid, state["case_dir"]):
         signal_fn(pid, signal.SIGKILL)
         result["exit_path"] = "sigkill"
         _wait_gone(cfg, state, ps, clock, 10)
@@ -563,7 +656,7 @@ def _finish(
     result: dict[str, Any],
     state: dict[str, Any],
     tmux: Any,
-    ps: Callable[[], ProcTable],
+    ps: Callable[[], ProcTable | None],
     signal_fn: Callable[[int, int], None],
     clock: Any,
 ) -> None:
@@ -597,7 +690,7 @@ def sweep_run(
     snapshot: Mapping[int, str],
     launcher_pid: int | None,
     *,
-    ps: Callable[[], ProcTable],
+    ps: Callable[[], ProcTable | None],
     signal_fn: Callable[[int, int], None],
     clock: Any = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -610,8 +703,10 @@ def sweep_run(
     clock = clock or Clock()
     own = os.getpid()
 
-    def candidates() -> dict[int, str]:
-        table = ps()
+    def candidates() -> dict[int, str] | None:
+        table = _table(ps, clock)
+        if table is None:
+            return None
         found = {
             pid: table[pid][1]
             for pid, args in snapshot.items()
@@ -624,7 +719,7 @@ def sweep_run(
                     found[pid] = args
         return found
 
-    leftover_map = candidates()
+    leftover_map = candidates() or {}
     leftover = [{"pid": p, "args": a} for p, a in sorted(leftover_map.items())]
     killed: list[dict[str, Any]] = []
     for pid, args in sorted(leftover_map.items()):
@@ -632,7 +727,7 @@ def sweep_run(
         killed.append({"pid": pid, "args": args, "signal": "SIGTERM"})
     if leftover_map:
         clock.sleep(2)
-        survivors = candidates()
+        survivors = candidates() or {}
         for entry in killed:
             if survivors.get(entry["pid"]) == entry["args"]:
                 signal_fn(entry["pid"], signal.SIGKILL)
