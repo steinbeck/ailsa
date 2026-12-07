@@ -67,7 +67,9 @@ Not in this phase: the measurement of the reworked skill on the 25-dataset evalu
   carries a caveat on the result, and the mechanics report counts such cases (warning, not a gate
   failure). So a run never stalls on a silent DA, and the review can only fail to happen, never be
   skipped. (The identity review itself stays advisory: a flagged verdict never blocks, it adds a
-  caveat.)
+  caveat.) Clarification after plan checking (same purpose, closes a stall path): if the DA replies
+  but does not record its verdict, the coordinator asks once more naming the exact command; two
+  DA replies without a recorded verdict also count as evidence for "unavailable".
 
 ### Old rules (owner, 2026-12-07) — FLOW-03
 - **D-05:** Evidence standard for keeping a rule: **observed or compelling**. Either the failure it
