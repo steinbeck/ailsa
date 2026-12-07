@@ -8,7 +8,7 @@ which measurement supports it.
 Applies to: ailsa (frontier skill).
 
 - The database credit names the COCONUT 2.0 December 2026 release as the structure source
-  (database versions 1–5 used COCONUT v5); the compound and statistics counts follow database
+  (database versions 1–5 used an earlier COCONUT release); the compound and statistics counts follow database
   version 6. No behaviour, threshold or workflow change.
 
 ## 0.2.2
@@ -19,8 +19,8 @@ Applies to: ailsa (frontier skill).
   stay as fields. The analyst text explains posterior, log_evidence, sigma, status and support;
   a flag never discards a candidate.
 - `/ailsa:predict` describes shiftpred and its backends; `/ailsa:dereplicate` describes tie groups.
-- The database credit names shiftpred 1.2.0 as the source of the COCONUT 13C shifts and COCONUT v5
-  (M. Sorokina, C. Steinbeck, doi:10.5281/zenodo.5336220) as the source of the structures.
+- The database credit names shiftpred 1.2.0 as the source of the COCONUT 13C shifts and an earlier COCONUT
+  release as the source of the structures.
 - Thresholds and quality tiers are unchanged; Phase 109 re-checks them against this phase's measurement.
 
 ## 0.2.1

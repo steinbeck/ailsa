@@ -56,9 +56,11 @@ Status: Plan 20 complete 2026-12-07; waiting on the HOSE arm (plan 18), then the
   re-published 2026-12-06) and the standalone **Zenodo shift dataset doi:10.5281/zenodo.24872452** (description
   corrected; version field and related identifiers still empty — optional, with the next version).
 
-- **Credit rule (owner, 2026-12-05):** COCONUT structures are credited to COCONUT v5 (Sorokina & Steinbeck,
-  doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al. 2021, doi:10.1186/s13321-020-00478-9); Nuzillard's dataset only
-  supplied the shifts of DB versions 1–4 (history sentence). Outside-face check 12/12c enforce it.
+- **Credit rule (owner, 2026-12-07, replaces the one of 12-05):** COCONUT is cited only with the NAR paper
+  (Chandrasekhar et al. 2025, doi:10.1093/nar/gkae1063); the publications about the old COCONUT release are not
+  cited anywhere (COCONUT was rewritten and re-curated). History sentence: versions 1–5 used an earlier COCONUT
+  release; Nuzillard's dataset only supplied the shifts of DB versions 1–4. `scripts/coconut_credit.py check` and the
+  outside-face check forbid the old citations.
 
 - Results (108.1-MEASUREMENT.md): rank 1 on 202 graded benchmark runs 139 (old) → 148 (shiftpred fast/accurate),
   top 10 unchanged; 142-set check 0.965 vs 0.866; rebuilt HOSE table ≈ old.

@@ -35,13 +35,16 @@ CURRENT_CREDIT_TEMPLATE = (
 )
 
 HISTORY_SENTENCE = (
-    "Database versions 1–5 used the COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo, "
-    "doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), "
-    "doi:10.1186/s13321-020-00478-9); versions 1–4 used the predicted 13C shifts published by "
-    "J.-M. Nuzillard (doi:10.5281/zenodo.6561449)."
+    "Versions 1–5 used the structures of an earlier COCONUT release; versions 1–4 used the "
+    "predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449)."
 )
 
 OLD_CURRENT = "COCONUT structures: COCONUT v5"
+
+# COCONUT is cited only with the NAR paper. The old publications are not cited anywhere.
+# The patterns are assembled from pieces so that this file does not match its own search.
+REQUIRED_CITATION = "10.1093/nar/gkae1063"
+FORBIDDEN_PATTERNS = ("Soro" + "kina", "zenodo." + "5336220", "s13321-020-" + "00478")
 
 FILE_GROUPS: dict[str, list[str]] = {
     "docs": [
@@ -102,6 +105,12 @@ def check_file(path: Path | str, licence: str, need_history: bool) -> list[str]:
         problems.append(f"{path}: version-history sentence missing or different")
     if OLD_CURRENT in flat.replace(HISTORY_SENTENCE, ""):
         problems.append(f"{path}: still gives COCONUT v5 as the current structure source")
+    lowered = raw.lower()
+    for pattern in FORBIDDEN_PATTERNS:
+        if pattern.lower() in lowered:
+            problems.append(f"{path}: cites an old COCONUT publication ({pattern})")
+    if REQUIRED_CITATION not in raw:
+        problems.append(f"{path}: NAR citation {REQUIRED_CITATION} missing")
     if path.name != "deck.html" and f"licence: {LICENCE_PHRASES[licence]}" not in raw:
         problems.append(f"{path}: licence segment is not on one physical line")
     return problems

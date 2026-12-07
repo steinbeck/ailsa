@@ -13,6 +13,9 @@ cc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cc)
 
 
+OLD_PUBLICATIONS = ("Soro" + "kina", "zenodo." + "5336220", "s13321-020-" + "00478")
+
+
 def _good(licence: str = "cc0") -> str:
     return f"Intro.\n\n{cc.current_credit(licence)}\n\n{cc.HISTORY_SENTENCE}\n"
 
@@ -28,8 +31,11 @@ def test_current_credit_literal_essentials():
         assert ("https://coconut.s3.uni-jena.de/prod/downloads/2026-12/"
                 "coconut-dump-12-2026.sql") in text
         assert "shiftpred 1.2.0" in text and "not measured" in text
-    assert "doi:10.5281/zenodo.5336220" in cc.HISTORY_SENTENCE
+    assert "earlier COCONUT release" in cc.HISTORY_SENTENCE
     assert "doi:10.5281/zenodo.6561449" in cc.HISTORY_SENTENCE
+    for old in OLD_PUBLICATIONS:
+        assert old.lower() not in cc.HISTORY_SENTENCE.lower()
+        assert old.lower() not in cc.current_credit("cc0").lower()
 
 
 def test_current_credit_formats():
@@ -64,6 +70,15 @@ def test_check_passes_and_fails(tmp_path):
     old = tmp_path / "old.md"
     old.write_text(_good() + "\nCOCONUT structures: COCONUT v5 (x).\n")
     assert any("COCONUT v5" in p for p in cc.check_file(old, "cc0", True))
+
+    for old in OLD_PUBLICATIONS:
+        cited = tmp_path / "cited.md"
+        cited.write_text(_good() + f"\nSee {old.upper()}.\n")
+        assert any("old COCONUT publication" in p for p in cc.check_file(cited, "cc0", True))
+
+    no_nar = tmp_path / "nonar.md"
+    no_nar.write_text(cc.HISTORY_SENTENCE + "\n")
+    assert any("NAR citation" in p for p in cc.check_file(no_nar, "cc0", True))
 
     wrapped = tmp_path / "wrapped.md"
     wrapped.write_text(_good().replace("licence: CC0", "licence:\n  CC0"))

@@ -342,8 +342,10 @@ problems = []
 if "AILSA" not in a.get("title", ""):
     problems.append(f"title lacks AILSA: {a.get('title')!r}")
 desc = a.get("description", "")
-if "10.5281/zenodo.5336220" not in desc:
-    problems.append("description lacks the COCONUT v5 structure-source DOI 10.5281/zenodo.5336220")
+# 2026-12-07 (owner): the old COCONUT publications are no longer cited; COCONUT is cited only
+# with the NAR paper. Check 7 no longer requires 10.5281/zenodo.5336220. The patterns are
+# assembled from pieces so this script does not match its own search.
+OLD_PUBS = ("Soro" + "kina", "zenodo." + "5336220", "s13321-020-" + "00478")
 # 2026-12 (Phase 108.2): from database version 6 on, the description carries the COCONUT 2.0 credit.
 try:
     ver = int(str(a.get("version", 0)).split(".")[0])
@@ -351,6 +353,12 @@ except ValueError:
     ver = 0
 if ver >= 6 and ("10.1093/nar/gkae1063" not in desc or "December 2026" not in desc):
     problems.append("description (version >= 6) lacks the COCONUT 2.0 credit (gkae1063, December 2026)")
+# The published record is still version 5 until the owner publishes version 6; from version 6 on
+# its text must not cite the old publications.
+if ver >= 6:
+    for old in OLD_PUBS:
+        if old.lower() in desc.lower():
+            problems.append(f"description (version >= 6) cites an old COCONUT publication ({old})")
 if "structures: from J.-M. Nuzillard" in desc:
     problems.append("description still credits the COCONUT structures to J.-M. Nuzillard")
 files = a.get("files") or []
@@ -505,12 +513,22 @@ D17_FILES=(
 )
 # 2026-12 (Phase 108.2): the current structure source is COCONUT 2.0 (December 2026 release,
 # 10.1093/nar/gkae1063); 10.5281/zenodo.5336220 stays valid through the version-history sentence.
+# 2026-12-07 (owner): inverted. The old COCONUT publications must not be cited in these files;
+# the NAR paper (gkae1063) is required instead.
+OLD_PUB_RE='Soro''kina|zenodo\.53''36220|s13321-020-''00478'
 M=""
 for f in "${D17_FILES[@]}"; do
-  c="$(grep -c -F '10.5281/zenodo.5336220' "$f" 2>/dev/null || true)"
+  c="$(grep -c -i -E "$OLD_PUB_RE" "$f" 2>/dev/null || true)"
+  [ "${c:-0}" -eq 0 ] || M="$M $f"
+done
+if [ -n "$M" ]; then fail "12 old COCONUT publication still cited in:$M"; else pass "12 no old COCONUT publication cited in any of the ${#D17_FILES[@]} files that describe the reference DB"; fi
+
+M=""
+for f in "${D17_FILES[@]}"; do
+  c="$(grep -c -F 'gkae1063' "$f" 2>/dev/null || true)"
   [ "${c:-0}" -ge 1 ] || M="$M $f"
 done
-if [ -n "$M" ]; then fail "12 COCONUT v5 structure-source DOI 10.5281/zenodo.5336220 missing in:$M"; else pass "12 COCONUT v5 structure-source DOI 10.5281/zenodo.5336220 in all ${#D17_FILES[@]} files that describe the reference DB"; fi
+if [ -n "$M" ]; then fail "12a NAR paper (gkae1063) missing in:$M"; else pass "12a NAR paper (gkae1063) cited in all ${#D17_FILES[@]} files that describe the reference DB"; fi
 
 # 12b. every file that describes the reference DB names shiftpred (source of the COCONUT shifts).
 M=""

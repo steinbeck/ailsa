@@ -20,7 +20,7 @@ METADATA = {
 
 Contents: 1,113,527 compounds (COCONUT: 1,080,183 natural products, 1,075,213 of them with predicted 13C shifts; NMRShiftDB: 33,344 compounds with experimental 13C shifts), 100,153 unique molecular formulas, 8.0 million HOSE-code statistics. One file serves both dereplication and 13C prediction.
 
-Data source: the 13C shifts of the COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Database versions 1–5 used the COCONUT v5 structures (M. Sorokina, C. Steinbeck, Zenodo, doi:10.5281/zenodo.5336220, CC BY 4.0; Sorokina et al., J. Cheminform. 13, 2 (2021), doi:10.1186/s13321-020-00478-9); versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449).
+Data source: the 13C shifts of the COCONUT natural products are predicted, not measured; the 33,344 NMRShiftDB compounds carry experimental 13C shifts. COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Versions 1–5 used the structures of an earlier COCONUT release; versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449).
 
 Usage: install AILSA (https://github.com/steinbeck/ailsa), run "ailsa database download" - it fetches this file and installs it as data/reference/ailsa-derep.db - and check it with "ailsa database info". Source code and documentation: https://github.com/steinbeck/ailsa.
 
@@ -32,8 +32,6 @@ Version 4 (December 2026, described here because the version 4 text did not ment
 """,
     "references": [
         "https://doi.org/10.1093/nar/gkae1063",
-        "https://doi.org/10.5281/zenodo.5336220",
-        "https://doi.org/10.1186/s13321-020-00478-9",
         "https://github.com/steinbeck/shiftpred",
         "https://doi.org/10.5281/zenodo.24872452",  # shift dataset version 1 (history)
         "https://doi.org/ZENODO_SHIFT_DOI_V2",  # replace with the published version-2.0 DOI
