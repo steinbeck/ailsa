@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-07T10:16:36.891Z"
+last_updated: "2026-12-07T11:36:12.606Z"
 last_activity: 2026-12-07
 progress:
   total_phases: 13
   completed_phases: 8
   total_plans: 122
-  completed_plans: 120
+  completed_plans: 121
   percent: 62
 ---
 
@@ -25,8 +25,8 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108.2 (fresh-coconut-export-as-structure-source) — EXECUTING
-Plan: 18 (waits on the HOSE arm) and 19 (owner wave) of 20 open
-Status: Plan 20 complete 2026-12-07; waiting on the HOSE arm (plan 18), then the owner wave (plan 19)
+Plan: 19 (owner wave) of 20 open; plan 18 done 2026-12-07 (HOSE arm graded: rank 1 138 vs 135 of 202, p 0.375)
+Status: Ready for the owner wave (plan 19)
 
 **Resume here (2026-12-07 ~12:00) — Phase 108.2, plans 01–17 and 20 done:**
 
@@ -36,6 +36,7 @@ Status: Plan 20 complete 2026-12-07; waiting on the HOSE arm (plan 18), then the
   `~/Dropbox/temp/superseded-1082-pre-review/`); measurements redone (all graded figures unchanged; hose_stats bit-identical,
   so the HOSE arm stays valid); parity exit 0 without waivers; Sheldon heads = local HEAD after the closing docs commit.
   Nothing uploaded or pushed. Private evidence: `~/Dropbox/develop/data/nmrdata/coconut-1082/r2/`.
+
 - Earlier: plans 01–17 (SUMMARYs), gate passed, code review `108.2-REVIEW.md`
   (2 critical, 9 warnings) fixed in `9ee7421e..8a0c59b2` (`108.2-REVIEW-FIX.md`), todo for the DB-path atom-index base.
 
@@ -1479,7 +1480,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-07T10:16:36.882Z
+Last session: 2026-12-07T11:36:12.597Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
