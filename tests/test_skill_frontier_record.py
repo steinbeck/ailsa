@@ -1,7 +1,7 @@
 """Grep-contract tests for how the frontier coordinator and its agents write the run record.
 
 They pin the coordinator text (src/ailsa/skills/ailsa/commands/case.md): the record is created
-first, before any team, task or spawn; every spawn prompt carries the absolute work folder; prose
+first, before any spawn or message; every spawn prompt carries the absolute work folder; prose
 goes into notes; every exit declares the result or closes the run; CASE-PROGRESS.md and
 final_results.md are renderings, never hand-written. They replace the old web-view contract test.
 They also pin the agent texts (src/ailsa/skills/ailsa/agents/): the solution analyst reports the
@@ -64,7 +64,7 @@ TERMINATE_TEAM_MARKER = '<step name="terminate_team">'
 
 # The first [BEGIN] peak-picking push (the SendMessage call of the kick-off), not the earlier
 # mention in the nmr-chemist spawn prompt.
-FIRST_PUSH_MARKER = 'content="[BEGIN] peak-picking'
+FIRST_PUSH_MARKER = 'message="[BEGIN] peak-picking'
 
 INIT = "ailsa run init"
 
@@ -82,13 +82,13 @@ def _step(text: str, name: str) -> str:
     return after.split("</step>", 1)[0]
 
 
-def _task_blocks(text: str) -> list[str]:
-    """Every Task( block: from a line starting with 'Task(' to the next line that is exactly ')'."""
+def _spawn_blocks(text: str) -> list[str]:
+    """Every Agent( block: from a line starting with 'Agent(' to the next line that is exactly ')'."""
     blocks: list[str] = []
     current: list[str] | None = None
     for line in text.splitlines():
         if current is None:
-            if line.startswith("Task("):
+            if line.startswith("Agent("):
                 current = [line]
         else:
             current.append(line)
@@ -106,9 +106,9 @@ def _section(text: str, heading: str) -> str:
     return after[: match.start()] if match else after
 
 
-def _first_task_line_index(text: str) -> int:
-    match = re.search(r"^Task\(", text, re.MULTILINE)
-    assert match, "case.md has no line starting with Task("
+def _first_spawn_line_index(text: str) -> int:
+    match = re.search(r"^Agent\(", text, re.MULTILINE)
+    assert match, "case.md has no line starting with Agent("
     return match.start()
 
 
@@ -131,17 +131,15 @@ def test_start_record_step_listed() -> None:
 
 
 def test_init_before_first_spawn() -> None:
-    """The record exists before any team, spawn or push, so every later tool step lands in it."""
+    """The record exists before any spawn or push, so every later tool step lands in it."""
     text = _case_text()
     assert INIT in text, f"case.md does not name {INIT!r}"
     init_idx = text.index(INIT)
-    assert "TeamCreate(" in text, "case.md has no TeamCreate( call"
+    assert "TeamCreate(" not in text, "case.md still has a TeamCreate( call"
     assert FIRST_PUSH_MARKER in text, f"case.md has no push marker {FIRST_PUSH_MARKER!r}"
-    team_idx = text.index("TeamCreate(")
-    task_idx = _first_task_line_index(text)
+    spawn_idx = _first_spawn_line_index(text)
     push_idx = text.index(FIRST_PUSH_MARKER)
-    assert init_idx < team_idx, f"{INIT} at {init_idx} comes after TeamCreate( at {team_idx}"
-    assert init_idx < task_idx, f"{INIT} at {init_idx} comes after the first Task( at {task_idx}"
+    assert init_idx < spawn_idx, f"{INIT} at {init_idx} comes after the first Agent( at {spawn_idx}"
     assert init_idx < push_idx, f"{INIT} at {init_idx} comes after the first push at {push_idx}"
 
 
@@ -159,10 +157,10 @@ def test_init_names_frontier_skill() -> None:
 
 def test_work_dir_in_every_spawn_prompt() -> None:
     """Every specialist gets the absolute work folder, so no agent writes into the dataset."""
-    blocks = _task_blocks(_case_text())
-    assert len(blocks) == 4, f"expected four Task( blocks, found {len(blocks)}"
+    blocks = _spawn_blocks(_case_text())
+    assert len(blocks) == 4, f"expected four Agent( blocks, found {len(blocks)}"
     missing = [b.splitlines()[1].strip() for b in blocks if "{work_dir}" not in b]
-    assert not missing, f"Task( blocks without {{work_dir}}: {missing}"
+    assert not missing, f"Agent( blocks without {{work_dir}}: {missing}"
 
 
 def test_terminate_declares_or_closes() -> None:

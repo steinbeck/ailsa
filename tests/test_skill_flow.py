@@ -50,3 +50,46 @@ def test_diagnostic_files_use_no_task_tools() -> None:
         text = (SKILL / rel).read_text(encoding="utf-8")
         for term in TASK_TOOL_TERMS:
             assert term not in text, f"{rel} mentions {term}"
+
+
+def test_case_md_has_no_task_tools() -> None:
+    text = _read("commands/case.md")
+    for term in TASK_TOOL_TERMS:
+        assert term not in text, f"case.md mentions {term}"
+
+
+def test_case_md_requires_accurate_tier() -> None:
+    for rel in ("commands/case.md", "commands/status.md"):
+        assert "ailsa check --require-accurate" in _read(rel), rel
+
+
+def test_case_md_channels() -> None:
+    text = _read("commands/case.md")
+    for token in ("[REVIEW-REQUEST]", "[COPY]", "[REANALYSIS-REQUEST]", "exit 3"):
+        assert token in text, token
+    assert "Address the coordinator as `main`" in text
+    assert text.count("Agent(") >= 4
+
+
+def test_case_md_ranking_fields() -> None:
+    text = _read("commands/case.md")
+    line_start = text.index("- [RANKING-COMPLETE]:")
+    fields = text[line_start : text.index("\n\n", line_start)]
+    assert "Margin" in fields
+    assert "Quality," not in fields
+
+
+def test_case_md_size() -> None:
+    assert len(_read("commands/case.md").splitlines()) < 500
+
+
+def test_coordinator_runs_no_compute() -> None:
+    text = _read("commands/case.md")
+    in_block = False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            in_block = not in_block
+            continue
+        if in_block and line.strip().startswith("ailsa"):
+            for cmd in ("ailsa pick", "ailsa lsd run", "ailsa lsd rank"):
+                assert cmd not in line, line

@@ -83,6 +83,32 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-cinv-01 | constraint-inventory | Update the previous inventory, never rebuild | A block rebuilt from memory drops constraints | phase-report |
 | R-cinv-02 | constraint-inventory | Inventory and commands in one write | The counts drift from the commands | phase-report |
 | R-cinv-03 | constraint-inventory | Check ring exclusion and the one FEXP at the first iteration | Ring exclusion was lost between iterations | phase-report |
+| R-case-01 | case | No dereplication inside CASE | Dereplication is a separate workflow; CASE starts from the NMR spectra only | phase-report |
+| R-case-02 | case | Environment checks before any spawn, stop on a failure | A team spawned without solver or database fails late and wastes the run | phase-report |
+| R-case-03 | case | No filesystem search for a missing database or binary | Agents spent iterations searching the disk instead of reporting it | phase-report |
+| R-case-04 | case | Read the formula from a sidecar file before asking | A prompt stalls an unattended run | phase-report |
+| R-case-05 | case | Create the run record before any spawn | Work done before the record exists is missing from it | phase-report |
+| R-case-06 | case | Work folder outside the dataset | A later blind run of the same data finds earlier results there | phase-report |
+| R-case-07 | case | Push, never pull: the coordinator sends every [BEGIN] | Idle teammates are woken by messages only, so the run stalls | run-record |
+| R-case-08 | case | Headless run: drive every stage inline and read the artefacts | A headless process exits when the turn ends while it waits | run-record |
+| R-case-09 | case | Every teammate states its runtime model, recorded as a self-report | The model behind an agent was unknown or wrong in earlier runs | phase-report |
+| R-case-10 | case | No model argument in a spawn call | An environment setting overrides a pin and hides the real model | phase-report |
+| R-case-11 | case | The coordinator never hand-writes the progress log or the results | A hand-written copy is not the record | phase-report |
+| R-case-12 | case | One note per validated message, a phase note before every [BEGIN] | The record cannot time or replay a phase without them | phase-report |
+| R-case-13 | case | Validate the required fields of each structured message | A message without its fields breaks the loop checks and the declaration | phase-report |
+| R-case-14 | case | Declare against the explicit ranking id from the analyst | The newest ranking is the cross-check ranking, not the decisive one | phase-report |
+| R-case-15 | case | Coverage gate before the identity gate and the declaration | A family never searched cannot be recovered by ranking | benchmark |
+| R-case-16 | case | Identity review before the declaration, a flag downgrades the name | Agents attach wrong trivial names to correct structures | uat-log |
+| R-case-17 | case | Close the record after finalize and on every exit | An open record stays bound to the session and a second run writes into it | phase-report |
+| R-case-18 | case | The coordinator never picks peaks, runs the solver or ranks | Work done by the coordinator escapes the specialists' reviews | phase-report |
+| R-case-19 | case | A refused command is a normal result: do the named step and retry | A refusal read as a failure stops an unattended run | phase-report |
+| R-case-20 | case | Finalize refuses until the identity and coverage verdicts exist | A proposal without the checks reaches the record | phase-report |
+| R-case-21 | case | The agent-teams flag must be set | Without it the named spawns do not form a team | phase-report |
+| R-case-22 | case | Coverage ledger counts searched, not ranked, families | A ranked-only count loses families whose conversion was skipped | phase-report |
+| R-status-01 | status | Meaning of the three exit codes | The report must tell ready from not ready | phase-report |
+| R-status-02 | status | Exit 127 means the CLI is missing: stop with that message | There is no JSON to report from | phase-report |
+| R-status-03 | status | On exit 2 the detail comes from the stdout JSON | The probe's message is on stdout, not on stderr | phase-report |
+| R-status-04 | status | Check the accurate shift tier | Without it the ranking silently differs from the one the skill relies on | measurement |
 
 ## Replaced by this phase
 
@@ -90,6 +116,9 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 |------|------|---------------|-------------|
 | R-zero-04 | diagnose-zero-solutions | Fixed carbon and proton tolerance for a one-bond artefact | The peak widths of the run itself (replaced-measured) |
 | R-lsdref-06 | lsd-reference | Fixed 1.5 and 0.3 ppm window for the one-bond artefact | The peak widths of the run itself, as for R-zero-04 |
+| R-case-25 | case | Team namespace, task ledger, task-list monitoring and team cleanup | The route of the preceding spike: named spawns, messages and the run record (replaced-route) |
+| R-case-26 | case | Quality (mean error) field in the ranking message | The Margin field, from the measured error distribution (replaced-measured) |
+| R-case-27 | case | Validation verdicts relayed through the coordinator | The direct channel between engineer and devil's advocate, with copies to the coordinator (replaced-route) |
 
 ## Removal list
 
@@ -106,6 +135,8 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-lsdref-19 | lsd-reference | Solution-count bands (10-100, over 100) | Cutoffs without any measurement; the count stays as context |
 | R-lsdsearch-02 | lsd-search | Always one fragment, never several | No run or measurement showed harm from several; the size guard stays as a Phase 108 decision, and the file still carries one goodlist |
 | R-lsdsearch-08 | lsd-search | Family with more than about 50 solutions is not converted | The number had no source |
+| R-case-23 | case | A fixed number of failed intervention cycles named in the command | The number had no source; the reference carries the procedure and the limit |
+| R-case-24 | case | Tell the user which file the formula came from | A courtesy line with no failure behind it |
 
 ## Loss audit
 

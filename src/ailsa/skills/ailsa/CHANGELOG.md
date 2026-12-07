@@ -7,6 +7,21 @@ which measurement supports it.
 
 Applies to: ailsa (frontier skill).
 
+- The coordinator forms the team with four named spawns and addresses the teammates by name; the
+  task tools, team creation and the team cleanup are gone. Supported by the team-mode spike
+  (named spawns and `main` as the coordinator's name worked on both routes).
+- Two direct channels: every solver input goes from the LSD engineer to the devil's advocate and
+  runs only after its approval of that exact file, the devil's advocate answers the engineer and
+  copies the coordinator, and engineer and devil's advocate may ask the NMR chemist directly.
+- Gates and refusals: the coordinator never picks peaks, runs the solver or ranks; a refused
+  command (exit 3) is a normal result that names the step to do; finalize waits for the identity
+  verdict and, after a multiplicity-ambiguous signal, the coverage verdict.
+- The prerequisite check requires the accurate shift tier.
+- The ranking message carries a Margin field in place of the mean-error Quality label, supported
+  by the measured error distribution of the shift predictions.
+- The coordinator command states the failure behind each rule; rules without evidence were removed
+  (list in the phase's rule inventory).
+
 - The diagnostic specialist's rules now each state the failure they prevent; rules without evidence
   were removed (list in the phase's rule inventory): the numeric cutoffs of the one-bond artefact
   tolerance, the constraint-to-atom ratio and its expected solution counts, the ELIM ceiling and
