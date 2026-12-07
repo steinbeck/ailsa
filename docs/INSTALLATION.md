@@ -282,7 +282,7 @@ item means, the fragment database (no public download; `LUCY_FRAGMENTS_DATABASE`
 | Source | Figshare, DOI [10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554) |
 | Default path | `data/reference/ailsa-derep.db` |
 | Contents | 1,113,527 compounds (COCONUT: 1,075,213 with predicted 13C shifts, 4,970 without; NMRShiftDB: 33,344 with experimental 13C shifts), 8.0M HOSE statistics; 21,078 entries of the COCONUT release removed before the import ([COCONUT-CLEANING.md](COCONUT-CLEANING.md)) |
-| Standalone shift dataset | doi:[ZENODO_SHIFT_DOI_V2](https://doi.org/ZENODO_SHIFT_DOI_V2) (version 2.0, includes the removal list) |
+| Standalone shift dataset | doi:[10.5281/zenodo.24872451](https://doi.org/10.5281/zenodo.24872451) (concept DOI for all versions; version 2.0 includes the removal list) |
 | COCONUT sources | COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Versions 1–5 used the structures of an earlier COCONUT release; versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449). |
 
 Statistical detection (`ailsa detect …`, used by the NMR-chemist agent) needs the
