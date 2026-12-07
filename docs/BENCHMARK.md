@@ -359,6 +359,27 @@ modest and the p values sit near 0.05. Dereplication by shifts, constitution lev
 stereo-unresolved, the shiftpred shifts 0 to 1. Details, weaknesses and the regressions:
 `.planning/phases/108.1-licence-clean-13c-shifts-with-shiftpred/108.1-MEASUREMENT.md`.
 
+### Reference database version 6 (COCONUT 2.0 structures): DB-dependent measurements
+
+Version 6 of the reference database takes its COCONUT structures from a fresh export of the current COCONUT
+(after the removal of entries flagged in the COCONUT curation issues and of structurally damaged entries) and
+predicts their shifts again with shiftpred. Everything that reads the database was measured again against
+version 5, with the same runs and the same grading rule as above. These are tool-level and database-level
+comparisons, not a repeat of the agent benchmark. The default ranking uses shiftpred directly and does not read
+the database, so it is unaffected; the database matters for dereplication and for the HOSE ranking path.
+
+| measurement | version 5 | version 6 | paired exact test |
+|---|---|---|---|
+| dereplication rank 1, scale 1.0 (234 runs) | 97 (41.5 %, 35.3 to 47.9) | 103 (44.0 %, 37.8 to 50.4) | 0 / 6, p 0.031 |
+| dereplication rank 1, scale 1.5 | 101 (43.2 %, 37.0 to 49.6) | 107 (45.7 %, 39.5 to 52.1) | 0 / 6, p 0.031 |
+| dereplication rank 1, scale 2.0 | 102 (43.6 %, 37.4 to 50.0) | 108 (46.2 %, 39.9 to 52.6) | 0 / 6, p 0.031 |
+| HOSE-path ranking rank 1 (202 runs) | 138 (68.3 %, 61.6 to 74.3) | 135 (66.8 %, 60.1 to 73.0) | 4 / 1, p 0.375 |
+| HOSE-path ranking top 10 | 152 (75.2 %, 68.9 to 80.7) | 152 (75.2 %, 68.9 to 80.7) | 0 / 0, p 1.0 |
+
+Dereplication gains six rank-1 answers because seven answers are newly present in version 6 and none that
+was present is lost at rank 1. The HOSE path loses three net rank-1 runs, which is within chance. Details and
+weaknesses: `.planning/phases/108.2-fresh-coconut-export-as-structure-source/108.2-MEASUREMENT.md`.
+
 ---
 
 ## The datasets
