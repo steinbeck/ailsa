@@ -238,7 +238,7 @@ class FakeTmux:
     def __init__(self, world: World) -> None:
         self.w = world
 
-    def new_session(self, name, command, env):
+    def new_session(self, name, command, env=None):
         self.w.calls.append(("new", name, command))
         self.w.start_launcher()
 
@@ -804,3 +804,174 @@ def test_runner_env_carries_the_database_choice(monkeypatch) -> None:
     env = td._env_for_runner("ailsa", 100)
     assert env["LUCY_DATABASE"] == "/db/current.db"
     assert "SOME_OTHER_SECRET" not in env
+
+
+# --- review findings: liveness, stale attempts, snapshot (WR-01, WR-02, WR-03, WR-05) -----------
+
+from tests.record._fixture_record import HOOK  # noqa: E402
+
+
+def test_wr01_launcher_run_bound_is_no_harness_evidence(tmp_path: Path) -> None:
+    rd = tmp_path / "rd"
+    build_fixture_record(rd, hooks=False, declared=False)
+    append_event(
+        rd, "run.bound", {"session_id": "s", "harness": "h", "via": "launcher"}, actor=TOOL
+    )
+    assert td.read_state(rd)["first"] is False
+    append_event(rd, "run.bound", {"session_id": "s", "harness": "h", "via": "hook"}, actor=HOOK)
+    assert td.read_state(rd)["first"] is True
+
+
+def test_wr01_session_started_counts(tmp_path: Path) -> None:
+    rd = tmp_path / "rd"
+    build_fixture_record(rd, hooks=False, declared=False)
+    assert td.read_state(rd)["first"] is False
+    append_event(rd, "session.started", {"source": "startup", "model": "m"}, actor=HOOK)
+    assert td.read_state(rd)["first"] is True
+
+
+def test_wr01_dialogs_still_answered_after_launcher_run_bound(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    w.screens = ["", "", "Do you trust the files in this folder?"]
+
+    def tick(t: float) -> None:
+        if t >= 5 and not w.run_dir.exists():
+            w.make_run(hooks=False, declared=False)
+            append_event(
+                w.run_dir, "run.bound",
+                {"session_id": "s", "harness": "h", "via": "launcher"}, actor=TOOL,
+            )
+        if t >= 40 and td.read_state(w.run_dir)["first"] is False:
+            append_event(w.run_dir, "session.started", {"source": "startup"}, actor=HOOK)
+        if t >= 70:
+            w.kill_launcher()
+
+    w.on_tick = tick
+    res = _drive(w)
+    assert res["trust_dialog_answered"] is True
+    assert res["first_event_s"] is not None and res["first_event_s"] >= 40
+
+
+def test_wr02_failed_ps_makes_no_launcher_decision(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    fails = {"left": 0}
+
+    def ps():
+        if fails["left"] > 0:
+            fails["left"] -= 1
+            return None
+        return dict(w.table)
+
+    def tick(t: float) -> None:
+        if t >= 5 and not w.run_dir.exists():
+            w.make_run(declared=True)
+            fails["left"] = 1  # the next poll cannot read the process table
+
+    w.on_tick = tick
+    w.on_exit = w.kill_launcher
+    res = td.drive_case(
+        w.case, _cfg(w), tmux=FakeTmux(w), ps=ps, signal_fn=w.signal_fn,
+        clock=FakeClock(w), session_suffix="abc123",
+    )
+    assert res["error"] is None
+    assert res["exit_path"] == "exit_command"
+    assert not w.signals
+
+
+def test_wr02_wait_gone_skips_a_failed_poll(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    w.start_launcher()
+    answers = iter([None, {}])
+    state = {"pid": LPID, "case_dir": w.case_dir}
+    gone = td._wait_gone(_cfg(w), state, lambda: next(answers), FakeClock(w), 60)
+    assert gone is True
+    assert w.t >= 1  # it waited a round instead of deciding on the failed one
+
+
+def test_wr02_end_sequence_never_signals_on_failed_ps(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    w.start_launcher()
+    result = td.new_result("caseA", "s", "t")
+    state = {"pid": LPID, "case_dir": w.case_dir}
+    td._end_sequence(
+        _cfg(w), "s", result, state, FakeTmux(w), lambda: None, w.signal_fn, FakeClock(w),
+        term_only=True,
+    )
+    assert w.signals == []
+    assert result["exit_path"] is None
+
+
+def test_wr02_sweep_makes_no_decision_on_failed_ps(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    left, killed = td.sweep_run(
+        w.run_dir, {300: "/v/bin/ailsa x"}, None, ps=lambda: None, signal_fn=w.signal_fn,
+        clock=FakeClock(w),
+    )
+    assert left == [] and killed == [] and w.signals == []
+
+
+def test_wr03_launcher_match_is_an_exact_token() -> None:
+    args = (
+        "/v/bin/python3 /v/bin/ailsa run start /data/X10 --skill ailsa --interactive --blind "
+        "--model m"
+    )
+    table = {5: (1, args)}
+    assert td._launcher_alive(table, 5, Path("/data/X10")) is True
+    assert td._launcher_alive(table, 5, Path("/data/X1")) is False
+
+
+def test_wr03_stale_attempt_is_set_aside(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    cr = w.results / w.case
+    cr.mkdir(parents=True)
+    (cr / "launcher.pid").write_text("999\n")
+    stale_run = cr / "ailsa-runs" / "run-0"
+    build_fixture_record(stale_run, declared=True)
+
+    def tick(t: float) -> None:
+        if t >= 5 and not w.run_dir.exists():
+            w.make_run(declared=True)
+            future = time.time() + 1000
+            os.utime(stale_run, (future, future))  # the old folder looks newest
+
+    w.on_tick = tick
+    w.on_exit = w.kill_launcher
+    res = _drive(w)
+    assert res["run_dir"] == str(w.run_dir)
+    moved = list(cr.glob("stale-*/launcher.pid"))
+    assert len(moved) == 1 and moved[0].read_text().strip() == "999"
+    assert res["exit_path"] == "exit_command"
+
+
+def test_wr03_live_stale_launcher_refuses_the_start(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    cr = w.results / w.case
+    cr.mkdir(parents=True)
+    (cr / "launcher.pid").write_text("999\n")
+    w.table[999] = (1, w.launcher_args())
+    res = _drive(w)
+    assert res["exit_path"] == "no_start"
+    assert str(res["error"]).startswith("stale_attempt")
+    assert not [c for c in w.calls if c[0] == "new"]
+    assert w.signals == []
+
+
+def test_wr05_snapshot_drops_dead_pids_so_a_late_solver_enters(tmp_path: Path) -> None:
+    w = World(tmp_path)
+
+    def tick(t: float) -> None:
+        if t >= 5 and not w.run_dir.exists():
+            w.make_run(declared=False)
+            for i in range(td.SNAPSHOT_CAP):
+                w.table[10_000 + i] = (LPID, f"/v/bin/ailsa pick {i}")
+        if t >= 10 and (10_000 in w.table):
+            for i in range(td.SNAPSHOT_CAP):
+                w.table.pop(10_000 + i, None)
+            w.table[5000] = (LPID, "/opt/lsd/LSD late.lsd")
+        if t >= 20 and not (w.run_dir / "finished.json").exists():
+            (w.run_dir / "finished.json").write_text("{}")
+
+    w.on_tick = tick
+    w.on_exit = w.kill_launcher
+    res = _drive(w)
+    assert [e["pid"] for e in res["leftover"]] == [5000]
