@@ -11,6 +11,15 @@ Applies to: ailsa (frontier skill).
   were removed (list in the phase's rule inventory): the numeric cutoffs of the one-bond artefact
   tolerance, the constraint-to-atom ratio and its expected solution counts, the ELIM ceiling and
   the threshold-lowering steps. The close-carbon spacing is one data point.
+- Fragment search has a failure branch: a missing or unreadable fragment database is reported as
+  unavailable and the iteration continues without a goodlist, with no search of the filesystem.
+- The ranking calls in the LSD references request the accurate shiftpred tier; the HOSE wording is
+  gone.
+- The run checklist ends with the review step: every solver input goes to the devil's advocate and
+  runs only after approval of exactly that file.
+- The LSD references state the failure behind each rule; rules without evidence were removed (the
+  ELIM ceiling and plausibility numbers, the solution-count bands, the single-fragment limit, the
+  family size number).
 
 ## 0.2.3
 

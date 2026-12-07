@@ -126,8 +126,8 @@ HMBC (5 6) 10  ; H-10 correlates with C5 or C6 (grouped, ambiguous carbon)
 - Syntax `HMBC carbon proton`. LSD reads it as "the carbon is 2 or 3 bonds away from the proton".
 - Grouped notation puts the alternatives in parentheses on the carbon side only; a grouped proton
   side aborts LSD (`error 116`).
-- 1J leakthrough: an HMBC peak at the same (C, H) position as an HSQC peak, within ±1.5 ppm
-  (carbon) and ±0.3 ppm (proton), is a direct-bond correlation that leaked into the HMBC. LSD
+- 1J leakthrough: an HMBC peak at the same (C, H) position as an HSQC peak, within the peak
+  widths of this run's own spectra, is a direct-bond correlation that leaked into the HMBC. LSD
   then reads "1 bond from HSQC and 2-3 bonds from HMBC", an impossible constraint, and finds 0
   solutions. Fix: remove that HMBC line.
 
@@ -271,13 +271,14 @@ atoms, heteroatoms included, before running. If the count is odd, adjust one ato
 ## ELIM escalation: tolerance for 4J correlations
 
 `ELIM P1 P2`: P1 is the maximum number of correlations that may be eliminated, P2 the maximum
-bond distance (0 = no limit). P2 is always 0.
+bond distance (0 = no limit). P2 stays 0, because a bond-distance limit would bring back the
+explicit range that ELIM cannot act on.
 
 ELIM is the native 4J tolerance mechanism. `ELIM N 0` lets the solver drop up to N HMBC or COSY
 correlations internally: it tries every subset of at most N dropped correlations and accepts a
 solution if any such subset leaves the remaining constraints satisfied. No pre-classification of
-4J candidates is needed. ELIM deliberately widens the solution set; the plausibility check and the
-HOSE-based ranking discriminate.
+4J candidates is needed. ELIM deliberately widens the solution set; the plausibility check and
+shiftpred's posterior ranking discriminate.
 
 Escalate step by step:
 
@@ -287,12 +288,13 @@ Escalate step by step:
    add `ELIM 1 0` and re-run.
 2. If still 0: replace it with `ELIM 2 0` and re-run.
 3. If still 0: replace it with `ELIM 3 0` and re-run.
-4. If still 0 at N=3: escalate to the diagnostic specialist (a constraint conflict, not 4J).
+4. If still 0 after these steps: escalate to the diagnostic specialist (a constraint conflict,
+   not 4J).
 
-Stop at the smallest N that yields at least 1 plausible solution; do not continue escalating.
-"Plausible" means: an aromatic ring is present if at least 4 shifts lie in 110-160 ppm, and the
-DBE is consistent with the formula. N=3 is the ceiling; document each escalation in
-`[ITERATION-COMPLETE]`.
+Stop at the smallest N that yields at least 1 plausible solution; a larger N admits more wrong
+correlations to be dropped. "Plausible" means: the shifts and the double-bond equivalents are
+consistent with the formula, an aromatic ring included where the shifts show one. Document each
+escalation in `[ITERATION-COMPLETE]`.
 
 Do not use an explicit bond range such as `HMBC X Y 2 4`: such lines are immune to ELIM (LSD
 manual line 549: a correlation with an explicit range is never eliminated, even with ELIM
@@ -303,7 +305,7 @@ To see which correlations ELIM dropped, run
 accepted solution; the correlations with `j_coupling >= 4` are the dropped ones.
 
 When this fails. Each of these is a `WARNING`:
-- ELIM N > 3 without documented prior escalation in `[ITERATION-COMPLETE]`.
+- ELIM raised without the previous step documented in `[ITERATION-COMPLETE]`.
 - ELIM in iteration 1, before all HMBC lines are added.
 - ELIM present while an HMBC line has an explicit bond range (4 numeric fields): that line is
   immune to ELIM.
@@ -357,13 +359,12 @@ verifies that it is available.
 
 ## Solution count
 
-| Count | Meaning | Action |
-|-------|---------|--------|
-| 0 | Over-constrained | Check sp2 even, H budget, HMBC correct, formula |
-| 1 | Ideal | Verify chemical sense |
-| 2-10 | Good | Rank to identify the best |
-| 10-100 | Under-constrained | Add more HMBC |
-| >100 | Severely under-constrained | Review all constraints |
+- 0 solutions: over-constrained. Check that the sp2 count is even, the H budget, the HMBC lines
+  and the formula.
+- 1 solution: verify that it makes chemical sense.
+- Several solutions: rank them to identify the best. A count that stays large means the
+  constraints leave the structure open; add HMBC evidence or review the constraints, and report a
+  count at the `MAXS` cap as incomplete.
 
 ## Checklist before every run
 
@@ -389,3 +390,8 @@ verifies that it is available.
     fragment .lsd file in the iteration directory (F3 = fragment goodlist; F1 and F2 = ring
     exclusion, separate namespaces).
 11. One HSQC line per protonated atom (no atom twice).
+12. Review: every solver input, whether a main iteration, a control, a diagnostic or one of the
+    family solves, goes to the devil's advocate with a review request. The solver runs only after
+    the devil's advocate has approved exactly that file, and the solver command refuses an
+    unapproved or edited file. After any edit, however small, request a new review: an edited file
+    is a different file, and its earlier approval no longer covers it.

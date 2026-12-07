@@ -115,6 +115,10 @@ the file:
      - If result_count > 0: run
        `ailsa fragment to-lsd "<smiles>" --output-dir {work_dir}/iteration_01/ --format json` and
        populate deff_fexp with status "applied" and all fields.
+     - If the command fails (fragment database missing or unreadable): the search is unavailable,
+       so set deff_fexp to the `none` record below with `conflict_reason` carrying the first error
+       line, continue without a goodlist and do not search the filesystem for the database
+       (details in lsd-search.md).
      - If result_count == 0: set deff_fexp to
        ```
        {"status": "none", "fragment_smiles": null, "fragment_atoms": null, "fragment_avgdev": null, "fragment_filename": null, "deff_command": null, "fexp_command": null, "search_result_count": 0, "conflict_reason": null}
@@ -130,7 +134,7 @@ the file:
 ## Later iterations: update, never rebuild
 
 Do not rebuild the inventory from scratch. This is the read-previous, never-reconstruct rule
-applied to the inventory itself: what is rebuilt from memory gets dropped.
+applied to the inventory itself: a block rebuilt from memory drops constraints.
 
 1. Read the previous iteration's LSD file (the LSD engineer's read-previous rule requires it
    anyway).
@@ -157,5 +161,6 @@ applied to the inventory itself: what is rebuilt from memory gets dropped.
 ## One write for inventory and commands
 
 The constraint inventory and the LSD commands are written as a single Write operation. The
-inventory counts must match the actual commands in the same file. Do not write the inventory
-separately from the commands.
+inventory counts must match the actual commands in the same file; written separately, the two
+drift apart. The finished file then goes to the devil's advocate for review before any solver run
+(see the checklist in lsd-reference.md).

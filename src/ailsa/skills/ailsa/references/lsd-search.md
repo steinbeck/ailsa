@@ -30,14 +30,21 @@ high-confidence fragment exists, inject it as a goodlist constraint so LSD only 
 structures containing that fragment.
 
 ```bash
-# Search for matching fragments (always --top 1, never several)
+# Search for matching fragments (the best match only)
 ailsa fragment search --shifts "<comma_separated_shifts>" --formula <formula> --format json --top 1
 
 # Generate the fragment .lsd file for DEFF/FEXP injection
 ailsa fragment to-lsd "<smiles>" --output-dir {work_dir}/iteration_NN/ --filter-index 3 --format json
 ```
 
-`--formula` is required. Every returned fragment has fewer heavy atoms than the formula.
+`--formula` is required. The search returns only fragments with fewer heavy atoms than the
+molecule, so the database can never hand a blind run the whole answer.
+
+If the search command exits non-zero (the fragment database is missing or unreadable), the
+fragment search is unavailable for this run: write `Fragment search: unavailable (<first error
+line>)` and `Fragment file: none` in the `[ITERATION-COMPLETE]` message and continue without a
+goodlist. Do not look for the database on disk: a missing database is fixed in the prerequisite
+check, and a search of the filesystem costs the iteration without bringing the database back.
 JSON fields of `fragment search`: `formula_parsed` and `molecule_heavy_atoms` (the formula the
 size guard used and its heavy atoms; they should match the run's formula), `result_count` (number of matching fragments),
 `fragments[0].smiles` (SMILES of the best match), `fragments[0].heavy_atoms` (heavy atoms in the
@@ -56,8 +63,7 @@ JSON fields of `fragment to-lsd`:
   DEFF F1 and F2, and F3 enters the one FEXP line.
 - Persistence: carry the fragment DEFF F3 line and the merged FEXP line forward across iterations
   (read them from the previous LSD file, do not reconstruct them), like the ring exclusion lines.
-- Do not inject more than one fragment (`--top 1` only; support for several fragments is
-  deferred).
+- One fragment per file: the filter block carries a single fragment goodlist (F3).
 - The fragment .lsd file sits in the same `iteration_NN/` directory as compound.lsd (pass
   `--output-dir` explicitly), so that its relative DEFF path resolves like the ring filters.
 
@@ -117,7 +123,7 @@ real 2-3J), is evidence for that family. Do not explain it away as gem-dimethyl 
 
 Coverage counts searched families, not ranked ones. A family counts as searched once it has its
 own `iteration_NN_<family>/` directory with a real LSD run and has sent an `[ITERATION-COMPLETE]`
-reporting its solution count. A family with a large solution count (more than about 50) is not
+reporting its solution count. A family whose solution count is too large to convert is not
 converted to `solutions.smi`, and it is still searched: it stays in the coverage and in the
 union. In that family's `[ITERATION-COMPLETE]`, note "searched, N solutions, conversion
 deferred". The coordinator's coverage gate checks that every viable family was searched.
@@ -131,12 +137,14 @@ Once each family with a tractable solution set has a `solutions.smi`:
 3. Run one ranking across the union. The atom-by-atom ranking decides; it reads each family's
    `.sol` and deduplicates structures itself:
    ```bash
-   ailsa lsd rank --assigned {work_dir}/iteration_NN_<family1>/compound.lsd --assigned {work_dir}/iteration_NN_<family2>/compound.lsd --format json
+   ailsa lsd rank --assigned {work_dir}/iteration_NN_<family1>/compound.lsd --assigned {work_dir}/iteration_NN_<family2>/compound.lsd --backend shiftpred-accurate --format json
    ```
    The nearest-line cross-check runs on the deduplicated union file:
    ```bash
-   ailsa lsd rank {work_dir}/union_solutions.smi --shifts "<13C list>" --format json
+   ailsa lsd rank {work_dir}/union_solutions.smi --shifts "<13C list>" --backend shiftpred-accurate --format json
    ```
-   Ranking runs across the union, never per family followed by picking the best-looking family.
+   The accurate tier is requested explicitly because the command's default is the fast tier.
+   Ranking runs across the union, never per family followed by picking the best-looking family:
+   a per-family ranking hides which family holds the winner.
 4. Report which family the top-ranked solution came from, so that coverage and the winning model
    are both traceable.
