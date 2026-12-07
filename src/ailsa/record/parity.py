@@ -245,13 +245,24 @@ def _tree_hash() -> str | None:
 
 
 def _library_versions() -> dict[str, str | None]:
+    """Public versions (a PEP 440 local label such as ``+cpu`` is dropped for torch)."""
     out: dict[str, str | None] = {}
     for name in KEY_LIBRARIES:
         try:
-            out[name] = importlib.metadata.version(name)
+            value = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
             out[name] = None
+            continue
+        out[name] = value.split("+", 1)[0] if name == "torch" else value
     return out
+
+
+def _torch_build() -> str | None:
+    """The raw torch version string including the build label, for information only."""
+    try:
+        return importlib.metadata.version("torch")
+    except importlib.metadata.PackageNotFoundError:
+        return None
 
 
 def _prediction_section() -> dict[str, Any]:
@@ -266,7 +277,11 @@ def _prediction_section() -> dict[str, Any]:
     tier = DEFAULT_BACKEND.removeprefix("shiftpred-")
     predictor = sb.ShiftpredPredictor(tier)
     models = {**sb.verify_models("fast"), **sb.verify_models("accurate")}
+    # The skill ranks with the accurate tier: a host where it cannot predict must not pass.
+    sb.ShiftpredPredictor("accurate").predict_from_smiles("CCO")
     return {
+        "accurate_loads": True,
+        "torch_version": _library_versions()["torch"],
         "default_backend": DEFAULT_BACKEND,
         "shiftpred_version": predictor.version,
         "tier": predictor.tier,
@@ -336,7 +351,11 @@ def fingerprint(
     version_info = soft(env.ailsa_version_info)
     return {
         "schema": 1,
-        "host": {"system": platform.system(), "machine": platform.machine()},
+        "host": {
+            "system": platform.system(),
+            "machine": platform.machine(),
+            "torch_build": _torch_build(),
+        },
         "code": soft(
             lambda: {
                 "tree_hash": _tree_hash(),

@@ -7,7 +7,8 @@ that itself breaks becomes a failed item and exit code 2, never an ok.
 
 Capabilities: LSD tools, RDKit, hosegen, shiftpred (required, fast tier and all model checksums),
 the reference and fragment databases; optional: python3, NMRPipe, the installed skill and the
-shiftpred accurate tier (needs torch).
+shiftpred accurate tier (needs torch). Skill runs rank with the accurate tier and therefore
+call ``ailsa check --require-accurate``, which makes that last item required.
 
 Standard library only at module level; RDKit, hosegen and shiftpred are imported inside probes.
 """
@@ -236,23 +237,30 @@ def _probe_shiftpred(_ctx: dict[str, Any]) -> CheckItem:
     )
 
 
-def _probe_shiftpred_accurate(_ctx: dict[str, Any]) -> CheckItem:
+def _probe_shiftpred_accurate(ctx: dict[str, Any]) -> CheckItem:
     from ailsa.prediction import shiftpred_backend as sb
 
+    required = bool(ctx.get("require_accurate"))
     fix = "install torch (CPU) from https://download.pytorch.org/whl/cpu"
+
+    def problem(detail: str) -> CheckItem:
+        if required:
+            return _fail("shiftpred-accurate", True, detail, fix)
+        return _warn("shiftpred-accurate", detail, fix)
+
     try:
         import torch  # noqa: F401
     except ImportError:
-        return _warn(
-            "shiftpred-accurate",
-            "torch not installed; only needed for --backend shiftpred-accurate",
-            fix,
+        return problem(
+            "torch not installed; the skill ranks with the accurate tier"
+            if required
+            else "torch not installed; only needed for --backend shiftpred-accurate"
         )
     try:
         sb.ShiftpredPredictor("accurate").predict_from_smiles("CCO")
     except sb.ShiftpredUnavailable as exc:
-        return _warn("shiftpred-accurate", str(exc).split("\nFix:")[0].strip(), fix)
-    return _ok("shiftpred-accurate", False, "accurate tier loads and predicts")
+        return problem(str(exc).split("\nFix:")[0].strip())
+    return _ok("shiftpred-accurate", required, "accurate tier loads and predicts")
 
 
 def _probe_reference_db(ctx: dict[str, Any]) -> CheckItem:
@@ -426,12 +434,17 @@ _PROBES: tuple[tuple[str, bool, Callable[[dict[str, Any]], CheckItem]], ...] = (
 )
 
 
-def run_checks() -> tuple[list[CheckItem], bool]:
-    """Run every probe in fixed order. Returns (items, any probe raised)."""
-    ctx: dict[str, Any] = {}
+def run_checks(require_accurate: bool = False) -> tuple[list[CheckItem], bool]:
+    """Run every probe in fixed order. Returns (items, any probe raised).
+
+    ``require_accurate`` makes the shiftpred accurate tier a required capability (skill runs).
+    """
+    ctx: dict[str, Any] = {"require_accurate": require_accurate}
     items: list[CheckItem] = []
     probe_failed = False
     for id_, required, fn in _PROBES:
+        if id_ == "shiftpred-accurate" and require_accurate:
+            required = True
         try:
             items.append(fn(ctx))
         except sqlite3.Error as exc:
