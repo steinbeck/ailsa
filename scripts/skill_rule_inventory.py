@@ -10,6 +10,11 @@ so it is written only OUTSIDE the work tree (``$AILSA_RULE_INVENTORY_DIR``, defa
 ``~/Dropbox/develop/data/skill-rule-inventory-106``). The script refuses an output
 folder inside the repository (exit 2). This file contains no skill text.
 
+Phase-109 audit: run ``build --old-dir <snapshot>/src/ailsa/skills/ailsa --out
+~/Dropbox/develop/data/skill-rule-inventory-109`` on a snapshot of the old tree
+(``git archive cdab46dc``); the verdicts removed-no-evidence and replaced-* record
+what the rework dropped or superseded. A CHANGELOG.md in the old tree is excluded.
+
 Commands:
   build  segment old and new files, match, write inventory.tsv and pairs.tsv
   todo   append a reasons template for the emphasis units of one old file
@@ -31,7 +36,7 @@ from pathlib import Path
 DEFAULT_BASELINE = "frontier-skill-pre-106"
 DEFAULT_OUT = "~/Dropbox/develop/data/skill-rule-inventory-106"
 OLD_ROOTS = (".claude/commands/lucy-ng", ".claude/agents")
-EXCLUDED_OLD = ("supervisor.md",)
+EXCLUDED_OLD = ("supervisor.md", "CHANGELOG.md")
 NEW_DEFAULT = "src/ailsa/skills/ailsa"
 
 # Matching thresholds. A unit at or above SAME_AT is carried over (same); between
@@ -91,6 +96,7 @@ HINT_PATTERNS = (
 VERDICTS = {
     "found", "dropped-D01", "dropped-D03", "dropped-history", "dropped-deadref",
     "merged-duplicate", "restored",
+    "removed-no-evidence", "replaced-gate", "replaced-route", "replaced-measured",
 }
 
 RENAMES = (

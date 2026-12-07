@@ -232,3 +232,23 @@ def test_scattered_tokens_never_same(tmp_path):
     )
     build(old, new, out)
     assert rows(out)[0]["status"] != "same"
+
+
+def test_phase109_verdicts_present():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import skill_rule_inventory as sri
+    finally:
+        sys.path.pop(0)
+    for v in ("removed-no-evidence", "replaced-gate", "replaced-route", "replaced-measured", "found"):
+        assert v in sri.VERDICTS
+
+
+def test_old_changelog_excluded(trees):
+    old, new, out = trees
+    (old / "CHANGELOG.md").write_text("# Changelog\n\n- Never skip this.\n")
+    (new / "a.md").write_text(OLD)
+    build(old, new, out)
+    text = (out / "inventory.tsv").read_text()
+    assert "# excluded" in text and "CHANGELOG.md" in text
+    assert all(not r["id"].startswith("CHANGELOG") for r in rows(out))
