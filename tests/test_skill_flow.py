@@ -162,3 +162,43 @@ def test_results_templates_have_no_mae_tiers() -> None:
     text = _read("references/advisory-templates.md")
     assert "Margin to rank 2" in text
     assert "Under-determined" not in text and "Medium (under-determined)" not in text
+
+
+ENGINEER_MD = "agents/ailsa-lsd-engineer.md"
+ADVOCATE_MD = "agents/ailsa-devils-advocate.md"
+
+
+def _frontmatter_tools(rel: str) -> list[str]:
+    text = _read(rel)
+    head = text.split("---", 2)[1]
+    return [line.strip()[2:] for line in head.splitlines() if line.strip().startswith("- ")]
+
+
+def test_review_loop_texts() -> None:
+    engineer = _read(ENGINEER_MD)
+    advocate = _read(ADVOCATE_MD)
+    assert "[REVIEW-REQUEST]" in engineer and "`devils-advocate`" in engineer
+    assert "--approve" in advocate and "[COPY]" in advocate and "`lsd-engineer`" in advocate
+    assert "relays the decision" not in advocate
+
+
+def test_da_records_identity_verdict() -> None:
+    assert "ailsa run gate identity" in _read(ADVOCATE_MD)
+
+
+def test_engineer_and_da_have_sendmessage() -> None:
+    for rel in (ENGINEER_MD, ADVOCATE_MD):
+        assert "SendMessage" in _frontmatter_tools(rel), rel
+
+
+def test_engineer_and_da_have_no_task_tools() -> None:
+    for rel in (ENGINEER_MD, ADVOCATE_MD):
+        text = _read(rel)
+        for term in TASK_TOOL_TERMS + ("Task(team_name)",):
+            assert term not in text, (rel, term)
+
+
+def test_reanalysis_channel() -> None:
+    for rel in (ENGINEER_MD, ADVOCATE_MD):
+        text = _read(rel)
+        assert "[REANALYSIS-REQUEST]" in text and "`nmr-chemist`" in text, rel

@@ -138,6 +138,34 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-intv-04 | intervention | Escalate after ten failed cycles of one pattern and declare the hand-over | A loop without a cap never hands over to the owner | phase-report |
 | R-intv-05 | intervention | One re-examination for the quality pattern, then honest termination | A quality failure is a peak-picking issue the solver specialist cannot fix | uat-log |
 | R-adv-01 | advisory-templates | Advisories go by message to the running teammate, never by re-spawn | A re-spawned agent starts without its context and constraint inventory | phase-report |
+| R-eng-01 | ailsa-lsd-engineer | No peak picking, no ranking by the engineer | The independent reviews of the NMR chemist and the analyst are bypassed | phase-report |
+| R-eng-02 | ailsa-lsd-engineer | Send the iteration report the moment the solver exits, before analysis and conversion | An idle coordinator is woken by messages only, so the run hangs | run-record |
+| R-eng-04 | ailsa-lsd-engineer | Read the previous LSD file, never rebuild from memory | Constraints rebuilt from memory get dropped | phase-report |
+| R-eng-05 | ailsa-lsd-engineer | HMBC correlations are added in batches of three to five | A conflicting batch can be traced and taken out again | uat-log |
+| R-eng-07 | ailsa-lsd-engineer | An aromatic ring is expected when shifts lie in the aromatic region | A plausible solution without the expected ring is not accepted | chemistry-necessity |
+| R-eng-08 | ailsa-lsd-engineer | Safety cap of about ten iterations | A loop without a cap never ends | phase-report |
+| R-eng-09 | ailsa-lsd-engineer | Zero-solution recovery in a fixed order (last batch, sp2 parity, H budget, artefacts) | Blind retries waste the iteration budget | lsd-necessity |
+| R-eng-10 | ailsa-lsd-engineer | Convergence stall stops adding correlations and ranks with a caveat | Repeated retries of one approach waste the budget | uat-log |
+| R-eng-11 | ailsa-lsd-engineer | Dataset folder read-only, no hand-written progress log | Later blind runs find earlier results; a hand copy is not the record | phase-report |
+| R-eng-12 | ailsa-lsd-engineer | Every labelled field in the iteration report | Loop detection parses the fields | phase-report |
+| R-eng-14 | ailsa-lsd-engineer | Constraint inventory block in every file, written in one write | The counts drift from the commands | phase-report |
+| R-eng-16 | ailsa-lsd-engineer | One run per viable multiplicity family, each recorded as searched | The correct family is never handed to LSD | benchmark |
+| R-eng-17 | ailsa-lsd-engineer | Fragment search with the formula, smaller fragments only, a failure reported as unavailable, no filesystem search | The database could hand over the answer; the disk search cost iterations | phase-report |
+| R-eng-18 | ailsa-lsd-engineer | The fragment filter joins the single filter-expression line | A second line aborts LSD | lsd-necessity |
+| R-eng-20 | ailsa-lsd-engineer | Review request before every solver input, direct resubmission after a block, new review after any edit | The file that runs is not the file that was reviewed | phase-report |
+| R-eng-21 | ailsa-lsd-engineer | Run the solver through the runner, family runs marked | A hand-run solver once reported success without the ring filters | phase-report |
+| R-eng-22 | ailsa-lsd-engineer | The aromatic ring emerges from cross-ring pairs; ring bonds only as a documented escalation | Forced ring bonds hide whether the data support the ring | uat-log |
+| R-eng-24 | ailsa-lsd-engineer | Ask the NMR chemist directly for re-picking or more HMBC | A gap in the peak data waits on the coordinator | phase-report |
+| R-da-01 | ailsa-devils-advocate | No LSD edits, no peak picking, no ranking by the devil's advocate | The independent check is lost if the checker changes the file | phase-report |
+| R-da-03 | ailsa-devils-advocate | Count comparison between iterations with severities | Constraint loss between iterations | phase-report |
+| R-da-04 | ailsa-devils-advocate | Content comparison of filter, bond and grouping lines | Counts can match while content is lost | phase-report |
+| R-da-05 | ailsa-devils-advocate | Severity classes and the decision per class | An approval without a defined bar | phase-report |
+| R-da-07 | ailsa-devils-advocate | Hard heteroatom constraints need direct evidence | A wrong hard constraint excludes the true structure | uat-log |
+| R-da-08 | ailsa-devils-advocate | Name check by independent reasoning, no identity tool, advisory only | Agents attach wrong trivial names to correct structures | uat-log |
+| R-da-10 | ailsa-devils-advocate | Multiplicity evidence is closed only by an actual search | A flag argued away leaves the correct family unsearched | benchmark |
+| R-da-12 | ailsa-devils-advocate | Mechanical check by command, then the judgement checks | The command does not reach grouping, detection coverage and heteroatom evidence | phase-report |
+| R-da-15 | ailsa-devils-advocate | Approve with the command so the approval is recorded; override only with a reason | A prose approval is not the record | phase-report |
+| R-da-16 | ailsa-devils-advocate | The devil's advocate records its own identity verdict and does not challenge the ranking outside the request | The coordinator cannot write the other agent's judgement | phase-report |
 
 ## Replaced by this phase
 
@@ -154,6 +182,12 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-case-26 (also in advisory-templates) | advisory-templates | Error tier and confidence words in the results tables | Posterior, margin to rank 2, error and per-carbon support reported as facts (replaced-measured) |
 | R-loop-05 (also in advisory-templates) | advisory-templates | Quality advisory triggered by a fixed shift-error value | The primary criterion only (replaced-measured) |
 | R-zero-04 (also in monitoring and intervention) | monitoring, intervention | Fixed ppm windows for the one-bond artefact in the diagnose steps and advisories | The peak widths of the run itself (replaced-measured) |
+| R-eng-15 (also R-da-13) | ailsa-lsd-engineer, ailsa-devils-advocate | Task claiming, task updates and team posts | Named spawns and direct messages (replaced-route) |
+| R-eng-19 | ailsa-lsd-engineer | Do not run the solver before the devil's advocate approves (text rule) | The solver refuses a file without the approval of exactly that content; one sentence tells the engineer what the refusal means (replaced-gate) |
+| R-da-02 | ailsa-devils-advocate | No approval of a file with a critical issue (text rule) | The approval command; an override needs a recorded reason (replaced-gate) |
+| R-da-06 | ailsa-devils-advocate | A file hash changed after approval is critical | The content-bound approval in `ailsa lsd validate --approve` and the solver refusal (replaced-gate) |
+| R-da-09 | ailsa-devils-advocate | Run the identity review unprompted when no trigger arrives | Acting only on the coordinator's request, with the coordinator recording an unavailable verdict after two unanswered requests (replaced-gate) |
+| R-da-14 | ailsa-devils-advocate | The coordinator relays the verdict to the engineer | The direct reply with a copy to the coordinator (replaced-route) |
 | R-gates-09 | coordinator-gates | Proceed with a note "review unavailable" when the devil's advocate does not reply | The two-request rule and the evidenced unavailable verdict, accepted by the command only with the request on record (replaced-gate) |
 
 ## Removal list
@@ -175,6 +209,10 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-case-24 | case | Tell the user which file the formula came from | A courtesy line with no failure behind it |
 | R-mon-02 | monitoring | Smoke test: a five-minute timeout per checkpoint | The number had no source; the checkpoints stay |
 | R-adv-02 | advisory-templates | Do not duplicate agent knowledge in prompts | A style rule with no failure behind it |
+| R-eng-03 | ailsa-lsd-engineer | Convert only up to about 20 solutions, none above about 50 | The two numbers had no source; the text says to convert a set small enough to rank |
+| R-eng-06 | ailsa-lsd-engineer | Batch selection numbers (3.0 ppm, 0.2 ppm, top quartile) | No run or measurement singles out the numbers; the criteria stay without them |
+| R-eng-13 | ailsa-lsd-engineer | No follow-up message about the same iteration | No failure behind it; the revised-suffix form stays as a format |
+| R-da-11 | ailsa-devils-advocate | No follow-up message about the same iteration | No failure behind it; the revised-suffix form stays as a format |
 
 ## Loss audit
 

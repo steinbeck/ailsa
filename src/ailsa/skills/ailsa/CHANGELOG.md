@@ -36,6 +36,15 @@ Applies to: ailsa (frontier skill).
   facts, without error tiers; the fixed ppm windows in the diagnose steps use the peak widths of
   the run.
 - New advisory for the Review loop stalls pattern in the intervention and advisory references.
+- LSD engineer and devil's advocate run the review loop in their own files: every solver input
+  (main, family, control, diagnostic) goes to the devil's advocate as a review request with the
+  file hash, the devil's advocate approves with `ailsa lsd validate --approve` (with a recorded
+  reason when it overrides a critical finding) and answers the engineer directly with a copy to
+  the coordinator, and the devil's advocate records the identity verdict itself. Both agents list
+  `SendMessage`, carry no task-tool wording and may ask the NMR chemist for a re-analysis. The
+  fragment step states that `--formula` is required and that a failed search is reported as
+  unavailable without a filesystem search. Removed for lack of evidence: the numbers in the batch
+  selection and conversion size, and the no-follow-up rule on terminal messages.
 - The run-record reference follows the copies for validation notes, the ranking note carries the
   Margin, and the gates and refusals are described.
 - The coordinator command states the failure behind each rule; rules without evidence were removed
