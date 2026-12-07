@@ -437,6 +437,7 @@ def finalize_cmd(
 ) -> None:
     """Declare the result of the run against a ranking that ailsa lsd rank wrote."""
     from ailsa.record.finalize import NO_RUN_MESSAGE, FinalizeRefused, finalize_run
+    from ailsa.record.gates import GATE_REFUSED_EXIT, GateRefused
     from ailsa.record.resolve import SESSION_ENV, find_active_run
 
     ref = find_active_run(run_ref)
@@ -463,6 +464,9 @@ def finalize_cmd(
             reason=reason,
             session_id=os.environ.get(SESSION_ENV),
         )
+    except GateRefused as exc:
+        click.echo(f"ailsa: {exc.gate} refused: {exc.missing}", err=True)
+        raise SystemExit(GATE_REFUSED_EXIT) from None
     except FinalizeRefused as exc:
         click.echo(f"ailsa: {exc}", err=True)
         raise SystemExit(1) from None

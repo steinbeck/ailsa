@@ -312,6 +312,69 @@ def _copy_transcripts(run: Path, session_id: str | None) -> list[str]:
     return problems
 
 
+UNAVAILABLE_CAVEAT = (
+    "Identity review unavailable: the devil's advocate did not answer the G-IDENT request."
+)
+
+
+def _final_checks(run: Path, ranking_id: str | None, candidate: int, smiles: str) -> list[str]:
+    """Gate 2: refuse a frontier-run result without the identity review (and coverage PASS).
+
+    Returns caveats to append. Reading the record fails open; the refusal itself does not.
+    """
+    from ailsa.record import gates
+
+    missing: str | None = None
+    caveats: list[str] = []
+    try:
+        if not gates.frontier_run(run):
+            return []
+        verdict = gates.identity_verdict_for(run, smiles)
+        label = f"candidate {candidate} of {ranking_id}"
+        coverage = "not required"
+        if verdict is None:
+            missing = (
+                f"no identity review recorded for {label}: push [BEGIN] G-IDENT to the devil's "
+                "advocate; it records its verdict with `ailsa run gate identity`"
+            )
+        elif verdict.get("verdict") == "unavailable":
+            ok, reason = gates.unavailable_evidence(run)
+            if not ok:
+                missing = f"identity review unavailable is not on record with evidence: {reason}"
+            else:
+                caveats.append(UNAVAILABLE_CAVEAT)
+        if missing is None and gates.coverage_required(run):
+            latest = gates.latest_coverage(run)
+            coverage = str(latest.get("verdict")) if latest else "missing"
+            if latest is None or latest.get("verdict") != "pass":
+                missing = (
+                    "a multiplicity-ambiguous record exists but no coverage verdict PASS is "
+                    "recorded: run the coverage gate and record "
+                    "`ailsa run gate coverage --verdict pass` when every family was searched"
+                )
+        if missing is None and verdict is not None:
+            gates.record_decision(
+                run,
+                gates.GATE_FINAL,
+                "passed",
+                identity=verdict.get("verdict"),
+                coverage=coverage,
+                candidate=candidate,
+                ranking_id=ranking_id,
+            )
+            if caveats:
+                gates.warn(run, "identity_review_unavailable", UNAVAILABLE_CAVEAT)
+    except Exception as exc:  # noqa: BLE001 - a gate read error never blocks a result
+        gates.warn(run, "gate_error", f"final-checks gate skipped: {type(exc).__name__}")
+        return []
+    if missing is not None:
+        gates.record_refusal(
+            run, gates.GATE_FINAL, missing, candidate=candidate, ranking_id=ranking_id
+        )
+        raise gates.GateRefused(gates.GATE_FINAL, missing)
+    return caveats
+
+
 def finalize_run(
     run_dir: str | os.PathLike[str],
     *,
@@ -392,6 +455,11 @@ def finalize_run(
                     f"({len(cands)} candidates)"
                 )
             chosen_id = str(match.get("id") or candidate_id(ranking_id, candidate))
+
+    extra_caveats: list[str] = []
+    if outcome in OUTCOMES_NEEDING_CANDIDATE and candidate is not None:
+        extra_caveats = _final_checks(run, ranking_id, candidate, str(match.get("smiles") or ""))
+    caveats = list(caveats or []) + extra_caveats
 
     alts = [parse_alternative(a, top) for a in alternatives or []]
     try:
