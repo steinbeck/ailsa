@@ -259,3 +259,48 @@ def test_ranking_models_still_forbid_extras() -> None:
 
     with pytest.raises(ValidationError):
         PredictorInfo.model_validate({"backend": "x", "surprise": 1})
+
+
+def test_artefact_carries_the_margin(tmp_path: Path) -> None:
+    import copy
+
+    from ailsa.record.rankrec import build_ranking_artefact, predictor_info
+
+    folder = _folder(tmp_path)
+    result = rank_assigned([folder / "compound.lsd"], StubPredictor())
+    first = result.candidates[0]
+    second = copy.copy(first)
+    second.rank, second.mae = 2, 0.4
+    first.posterior, first.log_evidence, first.mae = 0.9, -2.0, 1.0
+    second.posterior, second.log_evidence = 0.1, -4.5
+    result.candidates = [first, second]
+    result.order_by = "posterior"
+    kw = dict(
+        ranking_id="rk01", method="assigned", tolerance=3.0, inputs=[],
+        correlations_by_candidate={}, cap=5,
+    )
+    art = build_ranking_artefact(
+        result, predictor_info=predictor_info(StubShiftpred()), **kw  # type: ignore[arg-type]
+    )
+    model = Ranking.model_validate(art)
+    assert art["margin"] == {
+        "log_evidence_gap": 2.5, "posterior_1": 0.9, "posterior_2": 0.1,
+        "mae_gap": -0.6, "n_candidates": 2,
+    }
+    assert model.margin == art["margin"]
+    hose = build_ranking_artefact(
+        result, predictor_info=predictor_info(StubPredictor()), **kw  # type: ignore[arg-type]
+    )
+    assert hose["margin"] is None
+
+
+def test_nearest_line_artefact_has_margin_key(run_env, tmp_path) -> None:
+    folder = _folder(tmp_path)
+    _import(folder)
+    res = CliRunner().invoke(
+        lsd, ["rank", str(folder / "solutions.smi"), "--shifts", "18.3,58.1", "--format", "json"]
+    )
+    assert res.exit_code == 0, res.output
+    art = json.loads((run_env / "rankings" / "rk01.json").read_text())
+    assert "margin" in art and art["margin"] is None
+    assert json.loads(res.stdout)["margin"] is None
