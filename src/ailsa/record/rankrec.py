@@ -27,6 +27,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from ailsa.ranking.margin import margin_block
 from ailsa.record.artefacts import _write_new, run_target
 from ailsa.record.events import artefact_id, candidate_id, ranking_id, solution_id
 from ailsa.record.fsutil import sha256_bytes, sha256_file
@@ -306,6 +307,12 @@ def build_ranking_artefact(
         "observed_shifts": {str(k): v for k, v in result.observed.items()},
         "warnings": notes,
         "correlations_cap": cap,
+        "margin": margin_block(
+            [c.log_evidence for c in result.candidates],
+            [c.posterior for c in result.candidates],
+            [c.mae for c in result.candidates],
+            shiftpred=getattr(result, "order_by", None) == "posterior",
+        ),
         "candidates": candidates,
     }
 
@@ -502,6 +509,12 @@ def record_nearest_line(
             "observed_shifts": {str(i): v for i, v in enumerate(shifts, start=1)},
             "warnings": warnings,
             "correlations_cap": None,
+            "margin": margin_block(
+                [s.log_evidence for s in ranker_result.solutions],
+                [s.posterior for s in ranker_result.solutions],
+                [s.mae for s in ranker_result.solutions],
+                shiftpred=getattr(ranker_result, "order_by", None) == "posterior",
+            ),
             "candidates": cands,
         }
 

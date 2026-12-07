@@ -14,6 +14,7 @@ from ailsa.lsd.runner import LSDResult
 from ailsa.prediction.resolver import resolve_c13_predictor
 from ailsa.processing import AdaptivePeakPicker
 from ailsa.ranking import SolutionRanker
+from ailsa.ranking.margin import margin_block, margin_line
 from ailsa.readers import BrukerReader
 
 
@@ -691,6 +692,13 @@ def _perform_ranking(
             smiles_file, result, experimental_shifts, tolerance, predictor
         )
 
+    margin = margin_block(
+        [s.log_evidence for s in result.solutions],
+        [s.posterior for s in result.solutions],
+        [s.mae for s in result.solutions],
+        shiftpred=_is_shiftpred(predictor),
+    )
+
     # Output results
     if output_format == "json":
         data = {
@@ -743,6 +751,7 @@ def _perform_ranking(
                 }
                 for i, sol in enumerate(result.solutions)
             ],
+            "margin": margin,
             "warnings": result.warnings,
         }
         if ranking_id is not None:
@@ -777,6 +786,7 @@ def _perform_ranking(
                 click.echo(f"     {sol.smiles}")
                 # Tolerance summary on third line
                 click.echo(f"     {sol.tolerance_summary()}")
+            click.echo(margin_line(margin))
         else:
             click.echo("No solutions could be ranked.")
 
@@ -1076,6 +1086,12 @@ def _rank_assigned_cli(
         click.echo(f"Error: {e}", err=True)
         raise SystemExit(1) from None
     ranking_id = _record_assigned(lsd_files, result, tolerance, predictor)
+    margin = margin_block(
+        [c.log_evidence for c in result.candidates],
+        [c.posterior for c in result.candidates],
+        [c.mae for c in result.candidates],
+        shiftpred=_is_shiftpred(predictor),
+    )
     if output_format == "json":
         data: dict[str, object] = {
             "mode": "assigned",
@@ -1085,6 +1101,7 @@ def _rank_assigned_cli(
             "skipped": result.skipped,
             "tolerance": tolerance,
             "observed_shifts": result.observed,
+            "margin": margin,
             "warnings": result.warnings,
             "candidates": [_candidate_dict(c) for c in result.candidates[:top]],
         }
@@ -1108,6 +1125,7 @@ def _rank_assigned_cli(
             f"{c.rank:4d} {post} {c.mae:6.2f}   {c.within_tolerance:3d}/{c.compared:<3d}        "
             f"{c.max_error:5.1f} (C{c.worst_atom})       {c.smiles}"
         )
+    click.echo(margin_line(margin))
     for c in result.candidates[:5]:
         flags = _flag_summary(c.atoms)
         if flags:

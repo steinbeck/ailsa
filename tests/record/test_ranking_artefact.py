@@ -288,6 +288,7 @@ def test_artefact_carries_the_margin(tmp_path: Path) -> None:
         "mae_gap": -0.6, "n_candidates": 2,
     }
     assert model.margin == art["margin"]
+    result.order_by = "mae"
     hose = build_ranking_artefact(
         result, predictor_info=predictor_info(StubPredictor()), **kw  # type: ignore[arg-type]
     )

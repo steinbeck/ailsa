@@ -564,6 +564,7 @@ class Ranking(_Artefact):
     observed_shifts: dict[str, float] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     correlations_cap: int | None = None
+    margin: dict[str, float | int] | None = None
     candidates: list[Candidate] = Field(default_factory=list)
 
 

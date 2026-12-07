@@ -130,17 +130,17 @@ def test_nearest_text_margin_line(monkeypatch, tmp_path: Path) -> None:
 
 
 def _assigned(monkeypatch, tmp_path: Path, n: int, shiftpred: bool, fmt: str):
-    from tests.test_ranking_assigned import _fake_assigned  # type: ignore[import-not-found]
-
     import ailsa.cli.lsd as cli
     import ailsa.ranking.assigned as ra
+    from tests.test_ranking_assigned import _fake_assigned
 
     def fake(*a, **kw):
         res = _fake_assigned(shiftpred)
         res.candidates = res.candidates[:n]
         return res
 
-    monkeypatch.setattr(cli, "resolve_c13_predictor", lambda **kw: _FakeShiftpred() if shiftpred else object())
+    predictor = _FakeShiftpred() if shiftpred else object()
+    monkeypatch.setattr(cli, "resolve_c13_predictor", lambda **kw: predictor)
     monkeypatch.setattr(ra, "rank_assigned", fake)
     monkeypatch.setattr(cli, "_record_assigned", lambda *a, **kw: None)
     f = tmp_path / "x.lsd"
