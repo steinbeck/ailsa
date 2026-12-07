@@ -64,6 +64,8 @@ import blind_case_batch as bcb  # noqa: E402  (has_dataset, lockout, restore, fo
 from gitguard import INSIDE, OUTSIDE, git_worktree_state  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+SESSION_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # tmux session names: '.' is not allowed
+ENV_FILE = ".team-env.sh"
 TRUST_RE = re.compile(r"do you trust|trust this folder|trust the files", re.IGNORECASE)
 BYPASS_RE = re.compile(r"bypass permissions mode", re.IGNORECASE)
 # The interactive form of the watchdog's launcher pattern.
@@ -112,23 +114,28 @@ class Config:
 
 
 class Tmux:
-    """Thin tmux wrapper; every call is one argv list with stdin from /dev/null."""
+    """Thin tmux wrapper; every call is one argv list with stdin from /dev/null.
+
+    Each driver talks to its own tmux server (private socket ``ailsa-bench-<pid>``), so no stale
+    server-wide variables of an older server leak into a blind run.
+    """
+
+    def __init__(self, socket: str | None = None) -> None:
+        self.socket = socket or f"ailsa-bench-{os.getpid()}"
 
     def _run(self, *argv: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["tmux", *argv],
+            ["tmux", "-L", self.socket, *argv],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=30,
         )
 
-    def new_session(self, name: str, command: str, env: Mapping[str, str]) -> None:
-        argv = ["new-session", "-d", "-s", name, "-x", "200", "-y", "50"]
-        for key, value in env.items():
-            argv += ["-e", f"{key}={value}"]
-        argv.append(command)
-        self._run(*argv)
+    def new_session(self, name: str, command: str, env: Mapping[str, str] | None = None) -> None:
+        """Start a detached session; the environment never travels in argv (see the env file)."""
+        assert not env, "the environment goes through the env file, not tmux argv"
+        self._run("new-session", "-d", "-s", name, "-x", "200", "-y", "50", command)
 
     def send_literal(self, name: str, text: str) -> None:
         self._run("send-keys", "-t", f"={name}:", "-l", text)
@@ -144,6 +151,13 @@ class Tmux:
 
     def kill_session(self, name: str) -> None:
         self._run("kill-session", "-t", f"={name}")
+
+    def kill_server(self) -> None:
+        """End this driver's private tmux server; a missing tmux or server is no problem."""
+        try:
+            self._run("kill-server")
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 # --- process seam ----------------------------------------------------------------------------
@@ -352,6 +366,22 @@ def new_result(case: str, session: str, started: str) -> dict[str, Any]:
 # --- one case --------------------------------------------------------------------------------
 
 
+def _session_name(case: str, suffix: str) -> str:
+    """tmux session name of a case: '.' becomes '_' (tmux reads it as a window separator)."""
+    return f"ailsa-team-{case.replace('.', '_')}-{suffix}"
+
+
+def _write_env_file(case_results: Path, env: Mapping[str, str]) -> Path:
+    """The runner's environment as a 0600 file the tmux command sources (never in argv)."""
+    target = case_results / ENV_FILE
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        os.fchmod(fh.fileno(), 0o600)
+        for key, value in env.items():
+            fh.write(f"export {key}={shlex.quote(value)}\n")
+    return target
+
+
 def drive_case(
     case: str,
     cfg: Config,
@@ -366,9 +396,9 @@ def drive_case(
     """Run one case to its end; never raises (problems go to ``error``)."""
     stop = stop or _NeverStop()
     suffix = session_suffix or secrets.token_hex(3)
-    session = f"ailsa-team-{case}-{suffix}"
+    session = _session_name(case, suffix)
     result = new_result(case, session, clock.utc())
-    if not NAME_RE.match(case) or not NAME_RE.match(session):
+    if not NAME_RE.match(case) or not SESSION_RE.match(session):
         result["error"] = "invalid_name"
         result["exit_path"] = "no_start"
         result["ended_utc"] = clock.utc()
@@ -458,11 +488,15 @@ def _drive(
     case_results = cfg.results / case
     case_dir = cfg.data_dir / case
     state["case_dir"] = case_dir
-    command = shlex.join(["bash", str(cfg.runner), str(case_dir), str(case_results), cfg.mode])
     case_results.mkdir(parents=True, exist_ok=True)
     if not _set_aside_stale(case_results, case_dir, state, result, ps, clock):
         return
-    tmux.new_session(session, command, cfg.env)
+    env_file = _write_env_file(case_results, cfg.env)
+    runner = shlex.join(["bash", str(cfg.runner), str(case_dir), str(case_results), cfg.mode])
+    command = shlex.join(
+        ["bash", "-c", f"set -a; . {shlex.quote(str(env_file))}; set +a; exec {runner}"]
+    )
+    tmux.new_session(session, command)
     t0 = clock.monotonic()
     last_progress = t0
     last_log_change = t0
@@ -486,7 +520,7 @@ def _drive(
                 result["error"] = result["error"] or "ps failed repeatedly"
                 result["exit_path"] = result["exit_path"] or "no_start"
                 return
-            clock.sleep(cfg.poll_s)
+            _pause(stop, clock, cfg.poll_s)
             continue
         ps_failures = 0
         if state["pid"] is None:
@@ -581,7 +615,16 @@ def _drive(
         if elapsed > hard_limit:
             _end_sequence(cfg, session, result, state, tmux, ps, signal_fn, clock)
             return
-        clock.sleep(cfg.poll_s)
+        _pause(stop, clock, cfg.poll_s)
+
+
+def _pause(stop: Any, clock: Any, seconds: float) -> None:
+    """Wait one poll; a stop event, when it can wait, ends the wait the moment it is set."""
+    waiter = getattr(stop, "wait", None)
+    if waiter is not None:
+        waiter(seconds)
+    else:
+        clock.sleep(seconds)
 
 
 def _wait_gone(
@@ -680,6 +723,7 @@ def _finish(
         if tmux.has_session(session):
             tmux.kill_session(session)
             result["tmux_session_killed"] = True
+        (case_results / ENV_FILE).unlink(missing_ok=True)  # the tokens do not stay on disk
 
 
 # --- sweep -----------------------------------------------------------------------------------
@@ -1031,6 +1075,9 @@ def main(argv: list[str] | None = None) -> int:
                     name, line = fut.result()
                     print(f"[{done_n}/{total}] {name}: {line}", flush=True)
     finally:
+        kill_server = getattr(seams["tmux"], "kill_server", None)
+        if kill_server is not None:
+            kill_server()
         bcb.restore()
         bcb.remove_batch_pid(results)
         for sig, handler in old.items():
