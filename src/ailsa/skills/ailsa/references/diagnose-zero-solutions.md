@@ -60,6 +60,9 @@ Document in the report:
 
 ## Check 2: the hydrogen budget matches the formula
 
+A hydrogen count that differs from the formula gives 0 solutions, because LSD must place every
+hydrogen of the formula.
+
 Procedure:
 1. Add up the hydrogen counts of all MULT commands.
 2. Take the hydrogen count from the molecular formula.
@@ -117,7 +120,8 @@ Procedure:
 3. Compare the carbon and proton shifts of each HMBC correlation with all HSQC correlations.
 4. A match within the tolerance is a 1J artefact.
 
-Tolerance: ±1.5 ppm for carbon, ±0.3 ppm for proton.
+Tolerance: the peak widths of the run, that is the carbon and proton peak widths of the HSQC and
+HMBC spectra (a match within the peak width is the same peak).
 
 ```
 HSQC correlations (from guided picking or LSD file comments):
@@ -131,17 +135,17 @@ HMBC correlations:
 - C172.40-H2.08  ; Check against HSQC
 
 Check C155.15-H2.12 vs HSQC C155.08-H2.08:
-  Carbon difference: |155.15 - 155.08| = 0.07 ppm (< 1.5 ppm) ✓
-  Proton difference: |2.12 - 2.08| = 0.04 ppm (< 0.3 ppm) ✓
+  Carbon difference: |155.15 - 155.08| = 0.07 ppm (within the peak width) ✓
+  Proton difference: |2.12 - 2.08| = 0.04 ppm (within the peak width) ✓
   → 1J ARTIFACT DETECTED ✗ FAIL
 
 Check C138.50-H3.21 vs HSQC C155.08-H2.08:
-  Carbon difference: |138.50 - 155.08| = 16.58 ppm (> 1.5 ppm) ✗
+  Carbon difference: |138.50 - 155.08| = 16.58 ppm (far outside the peak width) ✗
   → Not a match, continue
 
 Check C138.50-H3.21 vs HSQC C138.51-H7.24:
-  Carbon difference: |138.50 - 138.51| = 0.01 ppm (< 1.5 ppm) ✓
-  Proton difference: |3.21 - 7.24| = 4.03 ppm (> 0.3 ppm) ✗
+  Carbon difference: |138.50 - 138.51| = 0.01 ppm (within the peak width) ✓
+  Proton difference: |3.21 - 7.24| = 4.03 ppm (far outside the peak width) ✗
   → Not a match (carbon matches but proton differs)
 ```
 
@@ -210,13 +214,13 @@ Digital resolution:
 
 ```
 resolution = data_points / ppm_range    ; points per ppm
-min_spacing = 1.5 / resolution          ; minimum distinguishable spacing
+min_spacing = 1 / resolution            ; one data point: closer carbons share a point
 ```
 
 ```
 HMBC F1 dimension: 512 points, 200 ppm range
 Resolution: 512 / 200 = 2.56 pts/ppm
-Min spacing: 1.5 / 2.56 = 0.59 ppm
+Min spacing: 1 / 2.56 = 0.39 ppm
 
 Carbon shifts (from MULT comments or 13C spectrum):
 - C155.08 ppm
@@ -225,8 +229,8 @@ Carbon shifts (from MULT comments or 13C spectrum):
 - C172.40 ppm
 
 Check pairs:
-  C155.08 vs C155.32: |155.32 - 155.08| = 0.24 ppm (< 0.59 ppm) → UNRESOLVABLE ✗ FAIL
-  C155.08 vs C138.51: |155.08 - 138.51| = 16.57 ppm (> 0.59 ppm) → resolvable ✓
+  C155.08 vs C155.32: |155.32 - 155.08| = 0.24 ppm (< 0.39 ppm) → UNRESOLVABLE ✗ FAIL
+  C155.08 vs C138.51: |155.08 - 138.51| = 16.57 ppm (> 0.39 ppm) → resolvable ✓
   ...
 ```
 

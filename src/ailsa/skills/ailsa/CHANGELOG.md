@@ -3,6 +3,15 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.0
+
+Applies to: ailsa (frontier skill).
+
+- The diagnostic specialist's rules now each state the failure they prevent; rules without evidence
+  were removed (list in the phase's rule inventory): the numeric cutoffs of the one-bond artefact
+  tolerance, the constraint-to-atom ratio and its expected solution counts, the ELIM ceiling and
+  the threshold-lowering steps. The close-carbon spacing is one data point.
+
 ## 0.2.3
 
 Applies to: ailsa (frontier skill).

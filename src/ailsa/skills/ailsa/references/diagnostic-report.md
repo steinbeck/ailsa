@@ -49,7 +49,7 @@ The report has this structure.
 **Impact:** [Why this matters for failure]
 **Confidence:** HIGH | MEDIUM | LOW
 
-[Repeat for all findings — typically 2-5 per diagnostic]
+[Repeat for all findings]
 
 ---
 
@@ -69,7 +69,7 @@ The report has this structure.
 **Verification:** [How to confirm fix worked]
 **Confidence:** HIGH | MEDIUM | LOW
 
-[Repeat for all fixes — typically 1-3 per diagnostic]
+[Repeat for all fixes]
 
 ---
 

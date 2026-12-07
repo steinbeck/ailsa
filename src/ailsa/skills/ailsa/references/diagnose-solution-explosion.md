@@ -34,13 +34,12 @@ mechanism: large solution sets are expected and are handled by the plausibility 
 HOSE ranking. ELIM presence alone is not a failure.
 
 Check for these `WARNING` conditions:
-- ELIM N > 3: `WARNING`, "Excessive ELIM N without documented prior escalation. Confirm N=1, N=2,
-  N=3 were tried first (check [ITERATION-COMPLETE] history). N=3 is the recommended ceiling."
-- ELIM present in iteration 1, before all HMBC lines are added: `WARNING`, "ELIM should only be
-  added after all HMBC are included and 0 plausible solutions remain. Check iteration history."
+- ELIM present before all HMBC lines are added: `WARNING`, "ELIM lets LSD discard correlations, so
+  before all HMBC are included it hides a wrong line instead of exposing it. Add ELIM only after
+  all HMBC are included and 0 plausible solutions remain. Check the iteration history."
 - ELIM present while an HMBC line has an explicit bond range (4 numeric arguments in the HMBC
-  command): `WARNING`, "HMBC with explicit bond range is immune to ELIM (LSD manual line 549). Use
-  plain `HMBC X Y` so ELIM can act on it."
+  command): `WARNING`, "HMBC with explicit bond range is immune to ELIM (LSD manual). Use plain
+  `HMBC X Y` so ELIM can act on it."
 
 Document in the report:
 - Finding: "ELIM command detected at N=[P1]"
@@ -52,49 +51,31 @@ Document in the report:
 Procedure:
 1. Count the atoms from the MULT commands.
 2. Count the HMBC correlations.
-3. Calculate the ratio HMBC_count / atom_count.
-4. Compare it with the thresholds.
+3. Calculate the ratio HMBC_count / atom_count and report it as context.
 
 ```
 MULT commands: 16 atoms (13 C, 2 O, 1 N)
 HMBC commands: 3 correlations
 
-Ratio: 3 / 16 = 0.19 (< 0.5) → INSUFFICIENT ✗ FAIL
+Ratio: 3 / 16 = 0.19
 ```
 
-Ratio thresholds:
-- Below 0.3: severely under-constrained (expect 1000+ solutions).
-- 0.3-0.5: under-constrained (expect 100-1000 solutions).
-- 0.5-1.0: adequately constrained (expect 10-100 solutions).
-- Above 1.0: well-constrained (expect 1-10 solutions).
+A low ratio means few correlations connect many atoms, so the solution space stays open. The
+ratio has no pass or fail cutoff here: judge it together with the quaternary and heteroatom checks,
+which show whether single atoms are left unconnected.
 
-If the ratio is below 0.5 (FAIL). Root cause: too few HMBC correlations to constrain the structure.
-
-Fix guidance:
-
-```
-Target ratio: 0.5-1.0 for adequate constraint
-
-For 16 atoms:
-  Current: 3 HMBC (ratio 0.19)
-  Target: 8-16 HMBC (ratio 0.5-1.0)
-  Need: Add 5-13 more HMBC correlations
-
-Follow incremental HMBC strategy:
-1. Select 3-5 high-confidence correlations per batch
-2. Prioritize:
-   - Isolated carbon shifts (>3 ppm from nearest neighbor)
-   - Unique proton assignments
-   - Strong peak intensity (top quartile)
-   - Quaternary carbon connections (see the quaternary carbon check below)
-```
+If few correlations carry the file, the fix is more HMBC correlations, added in small batches of
+high-confidence correlations so that the effect of each batch can be seen. Prefer:
+- isolated carbon shifts (far from the nearest neighbour)
+- unique proton assignments
+- strong peaks
+- quaternary carbon connections (see the quaternary carbon check below)
 
 Document in the report:
-- Finding: "Insufficient HMBC constraints"
-- Evidence: "HMBC count = [X], Atom count = [Y], Ratio = [Z] (< 0.5 threshold)"
-- Impact: "Structure is severely under-determined → 1000+ solutions"
-- Fix: "Add [N] more high-confidence HMBC correlations to reach ratio 0.5-1.0" (with the selection
-  criteria)
+- Finding: "Few HMBC constraints for the atom count"
+- Evidence: "HMBC count = [X], Atom count = [Y], Ratio = [Z]"
+- Impact: "The structure is weakly determined, so the solution set is large"
+- Fix: "Add high-confidence HMBC correlations in batches" (with the selection criteria)
 
 ## Check 3: quaternary carbon connectivity
 
@@ -131,10 +112,11 @@ Fix guidance:
 For each quaternary with 0 HMBC:
 
 Option 1: Targeted HMBC search
-  1. Lower threshold incrementally (start 0.05, reduce to 0.04, 0.032, ...)
-  2. Search in ±2.5 ppm window around quaternary shift
-  3. Validate new peaks against 13C and HSQC (guided picking)
-  4. Stop when 1-2 correlations found OR threshold reaches noise floor
+  1. Lower the threshold in steps
+  2. Search in a window around the quaternary shift
+  3. Validate new peaks against 13C and HSQC (guided picking), so that noise is not accepted as
+     a correlation
+  4. Stop when a correlation is found or the threshold reaches the noise floor
 
 Option 2: Shift-based constraints (if HMBC search fails)
   - For carbonyl C=O (160-220 ppm): BOND to oxygen

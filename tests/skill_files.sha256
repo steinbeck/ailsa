@@ -1,6 +1,6 @@
-a31b8bd9b767bc0168ffef427e5f4558dd71ddc303dce60ac6f1ce61a7f9557a  ./INDEX.md
+0bc8c442831c1bc1c11a5479e4cceec57aa81a9f070ba61e01e736570b6e8622  ./INDEX.md
 88ebc68058486d2b1395de52ecf24787c8211b133d621f540e3fb0e93a9dffa0  ./agents/ailsa-devils-advocate.md
-074d9f7742c9977201d4afd516773c1024dbd355ebd0efc97e36c2bb19cbb802  ./agents/ailsa-diagnostic.md
+72a35746072d045173948b1a55db4ee745bd2057f89cd0a6dbe8f6ccd1d2d868  ./agents/ailsa-diagnostic.md
 dcda4ac67a573b08699963a88a9cbe63c92694be2a9e386fb168dbbce6cbbcf1  ./agents/ailsa-lsd-engineer.md
 92874204dc32ae39005762aec1e030ee3b903651255e6790e098a46c6f5b8095  ./agents/ailsa-nmr-chemist.md
 55628a4e8a8ad7c8f6cd962946624ec161c2a20c82ea648dcb18330b5ef566f2  ./agents/ailsa-solution-analyst.md
@@ -13,9 +13,9 @@ cd73f98cea8d6663535f1d78d82d6bd88292f4f8cf55e10b4ffc55688de0a32f  ./commands/sta
 6d9662fb2a2b7568f1e479ba636fa6f2d037096cc16cbcaed13efbdc95bde921  ./references/advisory-templates.md
 f0590cb94543b38fe743ed2c9b03ddaff05540325295323b99d641156985925c  ./references/constraint-inventory.md
 30223f183bcb0d4073e9913f438d2799b9ecac4de72da7d1b86e410d28d54979  ./references/coordinator-gates.md
-1736f63dc6a2e04bb2ecd8f50d0dda364bee76ce3a5abf37f22926afcfbd5d61  ./references/diagnose-solution-explosion.md
-4fd4e0b7eb2207e9d4c5925b2c90bc4994745c489b15ab0c00005cbef0ab1ff1  ./references/diagnose-zero-solutions.md
-1705d7446895ce787308d9dc1ab4749f58383c8388e54dbd312f56c8f4928110  ./references/diagnostic-report.md
+33341c92c0232492b73b6106a281fdcfcc8e1e21e719d12200d7f4f361d5bf83  ./references/diagnose-solution-explosion.md
+c20198dbc825b9ca64f816711b98be2ab858a6422bc920692e2a7a272c10a207  ./references/diagnose-zero-solutions.md
+6beb9d093a4d07c24e24be5f09c2558f09667d1b9cf76c0fa2b057af31699804  ./references/diagnostic-report.md
 3e235bb5bf9681e5e57ee1340b1f27bb67b6d8fbee70decefd3a4027cc93fe2c  ./references/intervention.md
 3c69e76e0f001268209569c44e7f0dd857e3ebb7978fdae1d43cea12222ff1de  ./references/inventory-validation.md
 deadef8a40460728fe0db7c62e577a57fe0c3210c1f3c93e4153fc3fe6ff2a2e  ./references/loop-patterns.md
