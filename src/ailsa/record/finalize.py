@@ -204,6 +204,32 @@ def check_ranking(
     return parsed if isinstance(parsed, dict) else {}
 
 
+def ranking_candidate(
+    run_dir: str | os.PathLike[str], ref: str, candidate: int
+) -> tuple[str, str]:
+    """(ranking id, SMILES) of one candidate in a ranking; FinalizeRefused when absent."""
+    events = read_events(run_dir)["events"]
+    ranking_event = resolve_ranking(events, run_dir, ref)
+    if ranking_event is None:
+        raise FinalizeRefused("no ranking given")
+    art = _ranking_artefact(ranking_event)
+    target = Path(run_dir) / str(art.get("path"))
+    if not target.is_file() or target.is_symlink():
+        raise FinalizeRefused("ranking file is missing: run ailsa lsd rank again")
+    try:
+        parsed = json.loads(target.read_text(encoding="utf-8"))
+    except ValueError:
+        raise FinalizeRefused("ranking file is not valid JSON: run ailsa lsd rank again") from None
+    cands = [c for c in (parsed or {}).get("candidates") or [] if isinstance(c, dict)]
+    match = next((c for c in cands if c.get("rank") == candidate), None)
+    ranking_id = str(_payload(ranking_event).get("ranking_id"))
+    if match is None or not match.get("smiles"):
+        raise FinalizeRefused(
+            f"candidate {candidate} is not in ranking {ranking_id} ({len(cands)} candidates)"
+        )
+    return ranking_id, str(match["smiles"])
+
+
 def unregistered_files(run_dir: str | os.PathLike[str], events: list[dict[str, Any]]) -> list[str]:
     """Files in the run folder outside agent/, transcript/, renderings/ that no event registered."""
     run = Path(run_dir)

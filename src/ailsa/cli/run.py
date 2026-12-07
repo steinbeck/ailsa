@@ -473,6 +473,144 @@ def finalize_cmd(
     _emit(result, fmt, lines)
 
 
+@run.group("gate")
+def gate_group() -> None:
+    """Record the verdicts of the final checks that `ailsa run finalize` requires."""
+
+
+@gate_group.command("identity")
+@click.option(
+    "--verdict",
+    type=click.Choice(["passed", "flagged", "unavailable"]),
+    required=True,
+    help="passed/flagged: recorded by the devil's advocate. unavailable: recorded by the "
+    "coordinator, only after a G-IDENT request the devil's advocate left unanswered.",
+)
+@click.option("--ranking", "ranking_ref", required=True, help="Ranking id (rkNN) or 'latest'.")
+@click.option("--candidate", type=int, required=True, help="Rank of the reviewed candidate.")
+@click.option("--rationale", default=None, help="Why the verdict was given.")
+@_run_option
+@_format_option
+def gate_identity_cmd(
+    verdict: str,
+    ranking_ref: str,
+    candidate: int,
+    rationale: str | None,
+    run_ref: str | None,
+    fmt: str,
+) -> None:
+    """Record the identity review (G-IDENT) of one candidate structure."""
+    from ailsa.record import gates
+    from ailsa.record.events import TEXT_CAP
+    from ailsa.record.finalize import NO_RUN_MESSAGE, FinalizeRefused, ranking_candidate
+    from ailsa.record.resolve import find_active_run
+
+    ref = find_active_run(run_ref)
+    if ref is None:
+        click.echo(f"ailsa: {f'run not found: {run_ref}' if run_ref else NO_RUN_MESSAGE}", err=True)
+        raise SystemExit(1)
+    run_dir = ref.run_dir
+    try:
+        ranking_id, smiles = ranking_candidate(run_dir, ranking_ref, candidate)
+    except FinalizeRefused as exc:
+        click.echo(f"ailsa: {exc}", err=True)
+        raise SystemExit(1) from None
+    canon = gates.canonical_smiles(smiles)
+    extra = {"ranking_id": ranking_id, "candidate": candidate, "smiles": canon}
+    if gates.frontier_run(run_dir):
+        role = gates.caller_role(run_dir)
+        if role is None:
+            gates.warn(
+                run_dir,
+                "gate_unattributed",
+                "identity verdict written by a caller without an agent id",
+            )
+        elif verdict == "unavailable":
+            if role != "coordinator":
+                gates.refuse(
+                    run_dir,
+                    gates.GATE_IDENTITY,
+                    f"only the coordinator records 'unavailable' (caller: {role})",
+                    **extra,
+                )
+        elif role != gates.DA_ROLE:
+            gates.refuse(
+                run_dir,
+                gates.GATE_IDENTITY,
+                f"only the devil's advocate records a passed or flagged identity verdict "
+                f"(caller: {role})",
+                **extra,
+            )
+        if verdict == "unavailable":
+            ok, reason = gates.unavailable_evidence(run_dir)
+            if not ok:
+                gates.refuse(
+                    run_dir,
+                    gates.GATE_IDENTITY,
+                    f"identity review unavailable is not on record with evidence: {reason}",
+                    **extra,
+                )
+    gates.record_decision(
+        run_dir,
+        gates.GATE_IDENTITY,
+        verdict,
+        rationale=(rationale or "")[:TEXT_CAP],
+        **extra,
+    )
+    _emit(
+        {"recorded": True, "gate": "identity", "verdict": verdict, **extra},
+        fmt,
+        [f"identity verdict recorded: {verdict} for candidate {candidate} of {ranking_id}"],
+    )
+
+
+@gate_group.command("coverage")
+@click.option(
+    "--verdict",
+    type=click.Choice(["pass", "fail"]),
+    required=True,
+    help="Recorded by the coordinator: pass when every multiplicity family was searched.",
+)
+@click.option("--missing", "missing", multiple=True, help="What was not covered (repeatable).")
+@_run_option
+@_format_option
+def gate_coverage_cmd(
+    verdict: str, missing: tuple[str, ...], run_ref: str | None, fmt: str
+) -> None:
+    """Record the multiplicity coverage verdict."""
+    from ailsa.record import gates
+    from ailsa.record.events import TEXT_CAP
+    from ailsa.record.finalize import NO_RUN_MESSAGE
+    from ailsa.record.resolve import find_active_run
+
+    ref = find_active_run(run_ref)
+    if ref is None:
+        click.echo(f"ailsa: {f'run not found: {run_ref}' if run_ref else NO_RUN_MESSAGE}", err=True)
+        raise SystemExit(1)
+    run_dir = ref.run_dir
+    items = [m[:TEXT_CAP] for m in missing]
+    if gates.frontier_run(run_dir):
+        role = gates.caller_role(run_dir)
+        if role is None:
+            gates.warn(
+                run_dir,
+                "gate_unattributed",
+                "coverage verdict written by a caller without an agent id",
+            )
+        elif role != "coordinator":
+            gates.refuse(
+                run_dir,
+                gates.GATE_COVERAGE,
+                f"only the coordinator records the coverage verdict (caller: {role})",
+            )
+    gates.record_decision(run_dir, gates.GATE_COVERAGE, verdict, missing=items)
+    _emit(
+        {"recorded": True, "gate": "coverage", "verdict": verdict, "missing": items},
+        fmt,
+        [f"coverage verdict recorded: {verdict}"],
+    )
+
+
 @run.command("start", context_settings={"ignore_unknown_options": True})
 @click.argument("dataset", type=click.Path(path_type=Path))
 @click.option(
