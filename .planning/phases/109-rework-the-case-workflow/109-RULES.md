@@ -237,6 +237,13 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-ana-22 | ailsa-solution-analyst | Declaration draft names the decisive ranking id | The newest ranking is the cross-check ranking | phase-report |
 | R-ana-23 | ailsa-solution-analyst | No report or ranking file written by the analyst | A hand-written copy is not the record | phase-report |
 | R-nmrb-01 | nmr-basics | DEPT-135 negative peaks are CH2, never inverted or ignored | A negative peak is a CH2 carbon, not noise | chemistry-necessity |
+| R-deref-01 | dereplicate | Report the tie group as it is, do not resolve it by order | Any order inside a tie is arbitrary and presents one stereoisomer as the answer | phase-report |
+| R-pred-01 | predict | The HOSE backend is for comparison only, never chosen automatically | It reports no uncertainty per carbon | phase-report |
+| R-pred-02 | predict | A support flag is information, not a rejection | A flagged environment can still be right | measurement |
+| R-san-01 | sanitise | Names never go on the command line | A command line stays in the process list and history of a session that must remain blind | phase-report |
+| R-san-02 | sanitise | Only the exit code of the check proves sanitisation | A re-reading is the step that let names through | uat-log |
+| R-san-03 | sanitise | Blind CASE only in a fresh session | The session has seen the identity, and per-folder memory carries answers | uat-log |
+| R-san-04 | sanitise | A file the check cannot see into is never counted as clean | An unseen file may hold the name | phase-report |
 
 ## Replaced by this phase
 

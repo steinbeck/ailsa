@@ -7,7 +7,8 @@ allowed-tools: [Bash]
 <objective>
 Predict 13C NMR chemical shifts for a given SMILES string using the ailsa prediction engine, shiftpred (fast tier by default; `--backend shiftpred-accurate`
 selects the accurate tier). `--backend hose` uses the HOSE tables of the reference database; use
-it for comparisons only, it is never chosen automatically. The output shows a sigma (ppm) and a
+it for comparisons only, it is never chosen automatically, because it reports no uncertainty per
+carbon and so gives the reader no way to weigh a shift. The output shows a sigma (ppm) and a
 status per carbon.
 
 The reference database holds COCONUT natural products with predicted 13C shifts and NMRShiftDB

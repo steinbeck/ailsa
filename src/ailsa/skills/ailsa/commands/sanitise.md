@@ -83,7 +83,7 @@ Also look at the directory names, including the dataset folder itself.
 - `##$NAME= <...>` and `##$NAME2= <...>` — the dataset-name field; the angle-bracket value is almost always the compound name. Redact the value, keep the field key: `##$NAME2= <[REDACTED]>`.
 - `$$ <path>` comment lines — Bruker writes the original acquisition/processing path here (e.g. `$$ /disk2/data/<user>/nmr/<truncated name>/7/acqus`, `$$ Z:/.../nmr/<compound name>/...`). The directory component is frequently the compound name. Redact only the name component, preserve the rest of the path.
 
-Write every identifying string, one per line, into a names file: names, synonyms, truncated forms (directory names often shorten a name), codes, CAS numbers, InChI and InChIKey, database ids, and the dataset folder name if it identifies the compound. Place the file outside the dataset and outside the output folder, for example in a fresh temporary folder. Names never go on the command line.
+Write every identifying string, one per line, into a names file: names, synonyms, truncated forms (directory names often shorten a name), codes, CAS numbers, InChI and InChIKey, database ids, and the dataset folder name if it identifies the compound. Place the file outside the dataset and outside the output folder, for example in a fresh temporary folder. Names never go on the command line, because a command line stays in the process list and the shell history of a session that must remain blind.
 </step>
 
 <step name="present_plan">
@@ -129,7 +129,7 @@ If `ailsa sanitise run` was called with `--min-prefix N`, add the same `--min-pr
 
 Exit 0 means no listed name remains: the dataset is sanitised. Exit 1: continue with the next findings. Exit 2: report the error. An error that starts with `not checkable:` names a file whose content the check cannot see into; it is never clean, so decide with the user whether that file stays out of the blind dataset. If you added names, run `ailsa sanitise run` again into a fresh output folder, because the copy was made with the shorter list.
 
-Do not declare the dataset sanitised from your own re-reading of the files; only the exit code of `ailsa sanitise check` counts.
+Do not declare the dataset sanitised from your own re-reading of the files, because a re-reading is the step that let a name through in the first place; only the exit code of `ailsa sanitise check` counts.
 </step>
 
 <step name="handoff_instructions">

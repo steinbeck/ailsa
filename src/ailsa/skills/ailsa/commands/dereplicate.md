@@ -16,7 +16,8 @@ COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nu
 
 Stereoisomers get identical predicted shifts, so a tie is expected. Each match carries a
 `tie_group`, and `top_tie_group_size` counts the matches tied with the top one: report the tie
-group as it is and do not resolve it by order. `candidates_without_shifts` counts formula
+group as it is and do not resolve it by order, because any order inside a tie is arbitrary and
+would present one stereoisomer as the answer. `candidates_without_shifts` counts formula
 candidates that have no stored shifts and so could not be scored.
 </objective>
 

@@ -85,6 +85,10 @@ Applies to: ailsa (frontier skill).
   engineer and the devil's advocate directly with `[REANALYSIS-RESULT]`.
 - Both agents list `SendMessage`, carry no task-tool wording and state the failure behind each
   rule.
+- The dereplicate, predict and sanitise commands state the failure behind their remaining rules
+  (tie group not resolved by order, HOSE backend for comparison only, names never on the command
+  line, the check's exit code as the only proof); the help command carries no rules. The predict
+  default stays the fast tier.
 
 ## 0.2.3
 
