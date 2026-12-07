@@ -663,3 +663,22 @@ def test_mechanics_needs_a_target() -> None:
     res = _invoke(["mechanics"])
     assert res.exit_code == 2
     assert "--run" in res.output and "--results" in res.output
+
+
+def test_mechanics_flow_flag(tmp_path: Path) -> None:
+    root = _tree(tmp_path, "flow", ("case-a", False))
+    assert "--flow" in _invoke(["mechanics", "--help"]).output
+    res = _invoke(["mechanics", "--results", str(root), "--gate", "--flow", "--format", "json"])
+    crit = json.loads(res.stdout)["reports"][0]["gate"]["criteria"]
+    for name in (
+        "review_loop_both_directions",
+        "da_results_copied",
+        "gate_decisions_recorded",
+        "no_gate_stall",
+        "no_gate_errors",
+    ):
+        assert name in crit
+    assert res.exit_code == 1  # the invented record has no review loop
+    res = _invoke(["mechanics", "--results", str(root), "--gate", "--format", "json"])
+    assert "no_gate_stall" not in json.loads(res.stdout)["reports"][0]["gate"]["criteria"]
+    assert _invoke(["mechanics", "--results", str(root), "--flow"]).exit_code != 0

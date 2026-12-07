@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ailsa.record.log import append_event
+from ailsa.record.log import RecordWriteRefused, append_event
 from ailsa.record.mechanics import (
     COORDINATOR_ALIASES,
     DRIVER_NUDGE_PREFIX,
@@ -745,3 +745,212 @@ def test_render_and_table(tmp_path: Path) -> None:
     table = render_table(rows)
     assert table.splitlines()[0].startswith("| case | state | outcome | runtime_s")
     assert "case-a" in table
+
+
+# ------------------------------------------------------------- channels, gates, flow
+
+PHASE_107_KEYS = {
+    "settled_by_agent",
+    "no_time_limit",
+    "no_permission_waits",
+    "no_human_messages",
+    "nudges_within_cap",
+    "resumes_within_cap",
+    "direct_specialist_messages",
+    "verify_clean",
+    "clean_exit",
+    "no_leftovers",
+    "report_complete",
+    "hooks_recorded",
+}
+FLOW_KEYS = {
+    "review_loop_both_directions",
+    "da_results_copied",
+    "gate_decisions_recorded",
+    "no_gate_stall",
+    "no_gate_errors",
+}
+
+
+def _text_msg(run: Path, sender: str, to: str, text: str) -> None:
+    add(run, "agent.message", {"from": sender, "to": to, "kind": "message", "text": text})
+
+
+def _gate_event(run: Path, gate: str, verdict: str) -> None:
+    add(run, "gate.result", {"gate": gate, "verdict": verdict}, TOOL)
+
+
+def _flow_run(tmp_path: Path, name: str) -> Path:
+    """A team record with a complete review loop and a copy; no gate events yet."""
+    run = team_record(tmp_path, name)
+    a = IDS
+    _text_msg(run, a["ailsa-lsd-engineer"], "devils-advocate", "[REVIEW-REQUEST] file")
+    _text_msg(run, a["ailsa-devils-advocate"], "lsd-engineer", "[VALIDATION-PASSED] ok")
+    _text_msg(run, a["ailsa-devils-advocate"], "main", "[COPY] [VALIDATION-PASSED] ok")
+    return run
+
+
+def _flow(run: Path) -> dict[str, Any]:
+    try:
+        finish(run, {"kind": "tool", "name": "ailsa run close"})
+    except RecordWriteRefused:
+        pass  # already closed by an earlier call
+    return team_gate(mechanics(run), GOOD_POST, flow=True)
+
+
+def test_channels_count_the_two_direct_routes(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "ch1")
+    ch = mechanics(run)["channels"]
+    assert ch["review_requests"] == 1
+    assert ch["review_replies"] == 1
+    assert ch["copies"] == 1
+    assert ch["uncopied_results"] == 0
+    assert mechanics(run)["errors"] == {}
+
+
+def test_chemist_channel_and_off_route(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "ch2")
+    a = IDS
+    _text_msg(run, a["ailsa-lsd-engineer"], "nmr-chemist", "[REANALYSIS-REQUEST] x")
+    _text_msg(run, a["ailsa-nmr-chemist"], "lsd-engineer", "[REANALYSIS-RESULT] x")
+    _text_msg(run, a["ailsa-solution-analyst"], "nmr-chemist", "hello")
+    ch = mechanics(run)["channels"]
+    assert ch["chemist_requests"] == 1
+    assert ch["chemist_replies"] == 1
+    assert ch["off_route"] == {"solution-analyst -> nmr-chemist": 1}
+    assert _flow(run)["criteria"]["review_loop_both_directions"] is True
+
+
+def test_uncopied_validation_result_fails_the_copy_criterion(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch3")
+    a = IDS
+    _text_msg(run, a["ailsa-lsd-engineer"], "devils-advocate", "[REVIEW-REQUEST] f")
+    _text_msg(run, a["ailsa-devils-advocate"], "lsd-engineer", "[VALIDATION-BLOCKED] no")
+    assert mechanics(run)["channels"]["uncopied_results"] == 1
+    flow = _flow(run)
+    assert flow["criteria"]["da_results_copied"] is False
+    assert flow["pass"] is False
+
+
+def test_each_result_needs_its_own_copy(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "ch4")
+    a = IDS
+    _text_msg(run, a["ailsa-devils-advocate"], "lsd-engineer", "[VALIDATION-BLOCKED] again")
+    assert mechanics(run)["channels"]["uncopied_results"] == 1
+
+
+def test_no_review_loop_fails_the_flow_criterion(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch5")
+    flow = _flow(run)
+    assert flow["criteria"]["review_loop_both_directions"] is False
+    assert flow["criteria"]["da_results_copied"] is False
+
+
+def test_gate_decisions_and_solver_starts(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "g20")
+    _gate_event(run, "solver-input", "approved")
+    _gate_event(run, "solver-input", "passed")
+    gates = mechanics(run)["gates"]
+    assert gates["decisions"]["solver-input"] == {"approved": 1, "passed": 1}
+    assert gates["solver_starts"] == 1 and gates["solver_passes"] == 1
+    assert gates["final_passed"] is False
+    # the fixture declares a proposal: it needs a passed final-checks decision
+    assert _flow(run)["criteria"]["gate_decisions_recorded"] is False
+    _gate_event(run, "final-checks", "passed")
+    assert _flow(run)["criteria"]["gate_decisions_recorded"] is True
+    assert _flow(run)["pass"] is True
+
+
+def test_solver_start_without_a_pass_is_not_recorded(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "g21")
+    _gate_event(run, "final-checks", "passed")
+    assert _flow(run)["criteria"]["gate_decisions_recorded"] is False
+
+
+def _refuse(run: Path, n: int, gate: str = "solver-input") -> None:
+    for _ in range(n):
+        _gate_event(run, gate, "refused")
+
+
+def _passing_gates(run: Path) -> None:
+    _gate_event(run, "solver-input", "passed")
+    _gate_event(run, "final-checks", "passed")
+
+
+def test_refusal_runs_and_stall(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "g22")
+    _refuse(run, 3)
+    _passing_gates(run)
+    gates = mechanics(run)["gates"]
+    assert gates["refusals"] == {"solver-input": 3}
+    assert gates["max_consecutive_refusals"] == {"solver-input": 3}
+    assert gates["unresolved_refusals"] == []
+    assert _flow(run)["criteria"]["no_gate_stall"] is True
+    run = _flow_run(tmp_path, "g23")
+    _refuse(run, 4)
+    _passing_gates(run)
+    assert mechanics(run)["gates"]["max_consecutive_refusals"] == {"solver-input": 4}
+    assert _flow(run)["criteria"]["no_gate_stall"] is False
+
+
+def test_last_decision_refused_is_unresolved(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "g24")
+    _gate_event(run, "solver-input", "passed")
+    _refuse(run, 1)
+    gates = mechanics(run)["gates"]
+    assert gates["unresolved_refusals"] == ["solver-input"]
+    assert _flow(run)["criteria"]["no_gate_stall"] is False
+
+
+def test_gate_warnings_are_counted(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "g25")
+    _passing_gates(run)
+    for code in ("gate_unattributed", "identity_review_unavailable"):
+        add(run, "warning.raised", {"code": code, "message": "m"}, TOOL)
+    gates = mechanics(run)["gates"]
+    assert gates["unattributed"] == 1 and gates["identity_unavailable"] == 1
+    assert gates["errors"] == 0
+    assert _flow(run)["pass"] is True  # unavailable identity reviews are a warning only
+    add(run, "warning.raised", {"code": "gate_error", "message": "m"}, TOOL)
+    assert mechanics(run)["gates"]["errors"] == 1
+    assert _flow(run)["criteria"]["no_gate_errors"] is False
+
+
+def test_exit_3_is_a_refusal_not_an_unusable_result(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "g26")
+    aid = IDS["ailsa-lsd-engineer"]
+    _tool(run, ["lsd", "run"], 3, 40, aid)
+    _tool(run, ["read", "x"], 2, 5, aid)
+    tools = mechanics(run)["tools"]
+    assert tools["gate_refusals"] == 1
+    assert tools["by_agent"]["lsd-engineer"]["refused"] == 1
+    assert tools["unusable_by_reason"] == {"exit_code": 1}
+
+
+def test_gate_without_flow_keeps_the_phase_107_criteria(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "g27")
+    plain = team_gate(mechanics(run), GOOD_POST)
+    assert set(plain["criteria"]) == PHASE_107_KEYS
+    assert set(team_gate(mechanics(run), GOOD_POST, flow=True)["criteria"]) == (
+        PHASE_107_KEYS | FLOW_KEYS
+    )
+
+
+def test_flow_criteria_are_missing_when_their_sections_failed(tmp_path: Path) -> None:
+    rep = mechanics(_flow_run(tmp_path, "g28"))
+    rep["errors"] = {"channels": "boom", "gates": "boom"}
+    rep["channels"] = {}
+    rep["gates"] = {}
+    flow = team_gate(rep, GOOD_POST, flow=True)
+    for name in FLOW_KEYS:
+        assert flow["criteria"][name] is None, name
+    assert flow["pass"] is False
+
+
+def test_report_shows_channels_and_gates(tmp_path: Path) -> None:
+    run = _flow_run(tmp_path, "g29")
+    _passing_gates(run)
+    text = render_markdown(mechanics(run))
+    assert "## Channels" in text and "## Gates" in text
+    row = sample_table([mechanics(run)])[0]
+    assert row["review_loop"] == "1/1" and row["copies"] == 1
