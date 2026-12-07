@@ -414,3 +414,122 @@ def test_prop_details_reach_the_json() -> None:
     check = next(c for c in d["checks"] if c["id"] == "prop-evidence")
     assert check["details"][0]["neighbour_list"] == "L2"
     assert "details" not in next(c for c in d["checks"] if c["id"] == "sp2-parity")
+
+
+# --- the devil's advocate approval (gate 1 input) -------------------------------------------
+
+import json  # noqa: E402
+
+from click.testing import CliRunner  # noqa: E402
+
+from ailsa.cli.lsd import lsd  # noqa: E402
+from ailsa.record.fsutil import sha256_bytes  # noqa: E402
+from ailsa.record.log import read_events  # noqa: E402
+
+from .record.conftest import new_run, workspace  # noqa: E402,F401
+from .record.test_gates import DA_ID, LSD_ID, created, team  # noqa: E402
+
+CRITICAL_TEXT = BASE.replace("HSQC 2 2\n", "HSQC 2 2\nHSQC 2 9\n")
+
+
+def _setup(
+    new_run: tuple[str, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    skill: str | None = "ailsa",
+    agent: str | None = DA_ID,
+) -> tuple[Path, Path]:
+    _, run_dir = new_run
+    created(run_dir, skill)
+    team(run_dir)
+    f = tmp_path / "c.lsd"
+    f.write_text(text)
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run_dir))
+    if agent is None:
+        monkeypatch.delenv("AILSA_AGENT_ID", raising=False)
+    else:
+        monkeypatch.setenv("AILSA_AGENT_ID", agent)
+    return run_dir, f
+
+
+def _of(run_dir: Path, type_: str) -> list[dict]:  # type: ignore[type-arg]
+    return [e["payload"] for e in read_events(run_dir)["events"] if e["type"] == type_]
+
+
+def test_da_approves_clean_file(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, BASE)
+    res = CliRunner().invoke(lsd, ["validate", str(f), "--approve"])
+    assert res.exit_code == 0, res.output
+    (v,) = _of(run_dir, "validation.result")
+    assert v["validator"] == "ailsa lsd validate" and v["verdict"] == "clean"
+    assert v["check_ids"] == "" and v["lsd_sha256"] == sha256_bytes(BASE.encode())
+    (g,) = _of(run_dir, "gate.result")
+    assert g["gate"] == "solver-input" and g["verdict"] == "approved"
+    assert g["lsd_sha256"] == v["lsd_sha256"] and g["overridden"] == [] and g["reason"] is None
+
+
+@pytest.mark.parametrize("agent", [LSD_ID, "main"])
+def test_other_roles_refused(new_run, tmp_path, monkeypatch, agent) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, BASE, agent=agent)
+    res = CliRunner().invoke(lsd, ["validate", str(f), "--approve"])
+    assert res.exit_code == 3
+    assert "only the devil's advocate approves a solver input" in res.output
+    verdicts = [g["verdict"] for g in _of(run_dir, "gate.result")]
+    assert verdicts == ["refused"]
+
+
+def test_unattributed_warns(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, BASE, agent=None)
+    res = CliRunner().invoke(lsd, ["validate", str(f), "--approve"])
+    assert res.exit_code == 0, res.output
+    assert [g["verdict"] for g in _of(run_dir, "gate.result")] == ["approved"]
+    assert "gate_unattributed" in [w["code"] for w in _of(run_dir, "warning.raised")]
+
+
+def test_critical_needs_reason(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, CRITICAL_TEXT)
+    res = CliRunner().invoke(lsd, ["validate", str(f), "--approve"])
+    assert res.exit_code == 3
+    assert "hsqc-unique" in res.output and "--override-reason" in res.output
+    assert [g["verdict"] for g in _of(run_dir, "gate.result")] == ["refused"]
+    assert _of(run_dir, "validation.result")[0]["verdict"] == "critical"
+
+
+def test_critical_with_reason_approved(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, CRITICAL_TEXT)
+    res = CliRunner().invoke(
+        lsd, ["validate", str(f), "--approve", "--override-reason", "duplicate is intended"]
+    )
+    assert res.exit_code == 1  # the report stays honest
+    (g,) = _of(run_dir, "gate.result")
+    assert g["verdict"] == "approved" and g["overridden"] == ["hsqc-unique"]
+    assert g["reason"] == "duplicate is intended"
+
+
+def test_without_approve_only_validation_result(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, CRITICAL_TEXT)
+    res = CliRunner().invoke(lsd, ["validate", str(f)])
+    assert res.exit_code == 1
+    assert len(_of(run_dir, "validation.result")) == 1
+    assert _of(run_dir, "gate.result") == []
+
+
+def test_non_frontier_run_records_without_role_rule(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, BASE, skill="ailsa-lite", agent=LSD_ID)
+    res = CliRunner().invoke(lsd, ["validate", str(f), "--approve"])
+    assert res.exit_code == 0, res.output
+    assert [g["verdict"] for g in _of(run_dir, "gate.result")] == ["approved"]
+
+
+def test_outside_a_run(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    for name in ("AILSA_RUN_DIR", "AILSA_REQUIRE_RUN", "CLAUDE_CODE_SESSION_ID"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AILSA_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.chdir(tmp_path)
+    f = tmp_path / "c.lsd"
+    f.write_text(BASE)
+    res = CliRunner().invoke(lsd, ["validate", str(f), "--approve", "--format", "json"])
+    assert res.exit_code == 0
+    assert "no active run: approval not recorded" in res.output
+    assert json.loads(res.stdout.split("\nailsa:")[0])["md5"]
