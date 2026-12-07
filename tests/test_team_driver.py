@@ -464,20 +464,23 @@ def test_tmux_argv(monkeypatch: pytest.MonkeyPatch) -> None:
         return subprocess.CompletedProcess(argv, 0, stdout="screen", stderr="")
 
     monkeypatch.setattr(td.subprocess, "run", fake_run)
-    t = td.Tmux()
-    t.new_session("s1", "bash x", {"A": "1"})
+    t = td.Tmux(socket="ailsa-bench-77")
+    t.new_session("s1", "bash x")
     t.send_literal("s1", "/exit")
     t.send_enter("s1")
     assert t.capture("s1") == "screen"
     assert t.has_session("s1")
     t.kill_session("s1")
-    assert seen[0] == ["tmux", "new-session", "-d", "-s", "s1", "-x", "200", "-y", "50",
-                       "-e", "A=1", "bash x"]
-    assert seen[1] == ["tmux", "send-keys", "-t", "=s1:", "-l", "/exit"]
-    assert seen[2] == ["tmux", "send-keys", "-t", "=s1:", "Enter"]
-    assert seen[3] == ["tmux", "capture-pane", "-p", "-t", "=s1:"]
-    assert seen[4] == ["tmux", "has-session", "-t", "=s1"]
-    assert seen[5] == ["tmux", "kill-session", "-t", "=s1"]
+    t.kill_server()
+    pre = ["tmux", "-L", "ailsa-bench-77"]
+    assert seen[0] == [*pre, "new-session", "-d", "-s", "s1", "-x", "200", "-y", "50", "bash x"]
+    assert seen[1] == [*pre, "send-keys", "-t", "=s1:", "-l", "/exit"]
+    assert seen[2] == [*pre, "send-keys", "-t", "=s1:", "Enter"]
+    assert seen[3] == [*pre, "capture-pane", "-p", "-t", "=s1:"]
+    assert seen[4] == [*pre, "has-session", "-t", "=s1"]
+    assert seen[5] == [*pre, "kill-session", "-t", "=s1"]
+    assert seen[6] == [*pre, "kill-server"]
+    assert td.Tmux().socket == f"ailsa-bench-{os.getpid()}"
 
 
 # --- sweep, end marker, batch entry --------------------------------------------------------
@@ -975,3 +978,82 @@ def test_wr05_snapshot_drops_dead_pids_so_a_late_solver_enters(tmp_path: Path) -
     w.on_exit = w.kill_launcher
     res = _drive(w)
     assert [e["pid"] for e in res["leftover"]] == [5000]
+
+
+# --- review findings: names, private socket, environment file, stop wait (WR-04, WR-06) ---------
+
+
+def test_wr04_dotted_case_keeps_its_session(tmp_path: Path) -> None:
+    w = World(tmp_path, case="X.y-1")
+    w.on_tick = lambda t: w.make_run(declared=True) if t >= 5 and not w.run_dir.exists() else None
+    w.on_exit = w.kill_launcher
+    res = _drive(w)
+    assert res["case"] == "X.y-1"
+    assert res["session"] == "ailsa-team-X_y-1-abc123"
+    assert res["error"] is None and res["exit_path"] == "exit_command"
+    assert ("new", "ailsa-team-X_y-1-abc123") == w.calls[0][:2]
+
+
+def test_wr06_env_file_is_private_and_sourceable(tmp_path: Path) -> None:
+    env = {"CLAUDE_X": "se cret'q $HOME", "ANTHROPIC_API_KEY": "k-1"}
+    target = td._write_env_file(tmp_path, env)
+    assert target.parent == tmp_path
+    assert (target.stat().st_mode & 0o777) == 0o600
+    out = subprocess.run(
+        ["bash", "-c", f". {target}; printf %s \"$CLAUDE_X|$ANTHROPIC_API_KEY\""],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, check=True,
+    ).stdout
+    assert out == "se cret'q $HOME|k-1"
+
+
+def test_wr06_secrets_never_travel_in_the_tmux_command(tmp_path: Path) -> None:
+    w = World(tmp_path)
+    modes: list[int] = []
+
+    class Spy(FakeTmux):
+        def new_session(self, name, command, env=None):
+            assert not env  # nothing travels as -e KEY=VALUE
+            modes.append((w.results / w.case / td.ENV_FILE).stat().st_mode & 0o777)
+            super().new_session(name, command, env)
+
+    w.on_tick = lambda t: w.make_run(declared=True) if t >= 5 and not w.run_dir.exists() else None
+    w.on_exit = w.kill_launcher
+    cfg = _cfg(w, env={"CLAUDE_X": "topsecret", "ANTHROPIC_API_KEY": "topsecret2"})
+    td.drive_case(
+        w.case, cfg, tmux=Spy(w), ps=w.ps, signal_fn=w.signal_fn, clock=FakeClock(w),
+        session_suffix="abc123",
+    )
+    command = w.calls[0][2]
+    assert "topsecret" not in command and td.ENV_FILE in command and "exec bash" in command
+    assert modes == [0o600]
+    assert not (w.results / w.case / td.ENV_FILE).exists()  # removed at the end of the case
+
+
+def test_stop_event_ends_the_drive_within_one_poll(tmp_path: Path) -> None:
+    w = World(tmp_path)
+
+    class Stop:
+        def __init__(self) -> None:
+            self.flag = False
+            self.waits: list[float] = []
+
+        def is_set(self) -> bool:
+            return self.flag
+
+        def wait(self, seconds: float) -> bool:
+            self.waits.append(seconds)
+            w.t += seconds
+            self.flag = True  # the abort arrives during the first poll wait
+            return True
+
+    stop = Stop()
+    res = _drive(w, stop=stop)
+    assert res["aborted"] is True
+    assert stop.waits == [5]  # one poll, not a sleep
+
+
+def test_fence_names_gate_refusals() -> None:
+    assert (
+        "A refused ailsa command is a normal result: do the step it names and retry."
+        in TEAM_SH.read_text()
+    )
