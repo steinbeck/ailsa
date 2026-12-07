@@ -29,27 +29,27 @@ Phase: 109
 Plan: Not started
 Status: Ready to plan
 
-**Resume here (2026-12-07 ~12:00) — Phase 108.2, plans 01–17 and 20 done:**
+**Resume here (2026-12-07 ~15:30) — Phase 108.2 COMPLETE (verification passed 5/5):**
 
-- Plan 20 done (D-17 `remove-all`): rebuilt v6 live on Sheldon and vitus (sha256 d8f8b1f2…, md5 20cd7ded…), old file kept
-  as `ailsa-derep-v6-pre-review.db`; figshare zip (md5 d13ad76a…, pinned in `DATABASE_MD5`) and Zenodo 2.0 package
-  regenerated under `~/Dropbox/temp/ailsa-figshare-v6-2026-12/` and `ailsa-zenodo-shifts-v2-2026-12/` (pre-fix ones in
-  `~/Dropbox/temp/superseded-1082-pre-review/`); measurements redone (all graded figures unchanged; hose_stats bit-identical,
-  so the HOSE arm stays valid); parity exit 0 without waivers; Sheldon heads = local HEAD after the closing docs commit.
-  Nothing uploaded or pushed. Private evidence: `~/Dropbox/develop/data/nmrdata/coconut-1082/r2/`.
-
-- Earlier: plans 01–17 (SUMMARYs), gate passed, code review `108.2-REVIEW.md`
-  (2 critical, 9 warnings) fixed in `9ee7421e..8a0c59b2` (`108.2-REVIEW-FIX.md`), todo for the DB-path atom-index base.
-
-- Running: HOSE re-rank arm `hose-v6` on Sheldon (PID 1249771, 902 units, started 2026-12-06 20:37Z, ~1 day; status
-  `/mnt/raid_drive/chris/ailsa-1082/rerank/hose-v6.status`, ends with `exit=`). A local background wait re-invokes the
-  lane; then run plan 18 (grading on vitus).
-
-- Then plan 19 (owner wave: licence wording CC0 vs CC BY 4.0, Zenodo 2.0 upload as new version of 24872452, figshare
-  v6 upload, push), then code-review re-check, verifier, phase close.
-
-- Do not touch `ailsa-1082/db/ailsa-derep-v6.db` / `db/ailsa-derep-v5.db` while the arm runs. Ponder copies go
-  directly from Sheldon (`stein@ponder.uni-jena.de`). Requirements COCO-01..05 stay unticked until verification.
+- COCONUT part of the reference DB rebuilt from the COCONUT 2.0 December 2026 dump (sha256 0eca8a22…): 21,078 entries
+  removed (14,143 flagged in the Steinbeck-Lab/coconut issues #878/#880/#428/#759/#881 tiers 1+2a/#882; 6,935 damaged
+  structures only), 1,080,183 kept; sibling policy D-17 `remove-all` (owner rejected organism+citation as NP evidence).
+  shiftpred 1.2.0 accurate shifts recomputed on Sheldon; v6 live on Sheldon and vitus (md5 20cd7ded…; old files kept).
+- Published (owner, 2026-12-07): figshare 31073554 **version 6** (file 72320854, zip md5 d13ad76a…, now `DATABASE_URL`)
+  and Zenodo shift dataset **version 2.0** doi:10.5281/zenodo.24927199 (concept DOI 10.5281/zenodo.24872451, used in all
+  texts; 11 files incl. the removal list; wording CC0 as stated on the COCONUT download page). API checks and a real
+  download verified.
+- Credit rule (owner, 2026-12-07): COCONUT is cited ONLY with the NAR paper (Chandrasekhar et al., Nucleic Acids Res. 53,
+  D634 (2025), doi:10.1093/nar/gkae1063); the old Sorokina publications are never cited (`scripts/coconut_credit.py check`
+  and the outside-face check reject them). History: versions 1–5 used an earlier COCONUT release; versions 1–4 the
+  predicted shifts published by J.-M. Nuzillard.
+- Results (108.2-MEASUREMENT.md): dereplication rank 1 102 → 108 of 234 (6:0, p 0.031); HOSE path 138 vs 135 of 202
+  (p 0.375); detection log-loss +0.0023 (todo filed). Todos for Phase 109: detection log-loss, rank loss while present,
+  revoked answer, DB-path atom-index base.
+- Pushed `28218e58..edd76aff` (owner's yes). Phase-close commits after that are local; push needs the owner's yes.
+- Housekeeping later: Sheldon `/mnt/raid_drive/chris/ailsa-1082/` (work data, ~tens of GB) and the scratch dirs
+  `ailsa-1082-scratch/`, `meta12/`; `~/Dropbox/temp/superseded-1082-pre-review/` (owner may delete).
+- Next: Phase 109 (rework the CASE workflow) → `/gsd-discuss-phase 109`.
 
 **Resume here (2026-12-06) — Phase 108.1 COMPLETE (verification passed):**
 
