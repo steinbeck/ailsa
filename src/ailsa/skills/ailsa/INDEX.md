@@ -37,7 +37,7 @@ A coordinator command runs the workflow and hands the chemistry to four speciali
 - [diagnose-zero-solutions](references/diagnose-zero-solutions.md): the diagnostic specialist's five checks when LSD returns no solution
 - [diagnostic-report](references/diagnostic-report.md): template and file name of `DIAGNOSTIC-REPORT.md`
 - [intervention](references/intervention.md): the coordinator's advisories per loop pattern, intervention counting, delegation and escalation
-- [inventory-validation](references/inventory-validation.md): the devil's advocate's inventory checks: extraction, reconciliation with the file and the previous iteration, ELIM budget, the gates G7 and G-PROP-EVIDENCE
+- [inventory-validation](references/inventory-validation.md): the devil's advocate's inventory checks: extraction, reconciliation with the file and the previous iteration, ELIM usage, the gate G-PROP-EVIDENCE
 - [loop-patterns](references/loop-patterns.md): iteration and stopping patterns
 - [lsd-reference](references/lsd-reference.md): LSD commands, filter block, running LSD and the checklist before every run
 - [lsd-search](references/lsd-search.md): what LSD searches: DUPL/MAXS, fragment goodlist, per-family multiplicity search

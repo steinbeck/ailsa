@@ -1,8 +1,10 @@
 # Inventory validation
 
 How the devil's advocate (DA) checks the constraint inventory of an LSD file: extract it with the
-CLI, reconcile it with the file and with the previous iteration, check the ELIM budget and the
-failure-mode gates G7 and G-PROP-EVIDENCE, and review the detection coverage.
+CLI, reconcile it with the file and with the previous iteration, check the ELIM usage and the
+failure-mode gate G-PROP-EVIDENCE, and review the detection coverage. The review ends as
+described in `validation-checks.md`: the mechanical checks come from `ailsa lsd validate`, the
+judgement checks stay with the DA, and the approval is recorded with `--approve`.
 
 The constraint inventory is a JSON block embedded in `;`-prefixed comment lines at the top of every
 LSD file, between the delimiters `; === CONSTRAINT INVENTORY v2 ===` and
@@ -16,9 +18,8 @@ read-only agent.
 - Check 1: inventory accurate
 - Check 2: no regression
 - Check 3: content preserved
-- Check 4: ELIM budget sanity
-- Check 5: failure-mode gates
-- G7: file modified after validation
+- Check 4: ELIM usage
+- Check 5: failure-mode gate
 - G-PROP-EVIDENCE: hard heteroatom constraint without evidence
 - Detection coverage
 - Inventory-based form of the failure-mode checks
@@ -52,7 +53,8 @@ file.
 
 ### Check 1: inventory accurate
 
-The inventory counts match the actual LSD file. The command makes this comparison and reports it
+Prevents: counts that drift from the file make every later comparison meaningless. The inventory
+counts match the actual LSD file. The command makes this comparison and reports it
 as `inventory-accuracy`; the table defines what it compares.
 
 | Inventory field | Counted in the file | Match |
@@ -77,7 +79,8 @@ stale fragment references; the ring filters F1 and F2 stay).
 Reported as `inventory-regression` (inventory against the previous inventory) and
 `previous-constraints-kept` / `previous-soft-counts` (file against the previous file).
 
-The current counts are at least the previous iteration's counts.
+Prevents: a constraint lost between iterations. The current counts are at least the previous
+iteration's counts.
 
 | Field | Expected | Alert if |
 |-------|----------|----------|
@@ -92,78 +95,45 @@ The current counts are at least the previous iteration's counts.
 
 ### Check 3: content preserved
 
-Every item in the previous iteration's arrays exists in the current ones. For the array fields
+Prevents: counts that match while content is lost. Every item in the previous iteration's arrays
+exists in the current ones. For the array fields
 (`bond_constraints`, `cosy_equiv_pairs`, `grouped_hmbc`, each batch in `hmbc_batches`), check that
 every string in the previous array appears in the current array. A missing item: `CRITICAL`. For
 ring exclusion, check that `ring_exclusion_enabled` stays true across iterations and that the three
 DEFF F1/F2/FEXP lines are present verbatim.
 
-### Check 4: ELIM budget sanity
+### Check 4: ELIM usage
 
-Extract `elim_budget` from the constraint inventory (0 if absent).
+Read `elim_budget` from the constraint inventory (0 if absent). Reported as `elim-usage`; the
+three gates below are `WARNING` and flag procedural deviations without blocking the solver run.
+No run or measurement singles out a fixed ceiling for the ELIM value, so the DA judges it from
+the run's own history of attempts and gives the reason in the verdict.
 
-**G-ELIM-1: excessive ELIM N without documented escalation history.** Take the iteration count
-from the inventory and check the `[ITERATION-COMPLETE]` history in the notes of the generated
-progress log (run `ailsa run render`; it prints the path). If
-`elim_budget > 3` and no earlier `[ITERATION-COMPLETE]` documents the N=1, 2 and 3 attempts:
-`WARNING` — "Excessive ELIM N without documented escalation history. Confirm N=1, N=2, N=3 were
-tried first per the ELIM Escalation procedure."
+**G-ELIM-2: HMBC with an explicit bond range is immune to ELIM.** Prevents: ELIM cannot act on
+such a line. If any HMBC line contains an explicit bond range (4 numeric arguments) and `ELIM` is
+present: `WARNING` -- use plain `HMBC X Y` (no range) so ELIM can act on it (LSD manual line 549).
 
-**G-ELIM-2: HMBC with an explicit bond range is immune to ELIM.**
+**G-ELIM-3: ELIM added in the first iteration before all HMBC lines are included.** Prevents: ELIM
+hides a wrong line instead of exposing it. If ELIM is present in iteration 1 (inventory
+`iteration == 1`) and `elim_budget > 0`: `WARNING` -- ELIM belongs after all HMBC are included and
+0 plausible solutions remain.
 
-If any HMBC line contains an explicit bond range (4 numeric arguments) and `ELIM` is present:
-`WARNING` — "HMBC with explicit bond range is immune to ELIM. Use plain `HMBC X Y` (no range) so
-ELIM can act on it (LSD manual line 549)." Reported as `elim-usage`.
+**G-ELIM-4: plain COSY equivalence pairs can be dropped by ELIM.** Prevents: ELIM drops an
+aromatic equivalence pair. If any aromatic COSY equivalence pair (tagged `; equiv-pair`) is
+written as plain `COSY X Y` (only 2 numeric arguments) and ELIM is present: `WARNING` -- write
+`COSY X Y 3 3` to protect the pair (LSD manual line 521).
 
-**G-ELIM-3: ELIM added in the first iteration before all HMBC lines are included.** If ELIM is
-present in iteration 1 (inventory `iteration == 1`) and `elim_budget > 0`: `WARNING` — "ELIM should
-only be added after all HMBC are included and 0 plausible solutions remain. Escalate per the ELIM
-Escalation procedure."
+### Check 5: failure-mode gate
 
-**G-ELIM-4: plain COSY equivalence pairs can be dropped by ELIM.**
-
-If any aromatic COSY equivalence pair (tagged `; equiv-pair`) is written as plain `COSY X Y` (no
-explicit range, only 2 numeric arguments) and ELIM is present: `WARNING` — "Plain `COSY X Y` is
-ELIM-droppable. Write `COSY X Y 3 3` to protect aromatic equivalence pairs from elimination (LSD
-manual line 521)." Reported as `elim-usage`.
-
-All G-ELIM gates are `WARNING`, not `CRITICAL`. They flag procedural deviations and do not block the
-solver run.
-
-### Check 5: failure-mode gates
-
-These gates detect specific failure modes. G7 is a hash check that the LSD engineer performs.
-
-### G7: file modified after validation
-
-Severity `CRITICAL`; the LSD engineer's self-check, not a check the DA runs itself. The DA puts the
-file hash into its `[VALIDATION-PASSED]` message, and the LSD engineer verifies the hash before it
-invokes the solver.
-
-The DA's part: with `[VALIDATION-PASSED]`, include the `md5` field of the JSON that
-`ailsa lsd validate` printed for this file.
-
-Add to the `[VALIDATION-PASSED]` message:
-
-```
-File hash at approval: <FILE_HASH>  (md5)
-```
-
-The LSD engineer's part, before running the solver: recompute the file hash with
-`ailsa lsd validate <file> --format json` (the `md5` field) and compare it with
-the hash in the `[DA-APPROVED]` relay message from the coordinator. If the hashes differ, do not
-run the solver; send a `CRITICAL` error to the coordinator.
-
-Trigger: the hash at solver invocation differs from the hash at DA approval: `CRITICAL` (the LSD
-engineer blocks the run).
-
-Why: the LSD file may be modified after DA approval; this check detects that.
+The approval of the exact file content is no check the DA performs by hand: `ailsa lsd validate
+--approve` records it bound to the file, and the solver run is refused for any other content. A
+file edited after the approval needs a new review.
 
 ### G-PROP-EVIDENCE: hard heteroatom constraint without evidence
 
 Severity `CRITICAL`.
 
-Trigger: the LSD file contains a hard heteroatom constraint (a `PROP` whose neighbour list, the
+Prevents: a wrong hard constraint excludes the true structure. Trigger: the LSD file contains a hard heteroatom constraint (a `PROP` whose neighbour list, the
 third field, holds O or N atoms, such as `ELEM L2 O` with `PROP 12 1 L2`; or
 `BOND X O`/`BOND X N` outside the carbonyl exception for Cq at 160-220 ppm), and the constraint
 inventory's `applied_from_detection` entry for it does not cite (i) direct connectivity evidence
@@ -220,7 +190,7 @@ G-PROP-EVIDENCE: Hard heteroatom constraint [{constraint}] lacks sufficient evid
 The gate blocks the solver run: an incorrect hard heteroatom PROP or BOND excludes the correct
 solution, and 13C ranking cannot recover from it.
 
-Why: the failure mode is an agent that reads a borderline 'typical' heteroatom frequency, inflates
+Prevents: the failure mode is an agent that reads a borderline 'typical' heteroatom frequency, inflates
 it by renormalisation and emits a hard constraint, while carbon is actually the dominant
 neighbour, consistent with a carbon substituent at that shift. An open placement lets LSD generate
 all variants, and ranking then discriminates correctly.
@@ -228,10 +198,10 @@ all variants, and ranking then discriminates correctly.
 ## Detection coverage
 
 Review the `pending_from_detection` array in the inventory:
-- If an item has been pending for 3 or more iterations (compare the `iteration` numbers between
-  inventories): flag `WARNING` -- "Detection result '{item}' pending since iteration N, now
-  iteration N+3. Review whether to apply or mark not_applicable."
-- This catches signal grouping that was never applied and detection results that were never
+- If an item stays pending across iterations (compare the `iteration` numbers between inventories)
+  without a stated reason: flag `WARNING` -- "Detection result '{item}' pending since iteration N.
+  Review whether to apply or mark not_applicable."
+- Prevents: signal grouping that was never applied and detection results that were never
   translated into constraints.
 
 ## Inventory-based form of the failure-mode checks
@@ -247,7 +217,7 @@ inventory-based checks instead of, or in addition to, the command's file checks:
   lines: `CRITICAL` (LSD `error 150`); rewrite them as the native DEFF F1/F2 + FEXP block.
   Without inventory (legacy): the `ring-exclusion` and `filter-expression` checks of the command.
 - **Signal grouping applied:** check the `pending_from_detection` array. Grouping that was detected
-  but never applied stays pending and triggers the `WARNING` above after 3 iterations.
+  but never applied stays pending and triggers the `WARNING` above.
   Without inventory (legacy): cross-reference the NMR chemist's detection message with the COSY
   equiv-pair constraints and the grouped HMBC notation in the file.
 - **Grouped HMBC notation kept:** use the inventory's `grouped_hmbc` array. Check 2 confirms that

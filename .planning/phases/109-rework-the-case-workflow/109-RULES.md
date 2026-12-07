@@ -166,6 +166,34 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-da-12 | ailsa-devils-advocate | Mechanical check by command, then the judgement checks | The command does not reach grouping, detection coverage and heteroatom evidence | phase-report |
 | R-da-15 | ailsa-devils-advocate | Approve with the command so the approval is recorded; override only with a reason | A prose approval is not the record | phase-report |
 | R-da-16 | ailsa-devils-advocate | The devil's advocate records its own identity verdict and does not challenge the ranking outside the request | The coordinator cannot write the other agent's judgement | phase-report |
+| R-vchk-01 | validation-checks | Ring exclusion block present, judged against the expected skeleton | A block not carried forward readmits strained rings | phase-report |
+| R-vchk-02 | validation-checks | Filter lines need exactly one filter-expression line | Filters are inactive, or the solver aborts on a second line | lsd-necessity |
+| R-vchk-03 | validation-checks | No DEFF NOT line | The solver aborts on it | lsd-necessity |
+| R-vchk-04 | validation-checks | Small-ring exception for the expected skeleton | Excluding small rings removes a real epoxide | chemistry-necessity |
+| R-vchk-05 | validation-checks | Signal grouping reaches the file | Close signals are never expressed as grouping | phase-report |
+| R-vchk-06 | validation-checks | Equivalence pairs cross the ring, critical | Within-group pairs stop the ring from emerging | uat-log |
+| R-vchk-07 | validation-checks | Equivalence pairs come from the detect command | Hand-assigned pairs join atoms of one shift group | uat-log |
+| R-vchk-08 | validation-checks | Grouped HMBC notation kept, critical | An ambiguous correlation becomes an assignment | phase-report |
+| R-vchk-10 | validation-checks | Detection constraints beyond the carbonyl are written | Mandatory neighbours found but never entered | phase-report |
+| R-vchk-11 | validation-checks | sp2 parity, critical | An odd count gives zero solutions | chemistry-necessity |
+| R-vchk-12 | validation-checks | Hydrogen budget, critical | The solver must place every formula hydrogen | lsd-necessity |
+| R-vchk-13 | validation-checks | Correlation order is a warning only | The solver accepts either order; the check never blocks | lsd-necessity |
+| R-vchk-14 | validation-checks | One HSQC line per atom, critical | A second line aborts the run | lsd-necessity |
+| R-vchk-15 | validation-checks | HMBC atoms and protons declared, critical | An undeclared reference aborts the solver | lsd-necessity |
+| R-vchk-16 | validation-checks | Filter block complete in every file | Dropped filters readmit strained rings | phase-report |
+| R-vchk-17 | validation-checks | Ranking prerequisites present | The ranking may judge a right structure by an arbitrary assignment | phase-report |
+| R-vchk-18 | validation-checks | ELIM not before all HMBC are in | ELIM hides a wrong line instead of exposing it | lsd-necessity |
+| R-vchk-20 | validation-checks | Fragment file exists, inventory claim matches the file | A missing goodlist aborts or is silently dropped | lsd-necessity |
+| R-vchk-21 | validation-checks | One expression naming every filter, critical | A second line aborts; an unnamed filter is inactive | lsd-necessity |
+| R-vchk-22 | validation-checks | Aromatic expectation checked after ranking, warning only | A solution set without the expected ring is accepted | chemistry-necessity |
+| R-invv-01 | inventory-validation | Inventory counts match the file, critical | Drifting counts make comparisons meaningless | phase-report |
+| R-invv-02 | inventory-validation | No regression of counts against the previous inventory | A constraint is lost between iterations | phase-report |
+| R-invv-03 | inventory-validation | Content preserved item by item | Counts match while content is lost | phase-report |
+| R-invv-05 | inventory-validation | Explicit-range HMBC is immune to ELIM | ELIM cannot act on it | lsd-necessity |
+| R-invv-06 | inventory-validation | No ELIM in the first iteration before all HMBC are in | ELIM hides a wrong line | lsd-necessity |
+| R-invv-07 | inventory-validation | Plain equivalence COSY can be dropped by ELIM | ELIM drops the aromatic pair | lsd-necessity |
+| R-invv-09 | inventory-validation | Hard heteroatom constraint needs direct or convergent evidence | A wrong hard constraint excludes the true structure | uat-log |
+| R-invv-11 | inventory-validation | Legacy fallback when the inventory block is missing | Older files lack the block | phase-report |
 
 ## Replaced by this phase
 
@@ -189,6 +217,7 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-da-09 | ailsa-devils-advocate | Run the identity review unprompted when no trigger arrives | Acting only on the coordinator's request, with the coordinator recording an unavailable verdict after two unanswered requests (replaced-gate) |
 | R-da-14 | ailsa-devils-advocate | The coordinator relays the verdict to the engineer | The direct reply with a copy to the coordinator (replaced-route) |
 | R-gates-09 | coordinator-gates | Proceed with a note "review unavailable" when the devil's advocate does not reply | The two-request rule and the evidenced unavailable verdict, accepted by the command only with the request on record (replaced-gate) |
+| R-invv-08 | inventory-validation | File hash check by the engineer at the solver call (md5 in the approval message) | The content-bound approval in `ailsa lsd validate --approve` and the solver refusal (replaced-gate) |
 
 ## Removal list
 
@@ -213,6 +242,10 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-eng-06 | ailsa-lsd-engineer | Batch selection numbers (3.0 ppm, 0.2 ppm, top quartile) | No run or measurement singles out the numbers; the criteria stay without them |
 | R-eng-13 | ailsa-lsd-engineer | No follow-up message about the same iteration | No failure behind it; the revised-suffix form stays as a format |
 | R-da-11 | ailsa-devils-advocate | No follow-up message about the same iteration | No failure behind it; the revised-suffix form stays as a format |
+| R-vchk-09 | validation-checks | PROP used where documented | A consistency note with no incident behind it; the NMR chemist's own constraint documentation stays |
+| R-vchk-19 | validation-checks | ELIM above a fixed N is excessive | No run or measurement singles out the ceiling; the value is judged from the run's history |
+| R-invv-04 | inventory-validation | Excessive ELIM value without documented escalation history | The same ceiling without evidence, as above |
+| R-invv-10 | inventory-validation | Detection item pending three or more iterations | The number had no source; the check now asks for a stated reason |
 
 ## Loss audit
 

@@ -89,7 +89,7 @@ a `[REVIEW-REQUEST]`, you review, then send `[VALIDATION-PASSED]` or `[VALIDATIO
 |-----------|---------|-------|
 | `lsd-reference.md` | Workflow step 2, before checking the file | the LSD syntax the checks verify against: commands, the filter block, ELIM escalation, the checklist before every run |
 | `validation-checks.md` | Workflow step 2 | the checks for known failure modes and the structural integrity checks, each with its severity |
-| `inventory-validation.md` | Workflow step 2 | inventory extraction, the reconciliation checks, the ELIM budget, the gate G-PROP-EVIDENCE, detection coverage (its G7 text is superseded by the content-bound approval) |
+| `inventory-validation.md` | Workflow step 2 | inventory extraction, the reconciliation checks, the ELIM usage gates, the gate G-PROP-EVIDENCE, detection coverage |
 | `multiplicity-ambiguity.md` | G-MULT, while a `[MULTIPLICITY-AMBIGUOUS]` record stands | the shared protocol for searching every aliphatic multiplicity family |
 
 ## Constraint diff protocol
@@ -395,11 +395,10 @@ Read from other agents:
    the constraint diff protocol.
 4. Apply the judgement checks, which the command does not make (`validation-checks.md`,
    `inventory-validation.md`):
-   a. signal grouping applied, detection constraints present, PROP used where documented
+   a. signal grouping applied, detection constraints present
    b. G-COSY-EQUIV, with `ailsa detect aromatic-cosy` as the authoritative source
-   c. G-ELIM-1: the escalation history in the generated progress log
-   d. detection coverage: items pending for three or more iterations
-   e. G-PROP-EVIDENCE steps 2-4 and sub-check (b): read the constraints the `prop-evidence` check
+   c. detection coverage: items pending across iterations without a stated reason
+   d. G-PROP-EVIDENCE steps 2-4 and sub-check (b): read the constraints the `prop-evidence` check
       lists against the inventory's `applied_from_detection` entries. The check lists every BOND
       to a heteroatom, carbonyl candidates included, with the raw facts of its atoms in
       `details`; apply the carbonyl exception yourself (carbon with 0 H, 160-220 ppm, C=O
@@ -407,7 +406,7 @@ Read from other agents:
       the inventory cites direct connectivity evidence or convergent corroboration. Flag
       `CRITICAL` if constraint_type is 'typical', if carbon is the dominant neighbour, or if a
       renormalised or inflated probability is documented.
-   f. aromatic ring expectation, after ranking
+   e. aromatic ring expectation, after ranking
 5. Compare with the previous iteration where the command's previous-file checks do not reach
    (content of PROP/LIST/ELEM groupings, expected changes: constraint diff protocol above).
 6. Classify each issue by severity (`CRITICAL`, `WARNING`, `INFO`).

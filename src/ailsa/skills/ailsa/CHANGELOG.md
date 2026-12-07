@@ -47,6 +47,12 @@ Applies to: ailsa (frontier skill).
   selection and conversion size, and the no-follow-up rule on terminal messages.
 - The run-record reference follows the copies for validation notes, the ranking note carries the
   Margin, and the gates and refusals are described.
+- The devil's advocate's check references state the order of a review (mechanical checks from
+  `ailsa lsd validate`, then the judgement checks, then the recorded approval with `--approve`,
+  then the verdict to the engineer with a copy to the coordinator) and give each check the failure
+  it prevents. The file-hash gate is replaced by the content-bound approval. Removed for lack of
+  evidence: the PROP-documented note, the fixed ELIM ceiling and its escalation-history gate, and
+  the three-iteration threshold for pending detection results.
 - The coordinator command states the failure behind each rule; rules without evidence were removed
   (list in the phase's rule inventory).
 

@@ -202,3 +202,11 @@ def test_reanalysis_channel() -> None:
     for rel in (ENGINEER_MD, ADVOCATE_MD):
         text = _read(rel)
         assert "[REANALYSIS-REQUEST]" in text and "`nmr-chemist`" in text, rel
+
+
+def test_da_references_follow_review_loop() -> None:
+    checks = _read("references/validation-checks.md")
+    inventory = _read("references/inventory-validation.md")
+    assert "--approve" in checks and "[COPY]" in checks
+    for text in (checks, inventory):
+        assert "relay" not in text.lower()
