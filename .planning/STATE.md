@@ -65,7 +65,7 @@ Status: Ready to plan
 - **Nächster Schritt:** Phase 109 (CASE-Workflow überarbeiten) mit `/gsd-discuss-phase 109`.
 - **Fallstricke dieser Phase:** Ausführende Subagenten haken Anforderungen in REQUIREMENTS.md vorschnell ab (im Prompt
   verbieten); Subagenten, die nach dem Bericht „auf eigene Hintergrundarbeit warten", beenden (TaskStop), sonst wachen
-  sie später auf; Sheldon erreicht Ponder direkt nur über `stein@ponder.uni-jena.de`, nicht über den Alias; macOS hat
+  sie später auf; Sheldon erreicht Ponder direkt nur über den vollen Hostnamen, nicht über den Alias; macOS hat
   kein `setsid` (nohup nehmen); veröffentlichte Zenodo-/figshare-Einträge immer per API gegenprüfen (Version 2.0 war
   zuerst ohne die großen Dateien und mit altem Beschreibungstext online); Planungstexte mit dem Wort für den privaten
   Zugang neutral formulieren; Christophs Regel: keine Behaltensregel vorschlagen, ohne ihm die betroffenen Einträge mit
