@@ -726,7 +726,7 @@ Plans:
 
 **Wave 4**
 
-- [ ] 109-13-PLAN.md — coordinator gates, loop patterns and record notes: verdict recording, silent DA, 4-ppm trigger removed, review-loop pattern; evidence rule
+- [x] 109-13-PLAN.md — coordinator gates, loop patterns and record notes: verdict recording, silent DA, 4-ppm trigger removed, review-loop pattern; evidence rule
 
 **Wave 5**
 
@@ -796,6 +796,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 12/21 | In Progress|  |
+| 109. Rework the CASE workflow | 13/21 | In Progress|  |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
