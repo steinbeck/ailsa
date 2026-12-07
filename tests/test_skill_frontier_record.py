@@ -83,7 +83,7 @@ def _step(text: str, name: str) -> str:
 
 
 def _spawn_blocks(text: str) -> list[str]:
-    """Every Agent( block: from a line starting with 'Agent(' to the next line that is exactly ')'."""
+    """Every Agent( block: from a line starting with 'Agent(' to the next line exactly ')'."""
     blocks: list[str] = []
     current: list[str] | None = None
     for line in text.splitlines():

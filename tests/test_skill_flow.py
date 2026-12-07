@@ -122,7 +122,9 @@ def test_review_loop_pattern() -> None:
 
 def test_run_record_ranking_note_has_margin() -> None:
     text = _read("references/run-record.md")
-    line = next(ln for ln in text.splitlines() if ln.lstrip().startswith('ailsa run note "Ranking:'))
+    line = next(
+        ln for ln in text.splitlines() if ln.lstrip().startswith('ailsa run note "Ranking:')
+    )
     assert "Margin:" in line
     assert "Quality: <from message>" not in text
 
@@ -224,7 +226,10 @@ def test_analyst_ranks_with_accurate_tier() -> None:
 
 
 def test_no_mae_tiers() -> None:
-    banned = ("Quality Tiers", "< 2.0", "2.0-3.5", "MAE > 3.5", "from MAE alone", "HOSE prediction quality")
+    banned = (
+        "Quality Tiers", "< 2.0", "2.0-3.5", "MAE > 3.5", "from MAE alone",
+        "HOSE prediction quality",
+    )
     for rel in (ANALYST_MD, CHEMIST_MD):
         text = _read(rel)
         for term in banned:
