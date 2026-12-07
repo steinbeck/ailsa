@@ -62,7 +62,9 @@ def test_coconut_invariant_carbon_with_stored_h_count(db_path: Path) -> None:
     with DatabaseManager(db_path) as db:
         hc = {
             r["shift_ppm"]: r["hydrogen_count"]
-            for r in db.connection.execute("SELECT shift_ppm, hydrogen_count FROM shifts WHERE compound_id = 1")
+            for r in db.connection.execute(
+                "SELECT shift_ppm, hydrogen_count FROM shifts WHERE compound_id = 1"
+            )
         }
         for rows in _both(db):
             _, smiles, shifts = [r for r in rows if r[0] == 1][0]
@@ -86,5 +88,7 @@ def test_fragment_extraction_attaches_carbonyl_shift_to_carbonyl(db_path: Path) 
         _, smiles, shifts = [r for r in list(db.iter_compounds_with_shifts()) if r[0] == 1][0]
     got = extract_fragments_for_compound(smiles, shifts)
     want = extract_fragments_for_compound(SMILES, EXPECTED)
-    assert {(r.smiles, tuple(r.shift_list)) for r in got} == {(r.smiles, tuple(r.shift_list)) for r in want}
+    assert {(r.smiles, tuple(r.shift_list)) for r in got} == {
+        (r.smiles, tuple(r.shift_list)) for r in want
+    }
     assert any(171.0 in r.shift_list and "=O" in r.smiles for r in got)

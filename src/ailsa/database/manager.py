@@ -24,6 +24,21 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 
+def _rdkit_index(source: str, atom_index: int | None) -> int | None:
+    """Convert a stored ``shifts.atom_index`` to the 0-based RDKit atom index.
+
+    Schema convention (schema.py): COCONUT rows store the 1-based atom number in the parse
+    order of ``compounds.smiles``, so the RDKit index is ``atom_index - 1``. Rows of other
+    sources (NMRShiftDB carries no SMILES in the reference DB, so its rows are not yielded
+    by the iterators) are passed through unchanged. ``None`` stays ``None``.
+    """
+    if atom_index is None:
+        return None
+    if source == "coconut":
+        return atom_index - 1
+    return atom_index
+
+
 class DatabaseManager:
     """Manager for SQLite compound database.
 
@@ -398,7 +413,7 @@ class DatabaseManager:
         # Get compounds with SMILES in batches
         cursor.execute(
             """
-            SELECT id, smiles FROM compounds
+            SELECT id, smiles, source FROM compounds
             WHERE smiles IS NOT NULL AND smiles != ''
             ORDER BY id
             """
@@ -412,6 +427,7 @@ class DatabaseManager:
             for row in rows:
                 compound_id = row["id"]
                 smiles = row["smiles"]
+                source = row["source"]
 
                 # Get shifts for this compound
                 shift_cursor = conn.cursor()
@@ -422,7 +438,10 @@ class DatabaseManager:
                     """,
                     (compound_id,),
                 )
-                shifts = [(r["atom_index"], r["shift_ppm"]) for r in shift_cursor.fetchall()]
+                shifts = [
+                    (_rdkit_index(source, r["atom_index"]), r["shift_ppm"])
+                    for r in shift_cursor.fetchall()
+                ]
 
                 # Only yield if compound has shifts
                 if shifts:
@@ -1123,7 +1142,7 @@ class DatabaseManager:
 
         cursor.execute(
             """
-            SELECT id, smiles FROM compounds
+            SELECT id, smiles, source FROM compounds
             WHERE smiles IS NOT NULL AND smiles != ''
               AND id > ?
             ORDER BY id
@@ -1139,6 +1158,7 @@ class DatabaseManager:
             for row in rows:
                 compound_id = row["id"]
                 smiles = row["smiles"]
+                source = row["source"]
 
                 # Get shifts for this compound
                 shift_cursor = conn.cursor()
@@ -1149,7 +1169,10 @@ class DatabaseManager:
                     """,
                     (compound_id,),
                 )
-                shifts = [(r["atom_index"], r["shift_ppm"]) for r in shift_cursor.fetchall()]
+                shifts = [
+                    (_rdkit_index(source, r["atom_index"]), r["shift_ppm"])
+                    for r in shift_cursor.fetchall()
+                ]
 
                 # Only yield if compound has shifts
                 if shifts:
