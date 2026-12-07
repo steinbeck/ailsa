@@ -1499,6 +1499,90 @@ def _read_inventory(content: str) -> tuple[dict[Any, Any] | None, str | None]:
     return instance, None
 
 
+def _record_validation(
+    report: Any,
+    raw_bytes: bytes,
+    lsd_file: str,
+    approve: bool,
+    override_reason: str | None,
+) -> None:
+    """Write validation.result into the active run and, with --approve, the DA's approval."""
+    from ailsa.record import gates
+    from ailsa.record.fsutil import sha256_bytes
+    from ailsa.record.resolve import current_run_for_tool
+
+    try:
+        ref = current_run_for_tool("lsd validate")
+    except Exception:
+        ref = None
+    if ref is None:
+        if approve:
+            click.echo("ailsa: no active run: approval not recorded", err=True)
+        return
+    run_dir = ref.run_dir
+    sha = sha256_bytes(raw_bytes)
+    path = str(Path(lsd_file).resolve())
+    critical = [c.id for c in report.checks if c.status == "fail" and c.severity == "CRITICAL"]
+    verdict = "critical" if report.exit_code() == 1 else "clean"
+    try:
+        from ailsa.record.log import append_event
+
+        append_event(
+            run_dir,
+            "validation.result",
+            {
+                "validator": "ailsa lsd validate",
+                "verdict": verdict,
+                "checks": [
+                    {"id": c.id, "severity": c.severity, "status": c.status}
+                    for c in report.checks
+                ],
+                "check_ids": ",".join(critical),
+                "lsd_sha256": sha,
+                "path": path,
+            },
+            actor={"kind": "tool", "name": "ailsa gate"},
+        )
+    except Exception as exc:  # a record problem never changes the validation result
+        click.echo(f"ailsa: record write failed: {exc}", err=True)
+    if not approve:
+        return
+    if gates.frontier_run(run_dir):
+        role = gates.caller_role(run_dir)
+        if role is None:
+            gates.warn(
+                run_dir,
+                "gate_unattributed",
+                "approval written by a caller without an agent id",
+            )
+        elif role != gates.DA_ROLE:
+            gates.refuse(
+                run_dir,
+                gates.GATE_SOLVER_INPUT,
+                f"only the devil's advocate approves a solver input (caller: {role})",
+                lsd_sha256=sha,
+                path=path,
+            )
+    if critical and not (override_reason and override_reason.strip()):
+        gates.refuse(
+            run_dir,
+            gates.GATE_SOLVER_INPUT,
+            f"CRITICAL checks {', '.join(critical)}: fix them, or approve with "
+            "--override-reason naming why they do not apply",
+            lsd_sha256=sha,
+            path=path,
+        )
+    gates.record_decision(
+        run_dir,
+        gates.GATE_SOLVER_INPUT,
+        "approved",
+        lsd_sha256=sha,
+        path=path,
+        overridden=critical,
+        reason=override_reason if critical else None,
+    )
+
+
 @lsd.command("validate")
 @click.argument("lsd_file", type=click.Path())
 @click.option("--previous", "previous", type=click.Path(), default=None,
@@ -1512,12 +1596,27 @@ def _read_inventory(content: str) -> tuple[dict[Any, Any] | None, str | None]:
     default="text",
     help="Output format (json for machine-readable, used by devils-advocate).",
 )
+@click.option(
+    "--approve",
+    is_flag=True,
+    default=False,
+    help="Record the devil's advocate's approval of this exact file content in the active run; "
+    "the solver refuses unapproved files in an AILSA team run.",
+)
+@click.option(
+    "--override-reason",
+    "override_reason",
+    default=None,
+    help="With --approve despite CRITICAL checks: why they do not apply.",
+)
 def lsd_validate(
     lsd_file: str,
     previous: str | None,
     formula: str | None,
     iteration: int | None,
     output_format: str,
+    approve: bool,
+    override_reason: str | None,
 ) -> None:
     """Mechanical structural checks on an LSD input file for the devil's advocate.
 
@@ -1533,7 +1632,8 @@ def lsd_validate(
         raise SystemExit(2)
 
     try:
-        content = decode_text(Path(lsd_file).read_bytes())
+        raw_bytes = Path(lsd_file).read_bytes()
+        content = decode_text(raw_bytes)
     except OSError as e:
         fail(f"Cannot read file: {e}")
         return
@@ -1573,4 +1673,5 @@ def lsd_validate(
         for c in report.checks:
             click.echo(f"{c.status.upper()} {c.severity} {c.id}: {c.message}")
         click.echo(f"md5: {report.md5}")
+    _record_validation(report, raw_bytes, lsd_file, approve, override_reason)
     raise SystemExit(report.exit_code())

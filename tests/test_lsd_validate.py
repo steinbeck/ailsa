@@ -3,16 +3,24 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
+from ailsa.cli.lsd import lsd
 from ailsa.lsd.validate import (
     NotAnLSDFile,
     parse_lsd,
     run_checks,
     validate_file,
 )
+from ailsa.record.fsutil import sha256_bytes
+from ailsa.record.log import read_events
+from ailsa.record.workspace import create_run_dir
+
+from .record.test_gates import DA_ID, LSD_ID, created, team
 
 # Synthetic file: formula C4H6O2 (6 H), 2 sp2 atoms.
 BASE = """\
@@ -418,16 +426,16 @@ def test_prop_details_reach_the_json() -> None:
 
 # --- the devil's advocate approval (gate 1 input) -------------------------------------------
 
-import json  # noqa: E402
 
-from click.testing import CliRunner  # noqa: E402
+@pytest.fixture
+def new_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, Path]:
+    ws = tmp_path / "ws"
+    monkeypatch.setenv("AILSA_WORKSPACE", str(ws))
+    monkeypatch.setenv("AILSA_CONFIG", str(tmp_path / "config.json"))
+    for name in ("AILSA_RUN_DIR", "AILSA_REQUIRE_RUN", "CLAUDE_CODE_SESSION_ID"):
+        monkeypatch.delenv(name, raising=False)
+    return create_run_dir(ws, "fixture")
 
-from ailsa.cli.lsd import lsd  # noqa: E402
-from ailsa.record.fsutil import sha256_bytes  # noqa: E402
-from ailsa.record.log import read_events  # noqa: E402
-
-from .record.conftest import new_run, workspace  # noqa: E402,F401
-from .record.test_gates import DA_ID, LSD_ID, created, team  # noqa: E402
 
 CRITICAL_TEXT = BASE.replace("HSQC 2 2\n", "HSQC 2 2\nHSQC 2 9\n")
 
