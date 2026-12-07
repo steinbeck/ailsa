@@ -256,3 +256,35 @@ def test_chemist_and_analyst_have_sendmessage_and_no_task_tools() -> None:
         text = _read(rel)
         for term in TASK_TOOL_TERMS + ("Task(team_name)",):
             assert term not in text, (rel, term)
+
+
+def _skill_texts() -> dict[str, str]:
+    return {
+        p.relative_to(SKILL).as_posix(): p.read_text(encoding="utf-8")
+        for p in sorted(SKILL.rglob("*.md"))
+        if p.name != "CHANGELOG.md"
+    }
+
+
+def test_skill_wide_no_task_tools() -> None:
+    for rel, text in _skill_texts().items():
+        for term in TASK_TOOL_TERMS:
+            assert term not in text, f"{rel} mentions {term}"
+
+
+def test_specialists_have_sendmessage() -> None:
+    for name in ("devils-advocate", "lsd-engineer", "nmr-chemist", "solution-analyst"):
+        assert "SendMessage" in _frontmatter_tools(f"agents/ailsa-{name}.md"), name
+
+
+def test_no_measurement_markers() -> None:
+    for rel, text in _skill_texts().items():
+        lowered = text.lower()
+        for marker in ("to be measured", "marked for measurement"):
+            assert marker not in lowered, f"{rel} carries '{marker}'"
+
+
+def test_no_mae_tier_wording_anywhere() -> None:
+    for rel, text in _skill_texts().items():
+        for phrase in ("Quality Tiers", "from MAE alone", "4.0 ppm"):
+            assert phrase not in text, f"{rel} carries '{phrase}'"

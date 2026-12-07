@@ -92,6 +92,34 @@ The skill states the package version it was written for, and `ailsa skill list` 
 The frontier skill is package data too: `ailsa skill install ailsa --target claude` copies it
 (maintainers working from a source checkout add `--link` to get symlinks instead).
 
+## The frontier skill's workflow
+
+The coordinator (`main`) forms the team with four named spawns on the interactive route (NMR
+chemist, LSD engineer, solution analyst, devil's advocate) and addresses the teammates by name
+with messages; there are no task tools and no team creation or cleanup. A headless run, where no
+team can form, uses the same four roles as named helpers called one at a time, driven inline by
+the coordinator.
+
+- **Two direct channels.** Every solver input goes from the LSD engineer to the devil's advocate
+  and runs only after its approval of that exact file; the devil's advocate answers the engineer
+  directly and copies the coordinator. Engineer and devil's advocate may also ask the NMR chemist
+  for a re-analysis without going through the coordinator.
+- **Three gates enforced by the command line.** The solver refuses a file without the approval of
+  exactly that content, `finalize` refuses until the identity verdict exists, and after a
+  multiplicity-ambiguous signal until the coverage verdict exists. A refusal is exit code 3 and
+  names the step to do; it is a normal result, not a failure. Verdicts and approvals are recorded
+  in the run record, and the devil's advocate records its own identity verdict.
+- **The accurate shift tier.** Skill runs rank on the accurate tier of the shift predictor; the
+  prerequisite check requires it. The analyst orders by the posterior and reports margin, error
+  and per-carbon support as facts. No error tier, no fixed ppm cutoff on the shift error.
+- **Rules carry their failure.** Every rule that stays in the skill names, in one sentence, the
+  failure it prevents. A rule without evidence behind it was removed; the removal list, the
+  replaced rules and the loss audit are in the phase record
+  (`.planning/phases/109-rework-the-case-workflow/109-RULES.md`).
+
+The lean skill is unchanged by this workflow: it keeps one agent and its own rule set, and carries
+a change over only by the rule in "Which skill does a change touch".
+
 ## Which skill does a change touch
 
 | Kind of change | Lean skill | Frontier skill |
@@ -127,6 +155,8 @@ the skill checks on every commit that touches `src/ailsa/skills/` or the skill t
   message, declares against a named ranking or closes the run, names every record command the lean
   skill names, and no skill file writes into the dataset, a manifest, a timing log or the old web
   view.
+- **Workflow sweeps:** `tests/test_skill_flow.py`: no task or team tools in any frontier skill
+  file, the four specialists list `SendMessage`, no "to be measured" marker, no error-tier wording.
 - **Answer scan:** `tests/test_skill_answer_scan.py` (local, skipped without the key).
 - **Blindness:** no compound of the evaluation set appears in a skill, by name or by structure.
   This scan runs against the private answer key on the maintainer's machine and before every

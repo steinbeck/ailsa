@@ -323,4 +323,35 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 
 ## Loss audit
 
-Filled by the closing text plan, which re-runs the inventory against the reworked tree.
+The inventory was re-run against the reworked tree: every rule unit of the old skill (all files, the change log excluded) was matched to the new text. The private outputs stay outside the repository.
+
+| Measure | Count |
+|---------|-------|
+| Old rule units | 1702 (29 files) |
+| Found unchanged in the new text | 1358 |
+| Found reworded | 322 |
+| Not found | 22 |
+
+Verdicts for the 22 units not found (each unit has one; unresolved: 0):
+
+| Verdict | Units |
+|---------|-------|
+| removed-no-evidence | 8 |
+| replaced-route | 7 |
+| found (matched by the checker to a reworded rule) | 4 |
+| replaced-measured | 2 |
+| replaced-gate | 1 |
+
+Rules by decision (one row per rule in the tables above):
+
+| Decision | Rules |
+|----------|-------|
+| Kept, with the failure stated | 211 |
+| Replaced | 29 |
+| Removed, no evidence | 37 |
+
+Kept rules by evidence class: phase-report 109, lsd-necessity 35, uat-log 26, chemistry-necessity 22, benchmark 8, measurement 6, run-record 5. Every kept rule has an observed or compelling class; none is class none.
+
+Cross-check: the six rules behind the eight removed-no-evidence units (the units of one rule can repeat across files) are all in the removal list above, and the checker flagged no removal as lost silently. One kept rule of the private table (the completion message goes first) merges with another kept rule and carries no row of its own.
+
+One open item remains in the command line: the validator still warns when the elimination value exceeds a fixed number, a ceiling the skill text no longer states, removed above for lack of evidence. This is an open item for a later code plan, not a skill-text matter.
