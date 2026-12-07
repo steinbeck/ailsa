@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-06T21:51:17.345Z"
-last_activity: 2026-12-06
+last_updated: "2026-12-07T10:16:36.891Z"
+last_activity: 2026-12-07
 progress:
   total_phases: 13
   completed_phases: 8
-  total_plans: 121
-  completed_plans: 119
+  total_plans: 122
+  completed_plans: 120
   percent: 62
 ---
 
@@ -25,24 +25,27 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 108.2 (fresh-coconut-export-as-structure-source) — EXECUTING
-Plan: 18 and 20 of 20 open, then 19 (owner wave)
-Status: Waiting on (a) the HOSE re-rank arm on Sheldon and (b) the owner's sibling-policy answer (D-17)
+Plan: 18 (waits on the HOSE arm) and 19 (owner wave) of 20 open
+Status: Plan 20 complete 2026-12-07; waiting on the HOSE arm (plan 18), then the owner wave (plan 19)
 
-**Resume here (2026-12-07 ~00:30) — Phase 108.2, plans 01–17 done, review fixed:**
+**Resume here (2026-12-07 ~12:00) — Phase 108.2, plans 01–17 and 20 done:**
 
-- Done: plans 01–17 (SUMMARYs), v6 DB live on Sheldon and vitus (pre-review build, md5 a3bfaae7…), figshare zip and
-  Zenodo 2.0 package staged (pre-review; plan 20 regenerates both), gate passed, code review `108.2-REVIEW.md`
+- Plan 20 done (D-17 `remove-all`): rebuilt v6 live on Sheldon and vitus (sha256 d8f8b1f2…, md5 20cd7ded…), old file kept
+  as `ailsa-derep-v6-pre-review.db`; figshare zip (md5 d13ad76a…, pinned in `DATABASE_MD5`) and Zenodo 2.0 package
+  regenerated under `~/Dropbox/temp/ailsa-figshare-v6-2026-12/` and `ailsa-zenodo-shifts-v2-2026-12/` (pre-fix ones in
+  `~/Dropbox/temp/superseded-1082-pre-review/`); measurements redone (all graded figures unchanged; hose_stats bit-identical,
+  so the HOSE arm stays valid); parity exit 0 without waivers; Sheldon heads = local HEAD after the closing docs commit.
+  Nothing uploaded or pushed. Private evidence: `~/Dropbox/develop/data/nmrdata/coconut-1082/r2/`.
+- Earlier: plans 01–17 (SUMMARYs), gate passed, code review `108.2-REVIEW.md`
   (2 critical, 9 warnings) fixed in `9ee7421e..8a0c59b2` (`108.2-REVIEW-FIX.md`), todo for the DB-path atom-index base.
+
 - Running: HOSE re-rank arm `hose-v6` on Sheldon (PID 1249771, 902 units, started 2026-12-06 20:37Z, ~1 day; status
   `/mnt/raid_drive/chris/ailsa-1082/rerank/hose-v6.status`, ends with `exit=`). A local background wait re-invokes the
   lane; then run plan 18 (grading on vitus).
-- Plan 20 (gap plan, rebuild after the review fixes): Task 1 done (both removal lists, re-merges, 12 returning entries
-  predicted; `r2/STATUS-plan20.md` on Sheldon). PAUSED until the owner answers D-17: `keep-evidenced` (recommended;
-  12 constitution siblings with their own organism+citation in COCONUT stay: 10 from #759, 1 #878, 1 #428) or
-  `remove-all` (original D-06, 21,078 removed). Write D-17 into 108.2-CONTEXT.md, then re-spawn plan 20 (starts at
-  Task 2).
+
 - Then plan 19 (owner wave: licence wording CC0 vs CC BY 4.0, Zenodo 2.0 upload as new version of 24872452, figshare
   v6 upload, push), then code-review re-check, verifier, phase close.
+
 - Do not touch `ailsa-1082/db/ailsa-derep-v6.db` / `db/ailsa-derep-v5.db` while the arm runs. Ponder copies go
   directly from Sheldon (`stein@ponder.uni-jena.de`). Requirements COCO-01..05 stay unticked until verification.
 
@@ -222,7 +225,7 @@ Previous status notes:
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-12-06
+Last activity: 2026-12-07
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in
@@ -1474,7 +1477,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-06T21:51:17.335Z
+Last session: 2026-12-07T10:16:36.882Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
