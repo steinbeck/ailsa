@@ -110,6 +110,18 @@ with its `--version`. The Phase 107 check for a newer release (decision D-06) fo
 stable was 2.1.326 and latest was 2.1.332 on the check date, so the pin stays and no comparison
 run was needed. All Phase 107 runs used Opus (`claude-opus-5-5`).
 
+From Phase 109 on both hosts also carry **torch 2.15.0**, the version pinned in `uv.lock`: the
+compute host the CPU build (`2.15.0+cpu`, PyTorch CPU index), the editing host the PyPI wheel
+whose hash matches the lock. No other library version changed. The skill ranks with the
+shiftpred accurate tier (its ranking calls pass `--backend shiftpred-accurate`), while the CLI
+default stays the fast tier. `ailsa check --require-accurate` is the skill's prerequisite check:
+it fails when torch is missing or the accurate tier cannot predict, with no silent fallback.
+The parity check reports `prediction.accurate_loads` and `prediction.torch_version`; it compares
+the public version, so `2.15.0` and `2.15.0+cpu` are equal, and keeps the build label as
+information under `host.torch_build`. Accurate-tier predictions of three generic molecules
+(ethanol, toluene, a menthol-like alcohol) differ between the two hosts by at most
+3.1e-5 ppm per carbon.
+
 ---
 
 ## Parity check
