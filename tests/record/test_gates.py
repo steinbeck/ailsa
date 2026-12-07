@@ -165,7 +165,7 @@ def test_unavailable_two_replies_without_record(run: Path) -> None:
     _two_requests_two_replies(run, record_between=False)
     flag, why = gates.unavailable_evidence(run)
     assert flag is True
-    assert "recorded" in why
+    assert "without recording" in why
 
 
 def test_unavailable_two_replies_with_record(run: Path) -> None:
