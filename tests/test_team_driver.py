@@ -1057,3 +1057,40 @@ def test_fence_names_gate_refusals() -> None:
         "A refused ailsa command is a normal result: do the step it names and retry."
         in TEAM_SH.read_text()
     )
+
+
+def test_nudge_keeps_steps_with_the_specialists() -> None:
+    text = td.TEAM_NUDGE
+    assert text.startswith(td.DRIVER_NUDGE_PREFIX)
+    assert "message the specialist whose step is pending" in text
+    assert "the step yourself" not in text
+    assert "LSD engineer" in text
+    assert "ailsa run finalize" in text and "ailsa run close" in text
+
+
+def test_wr04_launcher_found_under_another_spelling(tmp_path: Path) -> None:
+    case = tmp_path / "data" / "X10"
+    case.mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path / "data")
+
+    def table_for(path: str) -> dict:
+        args = f"/v/bin/ailsa run start {path} --skill ailsa --interactive --blind --model m"
+        return {5: (1, args)}
+
+    assert td._launcher_alive(table_for(f"{case}/"), 5, case) is True
+    assert td._launcher_alive(table_for(f"{link}/X10"), 5, case) is True
+    assert td._launcher_alive(table_for(str(tmp_path / "data" / "X1")), 5, case) is False
+
+
+def test_wr04_whitespace_paths_are_refused(batch, monkeypatch) -> None:
+    spaced = batch["tmp"] / "da ta"
+    spaced.mkdir()
+    monkeypatch.setenv("CASE_DATA_DIR", str(spaced))
+    with pytest.raises(SystemExit) as e:
+        _main(batch, "CASEx1")
+    assert "whitespace" in str(e.value)
+    monkeypatch.setenv("CASE_DATA_DIR", str(batch["tmp"] / "data"))
+    with pytest.raises(SystemExit) as e:
+        td.main(["CASEx1", "--results", str(batch["tmp"] / "res ults")])
+    assert "whitespace" in str(e.value)

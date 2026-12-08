@@ -73,9 +73,11 @@ LAUNCHER_RE = re.compile(r"(^|[ /])ailsa run start .* --skill ailsa --interactiv
 
 TEAM_NUDGE = (
     DRIVER_NUDGE_PREFIX
-    + " No progress for a while. Check ailsa run status and the team's state; continue the"
-    " CASE workflow (message the specialist whose step is pending, or do the step yourself)"
-    " and end with ailsa run finalize, then ailsa run close --reason \"result declared\""
+    + " No progress for a while. Check ailsa run status and the team's state, then continue"
+    " the CASE workflow: message the specialist whose step is pending. A solver round"
+    " that is still running is the LSD engineer's to wait for (ailsa lsd wait) and report."
+    " Specialist steps stay with the specialists. End with ailsa run finalize, then"
+    " ailsa run close --reason \"result declared\""
     " (or ailsa run close --reason ... when no result can be declared)."
 )
 
@@ -429,7 +431,21 @@ def _launcher_alive(
     if pid is None or pid not in table:
         return False
     args = table[pid][1]
-    return bool(LAUNCHER_RE.search(args)) and str(case_dir) in _argv(args)
+    if not LAUNCHER_RE.search(args):
+        return False
+    return any(_same_path(el, case_dir) for el in _argv(args))
+
+
+def _same_path(element: str, case_dir: Path) -> bool:
+    """An argv element names case_dir (trailing slash, relative or symlinked spelling)."""
+    if not element or element.startswith("-"):
+        return False
+    if os.path.normpath(element) == os.path.normpath(str(case_dir)):
+        return True
+    try:
+        return Path(element).resolve() == Path(case_dir).resolve()
+    except (OSError, RuntimeError):
+        return False
 
 
 def _table(ps: Callable[[], ProcTable | None], clock: Any, tries: int = 3) -> ProcTable | None:
@@ -998,6 +1014,12 @@ def main(argv: list[str] | None = None) -> int:
     data = os.environ.get("CASE_DATA_DIR", "")
     if not data or not Path(data).is_dir():
         sys.exit("CASE_DATA_DIR is unset or not a directory")
+    if re.search(r"\s", data):
+        sys.exit("CASE_DATA_DIR contains whitespace; the launcher is recognised by its "
+                 "argv in ps output, which cannot be matched for such a path")
+    if re.search(r"\s", str(args.results)):
+        sys.exit("the results path contains whitespace; the launcher is recognised by its "
+                 "argv in ps output, which cannot be matched for such a path")
     model = os.environ.get("CLAUDE_MODEL", "")
     if not model:
         sys.exit("CLAUDE_MODEL is unset; a benchmark run must name its model")
