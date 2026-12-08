@@ -173,3 +173,49 @@ def test_gate_read_error_fails_open(
     res = _run("compound.lsd")
     assert res.exit_code == 0, res.output
     assert "gate_error" in [w["code"] for w in _events(run_dir, "warning.raised")]
+
+
+def test_rerun_on_unchanged_approved_file(env: tuple[Path, Path]) -> None:
+    run_dir, _ = env
+    _approve(run_dir)
+    assert _run("compound.lsd").exit_code == 0
+    res = _run("compound.lsd")
+    assert res.exit_code == 0, res.output
+    verdicts = [g["verdict"] for g in _events(run_dir, "gate.result")]
+    assert verdicts.count("passed") == 2 and "refused" not in verdicts
+
+
+def _no_record_with_edit(
+    monkeypatch: pytest.MonkeyPatch, it: Path, edit: bool
+) -> None:
+    from ailsa.cli import lsd as lsd_module
+
+    def fake(*_a: Any, **_k: Any) -> tuple[None, None]:
+        if edit:
+            (it / "compound.lsd").write_text(LSD_TEXT + "MULT 4 C 3 0\n")
+        return None, None
+
+    monkeypatch.setattr(lsd_module, "_begin_record", fake)
+
+
+def test_record_missing_and_file_edited_is_refused(
+    env: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_dir, it = env
+    _approve(run_dir)
+    _no_record_with_edit(monkeypatch, it, edit=True)
+    res = _run("compound.lsd")
+    assert res.exit_code == 3
+    assert "the file changed after the approval check" in res.output
+    assert [g for g in _events(run_dir, "gate.result") if g["verdict"] == "passed"] == []
+
+
+def test_record_missing_and_file_unchanged_passes(
+    env: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_dir, it = env
+    _approve(run_dir)
+    _no_record_with_edit(monkeypatch, it, edit=False)
+    res = _run("compound.lsd")
+    assert res.exit_code == 0, res.output
+    assert len([g for g in _events(run_dir, "gate.result") if g["verdict"] == "passed"]) == 1

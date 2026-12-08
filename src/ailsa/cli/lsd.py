@@ -247,8 +247,16 @@ def _solver_gate_after(
 ) -> None:
     """Close the hash race: the registered content must be the approved content."""
     from ailsa.record import gates
+    from ailsa.record.fsutil import sha256_bytes
 
     registered = getattr(record, "lsd_sha256", None) if record is not None else None
+    try:
+        current: str | None = sha256_bytes(Path(path).read_bytes())
+    except Exception as exc:
+        gates.warn(run_dir, "gate_error", f"solver gate re-hash skipped: {type(exc).__name__}")
+        current = None
+    if current is not None and current != sha:
+        registered = current
     if registered is not None and registered != sha:
         gates.refuse(
             run_dir,
