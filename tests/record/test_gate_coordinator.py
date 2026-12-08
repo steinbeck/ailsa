@@ -195,3 +195,31 @@ def test_gate_lines_render(workspace: Path, new_run: tuple[str, Path]) -> None:
     text = render_progress({}, read_events(run_dir)["events"])
     assert "Gate coordinator: refused" in text
     assert "Validation by ailsa lsd validate: critical (C3,C5)" in text
+
+
+def test_gated_groups_take_no_group_level_options() -> None:
+    """The dispatcher reads the first two non-dash argv items as the command words.
+
+    That holds only while no gated group takes a group-level option; a future option here must
+    force a click-based derivation of the command words.
+    """
+    from ailsa.cli.case import case
+    from ailsa.cli.lsd import lsd
+    from ailsa.cli.pick import pick
+    from ailsa.cli.pylsd import pylsd
+
+    for grp in (pick, lsd, pylsd, case):
+        assert isinstance(grp, click.Group)
+        assert grp.params == [], grp.name
+
+
+def test_option_before_subcommand_is_a_usage_error(
+    workspace: Path, new_run: tuple[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ailsa.cli.pick import pick
+
+    cli._loaded["pick"] = pick  # the fixture restores the stand-in afterwards
+    run_dir = _run_dir(new_run, "ailsa")
+    result = _go(run_dir, monkeypatch, "main", ["pick", "--x", "value", "1d"])
+    assert result.exit_code == 2
+    assert _events(run_dir, "peaks.picked") == []
