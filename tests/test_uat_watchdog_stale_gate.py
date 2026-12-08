@@ -188,3 +188,18 @@ class TestAbortIgnoresReadingFromEndedWindow:
     def test_below_the_margin_does_not_abort(self, wd):
         s = snap(seven_pct=51.0, reset_in_hours=40, age_seconds=60)
         assert wd.abort_overshoot(s, args(seven_day_max=50.0)) is None
+
+
+class TestNaiveResetTime:
+    """A reset time without an offset is read as UTC instead of crashing the loop."""
+
+    def test_naive_reset_is_utc_and_equals_the_z_form(self, wd):
+        when = datetime.now(timezone.utc) + timedelta(hours=40)
+        naive = when.replace(tzinfo=None).isoformat()
+        zulu = naive + "Z"
+        s_naive = {"seven_day": {"used_percentage": 56.0, "resets_at": naive}}
+        s_zulu = {"seven_day": {"used_percentage": 56.0, "resets_at": zulu}}
+        _, reset = wd.window(s_naive, "seven_day")
+        assert reset.tzinfo is not None and reset.utcoffset() == timedelta(0)
+        got = wd.abort_overshoot(s_naive, args(50.0))
+        assert got == wd.abort_overshoot(s_zulu, args(50.0)) == 56.0

@@ -30,12 +30,13 @@ def _rdkit_index(source: str, atom_index: int | None) -> int | None:
     Schema convention (schema.py): COCONUT rows store the 1-based atom number in the parse
     order of ``compounds.smiles``, so the RDKit index is ``atom_index - 1``. Rows of other
     sources (NMRShiftDB carries no SMILES in the reference DB, so its rows are not yielded
-    by the iterators) are passed through unchanged. ``None`` stays ``None``.
+    by the iterators) are passed through unchanged. ``None`` stays ``None``;
+    a COCONUT index below 1 has no RDKit counterpart and also maps to ``None``.
     """
     if atom_index is None:
         return None
     if source == "coconut":
-        return atom_index - 1
+        return atom_index - 1 if atom_index >= 1 else None
     return atom_index
 
 

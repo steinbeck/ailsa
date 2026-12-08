@@ -277,6 +277,8 @@ def window(snapshot: dict, name: str) -> tuple[float | None, datetime | None]:
             reset = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         except ValueError:
             reset = None
+        if reset is not None and reset.tzinfo is None:
+            reset = reset.replace(tzinfo=timezone.utc)
     return pct, reset
 
 

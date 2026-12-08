@@ -92,3 +92,12 @@ def test_fragment_extraction_attaches_carbonyl_shift_to_carbonyl(db_path: Path) 
         (r.smiles, tuple(r.shift_list)) for r in want
     }
     assert any(171.0 in r.shift_list and "=O" in r.smiles for r in got)
+
+
+def test_coconut_index_below_one_maps_to_none() -> None:
+    from ailsa.database.manager import _rdkit_index
+
+    assert _rdkit_index("coconut", 0) is None
+    assert _rdkit_index("coconut", 1) == 0
+    assert _rdkit_index("coconut", None) is None
+    assert _rdkit_index("nmrshiftdb", 0) == 0
