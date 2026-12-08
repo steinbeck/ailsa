@@ -761,7 +761,7 @@ Plans:
 **Wave 12**
 
 - [x] 109-22-PLAN.md — gate readers fixed test-first (CR-01 refused attempts never count, CR-02 approval survives a run, WR-01, WR-02, WR-03 argued with a guard test)
-- [ ] 109-23-PLAN.md — `da_results_copied` redefined on recorded review results (D-14), test first
+- [x] 109-23-PLAN.md — `da_results_copied` redefined on recorded review results (D-14), test first
 - [ ] 109-24-PLAN.md — driver nudge text without "do the step yourself"; WR-04, IN-01, IN-02
 
 **Wave 13**
@@ -828,6 +828,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 21/30 | In Progress|  |
+| 109. Rework the CASE workflow | 22/30 | In Progress|  |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
