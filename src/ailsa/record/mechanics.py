@@ -306,9 +306,12 @@ def _messages(events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
 def _channels(events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
     """The two direct channels of the workflow, from agent.message events.
 
-    Review loop: lsd-engineer <-> devils-advocate, every devil's advocate result copied to the
-    coordinator. Chemist channel: lsd-engineer or devils-advocate ask the nmr-chemist directly.
-    Any other specialist-to-specialist direction is reported as off-route (a warning only).
+    Review loop: lsd-engineer <-> devils-advocate. A copy of the devil's advocate's result to the
+    coordinator (``[COPY]``) is counted, but the record decides (D-14): each review cycle (one
+    engineer review request to the next) with a tagged result must hold the devil's advocate's
+    validation result and, for a PASSED reply, the solver-input approval. Chemist channel:
+    lsd-engineer or devils-advocate ask the nmr-chemist directly. Any other
+    specialist-to-specialist direction is reported as off-route (a warning only).
     """
     out: dict[str, Any] = {
         "review_requests": 0,
@@ -352,7 +355,58 @@ def _channels(events: list[dict[str, Any]], t: Tables) -> dict[str, Any]:
             out["chemist_replies"] += 1
     out["off_route"] = dict(sorted(off_route.items()))
     out["uncopied_results"] = uncopied + (1 if pending else 0)
+    out.update(_review_cycles(events, t))
     return out
+
+
+def _review_cycles(events: list[dict[str, Any]], t: Tables) -> dict[str, int]:
+    """Review cycles with a tagged reply, and how many of them hold their recorded result."""
+    cycles: list[dict[str, bool]] = []
+    cur = {"tagged": False, "passed": False, "validated": False, "approved": False}
+
+    def close() -> None:
+        if cur["tagged"]:
+            cycles.append(dict(cur))
+        for k in cur:
+            cur[k] = False
+
+    for ev in events:
+        typ = ev.get("type")
+        p = _payload(ev)
+        if typ == "agent.message":
+            sk, sl = _classify(p.get("from"), t)
+            rk, rl = _classify(p.get("to"), t)
+            if (sk, rk) != ("specialist", "specialist"):
+                continue
+            if (sl, rl) == ("lsd-engineer", "devils-advocate"):
+                close()
+            elif (sl, rl) == ("devils-advocate", "lsd-engineer"):
+                text = str(p.get("text") or "")
+                if any(tag in text for tag in VALIDATION_TAGS):
+                    cur["tagged"] = True
+                    if VALIDATION_TAGS[0] in text:
+                        cur["passed"] = True
+        elif typ in ("validation.result", "gate.result"):
+            aid = _actor(ev).get("agent_id")
+            by_da = bool(aid) and _classify(aid, t)[1] == "devils-advocate"
+            if typ == "validation.result" and by_da:
+                cur["validated"] = True
+            elif (
+                typ == "gate.result"
+                and p.get("gate") == "solver-input"
+                and p.get("verdict") == "approved"
+                and (by_da or not aid)
+            ):
+                cur["approved"] = True
+    close()
+    recorded = sum(
+        1 for c in cycles if c["validated"] and (c["approved"] or not c["passed"])
+    )
+    return {
+        "review_results": len(cycles),
+        "recorded_results": recorded,
+        "unrecorded_results": len(cycles) - recorded,
+    }
 
 
 GATES_WITH_RETRY = ("solver-input", "final-checks")
@@ -813,7 +867,10 @@ def _flow_criteria(
             else None
         ),
         "da_results_copied": (
-            (int(ch.get("uncopied_results") or 0) == 0 and int(ch.get("copies") or 0) >= 1)
+            (
+                int(ch.get("review_results") or 0) >= 1
+                and int(ch.get("unrecorded_results") or 0) == 0
+            )
             if ch_ok
             else None
         ),
@@ -990,6 +1047,8 @@ def render_markdown(report: dict[str, Any]) -> str:
             ("review replies (devils-advocate -> lsd-engineer)", ch.get("review_replies")),
             ("copies to the coordinator", ch.get("copies")),
             ("devils-advocate results without a copy", ch.get("uncopied_results")),
+            ("review results recorded by the devil's advocate", ch.get("recorded_results")),
+            ("review results without a record", ch.get("unrecorded_results")),
             ("requests to the nmr-chemist", ch.get("chemist_requests")),
             ("replies from the nmr-chemist", ch.get("chemist_replies")),
         ]
@@ -1120,6 +1179,7 @@ TABLE_COLUMNS = (
     "permission_waits",
     "review_loop",
     "copies",
+    "unrecorded_results",
     "gate_refusals",
     "identity_unavailable",
     "claude_code",
@@ -1155,6 +1215,7 @@ def sample_table(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     f"{(r.get('channels') or {}).get('review_replies')}"
                 ),
                 "copies": (r.get("channels") or {}).get("copies"),
+                "unrecorded_results": (r.get("channels") or {}).get("unrecorded_results"),
                 "gate_refusals": (r.get("tools") or {}).get("gate_refusals"),
                 "identity_unavailable": (r.get("gates") or {}).get("identity_unavailable"),
                 "claude_code": (r.get("execution") or {}).get("harness_version"),

@@ -780,13 +780,36 @@ def _gate_event(run: Path, gate: str, verdict: str) -> None:
     add(run, "gate.result", {"gate": gate, "verdict": verdict}, TOOL)
 
 
+def _da_actor(agent: str | None = "ailsa-devils-advocate") -> dict[str, Any]:
+    actor: dict[str, Any] = {"kind": "tool", "name": "ailsa lsd validate"}
+    if agent:
+        actor["agent_id"] = IDS[agent]
+    return actor
+
+
+def _validation(run: Path, agent: str | None = "ailsa-devils-advocate") -> None:
+    add(run, "validation.result", {"validator": "lsd", "verdict": "clean"}, _da_actor(agent))
+
+
+def _approve(run: Path, agent: str | None = None) -> None:
+    add(run, "gate.result", {"gate": "solver-input", "verdict": "approved"}, _da_actor(agent))
+
+
+def _request(run: Path) -> None:
+    _text_msg(run, IDS["ailsa-lsd-engineer"], "devils-advocate", "[REVIEW-REQUEST] file")
+
+
+def _reply(run: Path, tag: str = "[VALIDATION-BLOCKED]") -> None:
+    _text_msg(run, IDS["ailsa-devils-advocate"], "lsd-engineer", f"{tag} ok")
+
+
 def _flow_run(tmp_path: Path, name: str) -> Path:
-    """A team record with a complete review loop and a copy; no gate events yet."""
+    """A team record with a complete review loop, its recorded result and a copy; no gates yet."""
     run = team_record(tmp_path, name)
-    a = IDS
-    _text_msg(run, a["ailsa-lsd-engineer"], "devils-advocate", "[REVIEW-REQUEST] file")
-    _text_msg(run, a["ailsa-devils-advocate"], "lsd-engineer", "[VALIDATION-PASSED] ok")
-    _text_msg(run, a["ailsa-devils-advocate"], "main", "[COPY] [VALIDATION-PASSED] ok")
+    _request(run)
+    _reply(run)
+    _validation(run)
+    _text_msg(run, IDS["ailsa-devils-advocate"], "main", "[COPY] [VALIDATION-BLOCKED] ok")
     return run
 
 
@@ -828,22 +851,91 @@ def test_chemist_channel_and_off_route(tmp_path: Path) -> None:
     assert _flow(run)["criteria"]["review_loop_both_directions"] is True
 
 
-def test_uncopied_validation_result_fails_the_copy_criterion(tmp_path: Path) -> None:
+def _copied(run: Path) -> dict[str, Any]:
+    return _flow(run)["criteria"]["da_results_copied"]
+
+
+def test_recorded_result_counts_without_a_copy(tmp_path: Path) -> None:
     run = team_record(tmp_path, "ch3")
-    a = IDS
-    _text_msg(run, a["ailsa-lsd-engineer"], "devils-advocate", "[REVIEW-REQUEST] f")
-    _text_msg(run, a["ailsa-devils-advocate"], "lsd-engineer", "[VALIDATION-BLOCKED] no")
-    assert mechanics(run)["channels"]["uncopied_results"] == 1
+    _request(run)
+    _reply(run)
+    _validation(run)
+    ch = mechanics(run)["channels"]
+    assert ch["copies"] == 0 and ch["uncopied_results"] == 1
+    assert (ch["review_results"], ch["recorded_results"], ch["unrecorded_results"]) == (1, 1, 0)
+    assert _copied(run) is True
+
+
+def test_the_record_may_stand_before_the_reply(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch3b")
+    _request(run)
+    _validation(run)
+    _reply(run)
+    assert _copied(run) is True
+
+
+def test_reply_without_a_record_fails_even_with_a_copy(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch3c")
+    _request(run)
+    _reply(run)
+    _text_msg(run, IDS["ailsa-devils-advocate"], "main", "[COPY] [VALIDATION-BLOCKED] ok")
+    ch = mechanics(run)["channels"]
+    assert ch["copies"] == 1 and ch["unrecorded_results"] == 1
     flow = _flow(run)
     assert flow["criteria"]["da_results_copied"] is False
     assert flow["pass"] is False
 
 
-def test_each_result_needs_its_own_copy(tmp_path: Path) -> None:
-    run = _flow_run(tmp_path, "ch4")
-    a = IDS
-    _text_msg(run, a["ailsa-devils-advocate"], "lsd-engineer", "[VALIDATION-BLOCKED] again")
-    assert mechanics(run)["channels"]["uncopied_results"] == 1
+def test_passed_reply_needs_the_approval(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch3d")
+    _request(run)
+    _reply(run, "[VALIDATION-PASSED]")
+    _validation(run)
+    assert mechanics(run)["channels"]["unrecorded_results"] == 1
+    _approve(run)
+    assert mechanics(run)["channels"]["unrecorded_results"] == 0
+    assert _copied(run) is True
+
+
+def test_approval_by_another_agent_does_not_count(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch3e")
+    _request(run)
+    _reply(run, "[VALIDATION-PASSED]")
+    _validation(run)
+    _approve(run, "ailsa-lsd-engineer")
+    assert mechanics(run)["channels"]["unrecorded_results"] == 1
+
+
+def test_engineer_self_check_is_not_the_advocates_record(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch3f")
+    _request(run)
+    _validation(run, "ailsa-lsd-engineer")
+    _reply(run)
+    assert mechanics(run)["channels"]["unrecorded_results"] == 1
+    assert _copied(run) is False
+
+
+def test_validation_without_agent_id_is_not_the_advocates(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch3g")
+    _request(run)
+    _validation(run, None)
+    _reply(run)
+    assert mechanics(run)["channels"]["unrecorded_results"] == 1
+
+
+def test_a_cycle_is_the_unit_not_the_reply(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch4")
+    _request(run)
+    _reply(run)
+    _reply(run)
+    _validation(run)
+    ch = mechanics(run)["channels"]
+    assert (ch["review_results"], ch["unrecorded_results"]) == (1, 0)
+    _request(run)
+    _reply(run)
+    ch = mechanics(run)["channels"]
+    assert (ch["review_results"], ch["unrecorded_results"]) == (2, 1)
+    assert _copied(run) is False
 
 
 def test_no_review_loop_fails_the_flow_criterion(tmp_path: Path) -> None:
