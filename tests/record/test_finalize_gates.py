@@ -169,3 +169,35 @@ def test_withdraw_unaffected(frontier: Path) -> None:
 def test_other_errors_keep_exit_one(frontier: Path) -> None:
     res = _fin("finalize", "--outcome", "proposal", "--ranking", "latest", "--candidate", "9")
     assert res.exit_code == 1
+
+
+def test_refused_identity_attempt_is_no_review(frontier: Path) -> None:
+    decide(frontier, "identity", "refused", agent="main", smiles="CCO", missing="not the DA")
+    res = _fin(*_args())
+    assert res.exit_code == 3
+    assert "no identity review recorded" in res.output
+    assert "final.declared" not in _types(frontier)
+
+
+def test_refused_identity_attempt_after_pass_keeps_pass(frontier: Path) -> None:
+    _verdict(frontier, "passed")
+    decide(frontier, "identity", "refused", agent="main", smiles="CCO", missing="not the DA")
+    res = _fin(*_args())
+    assert res.exit_code == 0, res.output
+
+
+def test_stray_refused_coverage_after_pass_does_not_block(frontier: Path) -> None:
+    _verdict(frontier, "passed")
+    msg(frontier, "main", "devil", "x [MULTIPLICITY-AMBIGUOUS]")
+    decide(frontier, "coverage", "pass", agent="main", missing=[])
+    decide(frontier, "coverage", "refused", agent="main", missing="stray")
+    res = _fin(*_args())
+    assert res.exit_code == 0, res.output
+
+
+def test_unavailable_holds_when_da_only_copied(frontier: Path) -> None:
+    msg(frontier, "main", "devil", IDENT)
+    decide(frontier, "identity", "unavailable", agent="main", smiles="CCO", ranking_id="rk01")
+    msg(frontier, "devil", "main", "[COPY] [G-IDENT-PASSED] fine")
+    res = _fin(*_args())
+    assert res.exit_code == 0, res.output

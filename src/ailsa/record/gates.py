@@ -167,24 +167,43 @@ def caller_role(run_dir: Path | str, env: Mapping[str, str] | None = None) -> st
 
 
 def _gate_events(
-    events: list[dict[str, Any]], gate: str
+    events: list[dict[str, Any]], gate: str, verdicts: frozenset[str] | None = None
 ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     return [
         (ev, _payload(ev))
         for ev in events
-        if ev.get("type") == "gate.result" and _payload(ev).get("gate") == gate
+        if ev.get("type") == "gate.result"
+        and _payload(ev).get("gate") == gate
+        and (verdicts is None or _payload(ev).get("verdict") in verdicts)
     ]
 
 
+IDENTITY_VERDICTS = frozenset({"passed", "flagged", "unavailable"})
+COVERAGE_VERDICTS = frozenset({"pass", "fail"})
+
+
+def _writer_fits(
+    ev: dict[str, Any], table: dict[str, Any], roles: frozenset[str]
+) -> bool:
+    """The writer holds one of the roles, or is unattributed (that write raised its own warning)."""
+    aid = _actor(ev).get("agent_id")
+    if not aid:
+        return True
+    return _label(aid, table) in roles
+
+
 def approval_for(run_dir: Path | str, sha256: str) -> dict[str, Any] | None:
-    """The latest solver-input decision for this file hash, if it is an approval."""
+    """The latest approval of this exact file content.
+
+    Only ``approved`` decisions count. The gate's own ``passed`` and every ``refused`` decision
+    for the same hash leave the approval in force; an edited file has another hash and so needs
+    a new approval.
+    """
     latest: dict[str, Any] | None = None
-    for _ev, p in _gate_events(_events(run_dir), GATE_SOLVER_INPUT):
+    for _ev, p in _gate_events(_events(run_dir), GATE_SOLVER_INPUT, frozenset({"approved"})):
         if p.get("lsd_sha256") == sha256:
             latest = p
-    if latest is not None and latest.get("verdict") == "approved":
-        return latest
-    return None
+    return latest
 
 
 def canonical_smiles(smiles: str) -> str:
@@ -199,22 +218,43 @@ def canonical_smiles(smiles: str) -> str:
         return text
 
 
+_IDENTITY_WRITERS = {
+    "passed": frozenset({DA_ROLE}),
+    "flagged": frozenset({DA_ROLE}),
+    "unavailable": frozenset({"coordinator"}),
+}
+
+
 def identity_verdict_for(run_dir: Path | str, smiles: str) -> dict[str, Any] | None:
-    """Latest identity decision for this structure (canonical SMILES), with the writer's role."""
+    """Latest identity review of this structure (canonical SMILES), with the writer's role.
+
+    Counts ``passed`` and ``flagged`` written by the devil's advocate and ``unavailable`` written
+    by the coordinator (an unattributed writer also counts). A ``refused`` attempt, or a verdict
+    written by the wrong role, is never a review.
+    """
     events = _events(run_dir)
     table = spawn_table(events)
     want = canonical_smiles(smiles)
     found: dict[str, Any] | None = None
-    for ev, p in _gate_events(events, GATE_IDENTITY):
-        if canonical_smiles(str(p.get("smiles", ""))) == want:
-            found = {**p, "actor_role": _label(_actor(ev).get("agent_id"), table)}
+    for ev, p in _gate_events(events, GATE_IDENTITY, IDENTITY_VERDICTS):
+        if canonical_smiles(str(p.get("smiles", ""))) != want:
+            continue
+        if not _writer_fits(ev, table, _IDENTITY_WRITERS[str(p.get("verdict"))]):
+            continue
+        found = {**p, "actor_role": _label(_actor(ev).get("agent_id"), table)}
     return found
 
 
-def unavailable_evidence(run_dir: Path | str) -> tuple[bool, str]:
-    """Evidence that the identity review could not happen because the devil's advocate is silent."""
+def unavailable_evidence(run_dir: Path | str, smiles: str | None = None) -> tuple[bool, str]:
+    """Evidence that the identity review could not happen because the devil's advocate is silent.
+
+    A reply is a devil's-advocate message to the coordinator that is not a ``[COPY]`` of a review
+    result. A verdict is a ``passed`` or ``flagged`` identity decision by the devil's advocate,
+    for the structure ``smiles`` when it is given.
+    """
     events = _events(run_dir)
     table = spawn_table(events)
+    want = canonical_smiles(smiles) if smiles is not None else None
     requests: list[int] = []
     replies: list[int] = []
     verdicts: list[int] = []
@@ -222,18 +262,25 @@ def unavailable_evidence(run_dir: Path | str) -> tuple[bool, str]:
         p = _payload(ev)
         if ev.get("type") == "agent.message":
             sender = _label(p.get("from"), table)
+            text = str(p.get("text", ""))
             if (
                 sender == "coordinator"
                 and _label(p.get("to"), table) == DA_ROLE
-                and IDENT_REQUEST in str(p.get("text", ""))
+                and IDENT_REQUEST in text
             ):
                 requests.append(i)
-            elif sender == DA_ROLE:
+            elif (
+                sender == DA_ROLE
+                and _label(p.get("to"), table) == "coordinator"
+                and not text.lstrip().startswith("[COPY]")
+            ):
                 replies.append(i)
         elif (
             ev.get("type") == "gate.result"
             and p.get("gate") == GATE_IDENTITY
+            and p.get("verdict") in ("passed", "flagged")
             and _label(_actor(ev).get("agent_id"), table) == DA_ROLE
+            and (want is None or canonical_smiles(str(p.get("smiles", ""))) == want)
         ):
             verdicts.append(i)
     if not requests:
@@ -264,8 +311,17 @@ def coverage_required(run_dir: Path | str) -> bool:
 
 
 def latest_coverage(run_dir: Path | str) -> dict[str, Any] | None:
-    found = _gate_events(_events(run_dir), GATE_COVERAGE)
-    return found[-1][1] if found else None
+    """Latest coverage ``pass``/``fail`` written by the coordinator (or unattributed).
+
+    A ``refused`` attempt never hides an earlier verdict.
+    """
+    events = _events(run_dir)
+    table = spawn_table(events)
+    found: dict[str, Any] | None = None
+    for ev, p in _gate_events(events, GATE_COVERAGE, COVERAGE_VERDICTS):
+        if _writer_fits(ev, table, frozenset({"coordinator"})):
+            found = p
+    return found
 
 
 def record_decision(run_dir: Path | str, gate: str, verdict: str, **payload: Any) -> None:

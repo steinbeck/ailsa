@@ -97,14 +97,21 @@ def test_approval_for(run: Path) -> None:
     found = gates.approval_for(run, HASH_A)
     assert found is not None and found["lsd_sha256"] == HASH_A
     assert gates.approval_for(run, HASH_B) is None
-    decide(run, gates.GATE_SOLVER_INPUT, "revoked", DA_ID, lsd_sha256=HASH_A)
-    assert gates.approval_for(run, HASH_A) is None
+    assert gates.approval_for(run, HASH_A) is not None
 
 
-def test_approval_other_verdict_wins(run: Path) -> None:
+def test_approval_survives_passed(run: Path) -> None:
+    decide(run, gates.GATE_SOLVER_INPUT, "approved", DA_ID, lsd_sha256=HASH_A)
+    decide(run, gates.GATE_SOLVER_INPUT, "passed", None, lsd_sha256=HASH_A)
+    found = gates.approval_for(run, HASH_A)
+    assert found is not None and found["verdict"] == "approved"
+
+
+def test_approval_survives_refused(run: Path) -> None:
     decide(run, gates.GATE_SOLVER_INPUT, "approved", DA_ID, lsd_sha256=HASH_A)
     decide(run, gates.GATE_SOLVER_INPUT, "refused", None, lsd_sha256=HASH_A)
-    assert gates.approval_for(run, HASH_A) is None
+    assert gates.approval_for(run, HASH_A) is not None
+    assert gates.approval_for(run, HASH_B) is None
 
 
 def test_canonical_smiles() -> None:
@@ -114,14 +121,66 @@ def test_canonical_smiles() -> None:
 
 def test_identity_verdict_for(run: Path) -> None:
     decide(run, gates.GATE_IDENTITY, "flagged", DA_ID, smiles="CCO")
-    decide(run, gates.GATE_IDENTITY, "ok", DA_ID, smiles="CCN")
+    decide(run, gates.GATE_IDENTITY, "passed", DA_ID, smiles="CCN")
     got = gates.identity_verdict_for(run, "OCC")
     assert got is not None and got["verdict"] == "flagged"
     assert got["actor_role"] == "devils-advocate"
-    decide(run, gates.GATE_IDENTITY, "ok", None, smiles="OCC")
+    decide(run, gates.GATE_IDENTITY, "passed", None, smiles="OCC")
     latest = gates.identity_verdict_for(run, "CCO")
-    assert latest is not None and latest["verdict"] == "ok"
+    assert latest is not None and latest["verdict"] == "passed"
     assert gates.identity_verdict_for(run, "CCCC") is None
+
+
+def test_identity_refused_not_counted(run: Path) -> None:
+    decide(run, gates.GATE_IDENTITY, "refused", "main", smiles="CCO", missing="x")
+    assert gates.identity_verdict_for(run, "CCO") is None
+
+
+def test_identity_refused_after_passed_keeps_passed(run: Path) -> None:
+    decide(run, gates.GATE_IDENTITY, "passed", DA_ID, smiles="CCO")
+    decide(run, gates.GATE_IDENTITY, "refused", "main", smiles="CCO", missing="x")
+    got = gates.identity_verdict_for(run, "CCO")
+    assert got is not None and got["verdict"] == "passed"
+
+
+def test_identity_wrong_writer_role_not_counted(run: Path) -> None:
+    decide(run, gates.GATE_IDENTITY, "passed", LSD_ID, smiles="CCO")
+    assert gates.identity_verdict_for(run, "CCO") is None
+    decide(run, gates.GATE_IDENTITY, "unavailable", DA_ID, smiles="CCN")
+    assert gates.identity_verdict_for(run, "CCN") is None
+
+
+def test_unavailable_reply_to_other_agent_is_no_reply(run: Path) -> None:
+    msg(run, "main", "devil", "[BEGIN] G-IDENT check")
+    msg(run, DA_ID, LSD_ID, "question about the file")
+    flag, _ = gates.unavailable_evidence(run)
+    assert flag is True
+
+
+def test_unavailable_copy_is_no_reply(run: Path) -> None:
+    msg(run, "main", "devil", "[BEGIN] G-IDENT check")
+    msg(run, DA_ID, "main", "  [COPY] [G-IDENT-PASSED] fine")
+    flag, _ = gates.unavailable_evidence(run)
+    assert flag is True
+
+
+def test_unavailable_real_reply_counts(run: Path) -> None:
+    msg(run, "main", "devil", "[BEGIN] G-IDENT check")
+    msg(run, DA_ID, "main", "[G-IDENT-PASSED] fine")
+    flag, _ = gates.unavailable_evidence(run)
+    assert flag is False
+
+
+def test_unavailable_verdict_for_other_structure_ignored(run: Path) -> None:
+    msg(run, "main", "devil", "[BEGIN] G-IDENT check")
+    msg(run, DA_ID, "main", "reply one")
+    decide(run, gates.GATE_IDENTITY, "passed", DA_ID, smiles="CCN")
+    msg(run, "main", "devil", "[BEGIN] G-IDENT again")
+    msg(run, DA_ID, "main", "reply two")
+    flag, _ = gates.unavailable_evidence(run, "CCO")
+    assert flag is True
+    flag, _ = gates.unavailable_evidence(run, "NCC")
+    assert flag is False
 
 
 def test_unavailable_no_request(run: Path) -> None:
@@ -156,7 +215,7 @@ def _two_requests_two_replies(run: Path, record_between: bool) -> None:
     msg(run, "main", "devil", "[BEGIN] G-IDENT check")
     msg(run, DA_ID, "main", "reply one")
     if record_between:
-        decide(run, gates.GATE_IDENTITY, "ok", DA_ID, smiles="CCO")
+        decide(run, gates.GATE_IDENTITY, "passed", DA_ID, smiles="CCO")
     msg(run, "main", "devil", "[BEGIN] G-IDENT name the command")
     msg(run, DA_ID, "main", "reply two")
 
@@ -179,10 +238,22 @@ def test_coverage_required_and_latest(run: Path) -> None:
     assert gates.latest_coverage(run) is None
     msg(run, "main", "devil", "something [MULTIPLICITY-AMBIGUOUS] here")
     assert gates.coverage_required(run) is True
-    decide(run, gates.GATE_COVERAGE, "FAIL", None, searched=1)
-    decide(run, gates.GATE_COVERAGE, "PASS", None, searched=2)
+    decide(run, gates.GATE_COVERAGE, "fail", None, searched=1)
+    decide(run, gates.GATE_COVERAGE, "pass", None, searched=2)
     latest = gates.latest_coverage(run)
-    assert latest is not None and latest["verdict"] == "PASS"
+    assert latest is not None and latest["verdict"] == "pass"
+
+
+def test_coverage_refused_after_pass_keeps_pass(run: Path) -> None:
+    decide(run, gates.GATE_COVERAGE, "pass", "main", searched=2)
+    decide(run, gates.GATE_COVERAGE, "refused", "main", missing="x")
+    latest = gates.latest_coverage(run)
+    assert latest is not None and latest["verdict"] == "pass"
+
+
+def test_coverage_specialist_pass_not_counted(run: Path) -> None:
+    decide(run, gates.GATE_COVERAGE, "pass", LSD_ID, searched=2)
+    assert gates.latest_coverage(run) is None
 
 
 def test_coverage_required_by_note(run: Path) -> None:

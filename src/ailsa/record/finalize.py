@@ -338,7 +338,7 @@ def _final_checks(run: Path, ranking_id: str | None, candidate: int, smiles: str
                 "advocate; it records its verdict with `ailsa run gate identity`"
             )
         elif verdict.get("verdict") == "unavailable":
-            ok, reason = gates.unavailable_evidence(run)
+            ok, reason = gates.unavailable_evidence(run, smiles)
             if not ok:
                 missing = f"identity review unavailable is not on record with evidence: {reason}"
             else:

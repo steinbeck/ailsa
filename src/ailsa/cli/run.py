@@ -546,7 +546,7 @@ def gate_identity_cmd(
                 **extra,
             )
         if verdict == "unavailable":
-            ok, reason = gates.unavailable_evidence(run_dir)
+            ok, reason = gates.unavailable_evidence(run_dir, canon)
             if not ok:
                 gates.refuse(
                     run_dir,

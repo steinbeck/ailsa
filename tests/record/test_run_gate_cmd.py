@@ -146,3 +146,11 @@ def test_non_frontier_run_records_without_checks(new_run, monkeypatch) -> None: 
     assert res.exit_code == 0, res.output
     assert [g["verdict"] for g in _of(run_dir, "gate.result")] == ["passed", "unavailable", "pass"]
     assert RANKING["candidates"][1]["smiles"]  # fixture sanity
+
+
+def test_unavailable_holds_when_da_talks_to_others(new_run, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir = _setup(new_run, monkeypatch, agent="main")
+    msg(run_dir, "main", "devil", IDENT)
+    msg(run_dir, "devil", LSD_ID, "question about the file")
+    res = _gate("identity", "--verdict", "unavailable", "--ranking", "rk01", "--candidate", "1")
+    assert res.exit_code == 0, res.output
