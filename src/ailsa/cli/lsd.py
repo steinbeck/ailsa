@@ -345,6 +345,12 @@ def lsd_run(
 
     gate_run, gate_sha, gate_path = _solver_gate(input_file, purpose)
     record, _run = _begin_record(input_file, purpose, parent, timeout, host, output_dir)
+    if record is not None:
+        click.echo(
+            f"Solver round {record.iteration} started "  # type: ignore[attr-defined]
+            f"({record.purpose}, time limit {timeout} s)",  # type: ignore[attr-defined]
+            err=True,
+        )
     if gate_run is not None and gate_sha is not None:
         _solver_gate_after(gate_run, gate_sha, gate_path, purpose, record)
 
@@ -421,6 +427,87 @@ def lsd_run(
             if result.stderr:
                 click.echo(f"  Error: {result.stderr[:500]}")
             _echo_outcome(info, result.outcome)
+
+
+@lsd.command("wait")
+@click.option("--iteration", default=None, help="Wait only for this solver round (e.g. it02).")
+@click.option(
+    "--max-wait",
+    type=click.FloatRange(1, 570),
+    default=100.0,
+    show_default=True,
+    help="Seconds to wait at most (1 to 570).",
+)
+@click.option(
+    "--poll", type=click.FloatRange(min=0.1), default=5.0, show_default=True, help="Poll seconds."
+)
+@click.option(
+    "--grace",
+    type=click.FloatRange(min=0),
+    default=30.0,
+    show_default=True,
+    help="Seconds to watch for a round that has not been registered yet.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    help="Output format.",
+)
+def lsd_wait(
+    iteration: str | None,
+    max_wait: float,
+    poll: float,
+    grace: float,
+    output_format: str,
+) -> None:
+    """Wait for running solver rounds of the active run and report their state.
+
+    Blocks until every running round (or the one named by --iteration) has finished, or
+    --max-wait seconds have passed; one call stays under the Bash tool's time limit, so
+    repeat it while the state is pending. It reports per round the elapsed time, the
+    round's own time limit and whether the recorded process is still alive; it computes
+    nothing and writes nothing into the record.
+    """
+    import json
+
+    from ailsa.record.resolve import current_run_for_tool
+    from ailsa.record.solverwait import UnknownIteration, wait_for_solver
+
+    run = current_run_for_tool("lsd wait")
+    if run is None:
+        click.echo("Error: no active run", err=True)
+        raise SystemExit(1)
+    try:
+        result = wait_for_solver(
+            run.run_dir,
+            iteration=iteration,
+            max_wait_s=max_wait,
+            poll_s=poll,
+            grace_s=grace,
+        )
+    except UnknownIteration as exc:
+        click.echo(f"Error: {exc}", err=True)
+        raise SystemExit(1) from exc
+    except Exception as exc:
+        click.echo(f"Error: cannot read the run record: {exc}", err=True)
+        raise SystemExit(1) from exc
+    if output_format == "json":
+        click.echo(json.dumps(result.as_dict(), indent=2))
+        return
+    click.echo(f"state: {result.state}")
+    for r in result.rounds:
+        line = (
+            f"{r['iteration']} ({r.get('purpose')}) {r.get('path')}: {r['status']}, "
+            f"elapsed {r['elapsed_s']} s, limit {r['timeout_s']} s, "
+            f"past limit {r['past_time_limit']}, process {r['process']}"
+        )
+        if r["status"] == "finished":
+            line += f", outcome {r.get('outcome')}, count {r.get('count')}"
+        click.echo(line)
+    if result.state == "pending":
+        click.echo("still running: call ailsa lsd wait again")
 
 
 @lsd.command("import")
