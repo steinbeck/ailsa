@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: verifying
-last_updated: "2026-12-08T13:23:57.421Z"
+last_updated: "2026-12-08T13:25:46.171Z"
 last_activity: 2026-12-08
 progress:
   total_phases: 13
   completed_phases: 9
   total_plans: 152
-  completed_plans: 144
+  completed_plans: 145
   percent: 69
 ---
 
