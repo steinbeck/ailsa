@@ -778,7 +778,7 @@ Plans:
 
 **Wave 16**
 
-- [ ] 109-28-PLAN.md — D-13 skill texts: engineer stays in its turn until its solver finished (wait command), stall recovery by message
+- [x] 109-28-PLAN.md — D-13 skill texts: engineer stays in its turn until its solver finished (wait command), stall recovery by message
 
 **Wave 17**
 
@@ -828,6 +828,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 26/30 | In Progress|  |
+| 109. Rework the CASE workflow | 27/30 | In Progress|  |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
