@@ -259,17 +259,23 @@ at 3,600 s and no new call starts after 9,000 s, so these runs stopped at 10,800
 timed-out calls. None failed for an infrastructure reason. The left column counts them as failures,
 which is the strict reading and the one to cite.
 
-Seven of the 256 datasets are **not blind**:
+Fourteen of the 256 datasets are **not blind**:
 
 - CASE119, CASE120 and CASE121 carried the compound name in their experiment directory
   names, and the run protocols noticed it.
 - The identities of CASE86, CASE87 and CASE93 were in this public repository before they
   were run.
 - The answer of CASE133 is the worked example in the agents' own instructions.
+- CASE104 and CASE219 named the compound in the free-text title of their processing
+  parameters (`##$TI`), a field the sanitiser did not clear for these runs.
+- CASE117, CASE126, CASE131, CASE151 and CASE249 carried the compound name in a file name
+  inside the dataset.
 
-Without them the figures are 175 / 249 = 70.3 % at rank 1 and 186 / 249 = 74.7 % in the
-top 10 (77.4 % of the 226 runs with a report). They do not move the result. One more
-dataset whose identity leaked, CASE265, has not been run.
+The last seven were found in an audit of the datasets after the benchmark; no run log or
+artefact shows the leaked title, file or folder being used before the solution. Without all fourteen the figures are
+169 / 242 = 69.8 % at rank 1 and 179 / 242 = 74.0 % in the top 10 (77.2 % of the 219 runs with
+a report). They do not move the result. One more dataset whose identity leaked, CASE265, has
+not been run.
 
 ### By molecule size
 
