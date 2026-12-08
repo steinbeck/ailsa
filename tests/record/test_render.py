@@ -165,3 +165,15 @@ def test_identity_names_the_structure_it_belongs_to() -> None:
     assert lines[1] == (
         "- Verdict: confirmed; derived name: N1; structure `CCO` (not the chosen candidate)"
     )
+
+
+def test_validation_line_names_the_reviewer_role() -> None:
+    from ailsa.record.render import _describe
+
+    payload = {"validator": "ailsa lsd validate", "verdict": "critical", "check_ids": "C3,C5"}
+    with_role = {"type": "validation.result", "payload": {**payload, "role": "devils-advocate"}}
+    assert _describe(with_role, None).startswith(
+        "Validation by ailsa lsd validate (devils-advocate): critical ("
+    )
+    without = {"type": "validation.result", "payload": payload}
+    assert _describe(without, None) == "Validation by ailsa lsd validate: critical (C3,C5)"

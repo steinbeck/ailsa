@@ -1663,6 +1663,52 @@ def _read_inventory(content: str) -> tuple[dict[Any, Any] | None, str | None]:
     return instance, None
 
 
+def _reviewer_role(run_dir: Path) -> dict[str, str]:
+    """The caller's role as a payload fragment; empty when unknown (never raises)."""
+    try:
+        from ailsa.record import gates
+
+        role = gates.caller_role(run_dir)
+    except Exception:
+        return {}
+    return {"role": role} if role else {}
+
+
+def _record_unreadable(lsd_file: str, error: str, raw_bytes: bytes | None) -> None:
+    """Record a review of a file that could not be read or is not an LSD file."""
+    from ailsa.record.fsutil import sha256_bytes
+    from ailsa.record.resolve import current_run_for_tool
+
+    try:
+        ref = current_run_for_tool("lsd validate")
+    except Exception:
+        return
+    if ref is None:
+        return
+    payload: dict[str, Any] = {
+        "validator": "ailsa lsd validate",
+        "verdict": "unreadable",
+        "checks": [],
+        "check_ids": "",
+        "error": error[:300],
+        "path": str(Path(lsd_file).resolve()),
+        **_reviewer_role(ref.run_dir),
+    }
+    if raw_bytes is not None:
+        payload["lsd_sha256"] = sha256_bytes(raw_bytes)
+    try:
+        from ailsa.record.log import append_event
+
+        append_event(
+            ref.run_dir,
+            "validation.result",
+            payload,
+            actor={"kind": "tool", "name": "ailsa gate"},
+        )
+    except Exception as exc:  # a record problem never changes the exit code
+        click.echo(f"ailsa: record write failed: {exc}", err=True)
+
+
 def _record_validation(
     report: Any,
     raw_bytes: bytes,
@@ -1704,6 +1750,7 @@ def _record_validation(
                 "check_ids": ",".join(critical),
                 "lsd_sha256": sha,
                 "path": path,
+                **_reviewer_role(run_dir),
             },
             actor={"kind": "tool", "name": "ailsa gate"},
         )
@@ -1788,7 +1835,10 @@ def lsd_validate(
     """
     from ailsa.lsd.validate import NotAnLSDFile, decode_text, validate_file
 
+    read_bytes: bytes | None = None
+
     def fail(msg: str) -> None:
+        _record_unreadable(lsd_file, msg, read_bytes)
         if output_format == "json":
             click.echo(json.dumps({"file": lsd_file, "error": msg}, indent=2))
         else:
@@ -1797,6 +1847,7 @@ def lsd_validate(
 
     try:
         raw_bytes = Path(lsd_file).read_bytes()
+        read_bytes = raw_bytes
         content = decode_text(raw_bytes)
     except OSError as e:
         fail(f"Cannot read file: {e}")

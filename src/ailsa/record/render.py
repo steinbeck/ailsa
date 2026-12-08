@@ -91,6 +91,8 @@ def _describe(ev: dict[str, Any], first_prompt_seq: int | None) -> str:
 
         return f"Model for {_f('agent')}: {_f('actual')} (source: {_f('source')})"
     template = DIARY_TEMPLATES.get(etype)
+    if etype == "validation.result" and p.get("role"):
+        template = "Validation by {validator} ({role}): {verdict} ({check_ids})"
     if template is None:
         return md_escape(etype)
     fields = _Fields({k: md_escape(v) for k, v in p.items()})

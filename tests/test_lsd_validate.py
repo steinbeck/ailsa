@@ -541,3 +541,52 @@ def test_outside_a_run(tmp_path, monkeypatch) -> None:  # type: ignore[no-untype
     assert res.exit_code == 0
     assert "no active run: approval not recorded" in res.output
     assert json.loads(res.stdout.split("\nailsa:")[0])["md5"]
+
+
+# --- every review is recorded, with the reviewer's role (D-14) ------------------------------
+
+
+@pytest.mark.parametrize(
+    ("agent", "role"), [(DA_ID, "devils-advocate"), (LSD_ID, "lsd-engineer"), (None, None)]
+)
+def test_validation_result_carries_the_role(new_run, tmp_path, monkeypatch, agent, role) -> None:  # type: ignore[no-untyped-def]
+    run_dir, f = _setup(new_run, tmp_path, monkeypatch, BASE, agent=agent)
+    res = CliRunner().invoke(lsd, ["validate", str(f)])
+    assert res.exit_code == 0, res.output
+    (v,) = _of(run_dir, "validation.result")
+    if role is None:
+        assert "role" not in v
+    else:
+        assert v["role"] == role
+
+
+def test_unreadable_path_is_recorded(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, _ = _setup(new_run, tmp_path, monkeypatch, BASE)
+    res = CliRunner().invoke(lsd, ["validate", str(tmp_path / "missing.lsd"), "--approve"])
+    assert res.exit_code == 2
+    (v,) = _of(run_dir, "validation.result")
+    assert v["verdict"] == "unreadable" and v["checks"] == [] and v["check_ids"] == ""
+    assert v["error"] and v["role"] == "devils-advocate" and "lsd_sha256" not in v
+    assert _of(run_dir, "gate.result") == []
+
+
+def test_non_lsd_file_is_recorded_as_unreadable(new_run, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    run_dir, _ = _setup(new_run, tmp_path, monkeypatch, BASE)
+    junk = tmp_path / "junk.txt"
+    junk.write_text("hello, this is not an LSD file\n")
+    res = CliRunner().invoke(lsd, ["validate", str(junk)])
+    assert res.exit_code == 2
+    (v,) = _of(run_dir, "validation.result")
+    assert v["verdict"] == "unreadable"
+    assert v["lsd_sha256"] == sha256_bytes(junk.read_bytes())
+    assert _of(run_dir, "gate.result") == []
+
+
+def test_unreadable_outside_a_run_records_nothing(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    for name in ("AILSA_RUN_DIR", "AILSA_REQUIRE_RUN", "CLAUDE_CODE_SESSION_ID"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AILSA_WORKSPACE", str(tmp_path / "ws"))
+    monkeypatch.chdir(tmp_path)
+    res = CliRunner().invoke(lsd, ["validate", str(tmp_path / "missing.lsd")])
+    assert res.exit_code == 2
+    assert not (tmp_path / "ws").exists()
