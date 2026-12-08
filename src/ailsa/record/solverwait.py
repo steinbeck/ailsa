@@ -134,10 +134,8 @@ def wait_for_solver(
 
     first = snapshot()
     if iteration is not None:
-        scope: set[str] | None = {iteration}
-        watched = set(scope)
+        watched = {iteration}
     else:
-        scope = None
         watched = {k for k, r in first.items() if r["status"] != "finished"}
     grace_end = t0 + max(0.0, grace_s)
     current = first
