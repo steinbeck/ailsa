@@ -147,9 +147,11 @@ once coverage is complete.
 again, and the engineer's next file does not answer it.
 
 **Detection criteria:**
-- Two consecutive [COPY] `[VALIDATION-BLOCKED]` results for the same file lineage carry the same
-  blocking check ids (the progress log shows them in the line "Validation by ailsa lsd validate:
-  critical (<ids>)"), or the same stated concern in the note's `Concerns:` field.
+- Two consecutive validation results of the devil's advocate for the same file lineage, both
+  critical with the same check ids and no approval between them (the progress log shows them in
+  the lines `Validation by ailsa lsd validate (devils-advocate): critical (<ids>)` and shows an
+  approval as `Gate solver-input: approved`), or the same concern in two consecutive [COPY]
+  `[VALIDATION-BLOCKED]` messages (the note's `Concerns:` field).
 
 **Action:** the coordinator steps in. Diagnose with the coordinator's monitoring checks, then send an
 advisory that names the recurring objection and what has to change, not how.

@@ -195,6 +195,17 @@ def test_da_review_leaves_recorded_result() -> None:
     assert "every file" in case.split('name="devils-advocate"', 1)[1].split("G-IDENT request", 1)[0]
 
 
+def test_coordinator_reads_review_results_from_record() -> None:
+    loops = " ".join(_read("references/loop-patterns.md").split())
+    monitoring = " ".join(_read("references/monitoring.md").split())
+    assert "Validation by ailsa lsd validate (devils-advocate)" in loops
+    assert "no approval between" in loops
+    assert "Two consecutive [COPY]" not in loops
+    review = monitoring.split("## Review results", 1)[1].split("## Iteration management", 1)[0]
+    assert "progress log" in review and "[COPY]" in review and "note" in review
+    assert "recorded validation result" in monitoring.split("If SMOKE_TEST is true", 1)[1]
+
+
 def test_da_records_identity_verdict() -> None:
     assert "ailsa run gate identity" in _read(ADVOCATE_MD)
 

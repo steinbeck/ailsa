@@ -11,6 +11,9 @@ Applies to: ailsa (frontier skill).
   stale path, so that every review leaves a recorded check result; the coordinator reads review
   results from the record and the `[COPY]` message stays welcome. Basis: owner decision after the
   first test round, in which review results reached the coordinator by no copy in three runs.
+- The coordinator reads review results and recurring objections from the validation and approval
+  lines of the progress log: loop detection, the review advisory and the smoke checkpoint count a
+  recorded validation result, and a `[COPY]` is noted when it arrives. Same basis.
 
 ## 0.3.0
 

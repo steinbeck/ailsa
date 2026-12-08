@@ -374,9 +374,9 @@ passes.
 **Deliver to:** the LSD engineer (`lsd-engineer`) via SendMessage, with a copy to the devil's
 advocate (`devils-advocate`).
 
-**When to use:** the Review loop stalls pattern was detected: two consecutive [COPY]
-[VALIDATION-BLOCKED] results for the same file lineage with the same blocking check ids or the same
-concern. A repeated objection burns iterations without progress, and neither teammate can see the
+**When to use:** the Review loop stalls pattern was detected: two consecutive recorded critical
+validation results of the devil's advocate for the same file lineage with the same check ids and no
+approval between them, or the same concern in two consecutive [COPY] messages. A repeated objection burns iterations without progress, and neither teammate can see the
 repetition from inside its own turn.
 
 **Advisory text (what, not how):**
@@ -396,7 +396,7 @@ Do not send the same file again.
 
 **SendMessage targets:** `lsd-engineer` first, then `devils-advocate` with the same text.
 **After delivering advisory:** Return to monitor_progress and wait for the engineer's next file and
-the next [COPY]. Record the intervention note as for every advisory.
+the next review result in the record. Record the intervention note as for every advisory.
 
 </step>
 

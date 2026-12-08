@@ -293,11 +293,11 @@ Read file: ~/.claude/ailsa/references/run-record.md
 The coordinator never writes CASE-PROGRESS.md or final_results.md: both are renderings that
 `ailsa run render` generates from the record, and a hand-written copy is not the record. It records
 one `ailsa run note` per validated structured message ([SETUP-COMPLETE], [ITERATION-COMPLETE],
-[RANKING-COMPLETE], and the [COPY] copies of [VALIDATION-PASSED] and [VALIDATION-BLOCKED]) with the
-sending agent as sender, and a note with `--phase <task>` before every `[BEGIN]` push, so that the
+[RANKING-COMPLETE], and a [COPY] of [VALIDATION-PASSED] or [VALIDATION-BLOCKED] when one arrives)
+with the sending agent as sender, and a note with `--phase <task>` before every `[BEGIN]` push, so that the
 record can time and replay each phase. The devil's advocate answers the engineer itself, so the
-coordinator relays no validation verdict; a recurring identical objection is a loop pattern
-(`loop-patterns.md`). Before each loop check it runs `ailsa run render` and reads the progress log
+coordinator relays no validation verdict; it reads review results and recurring objections from
+the validation and approval lines of the progress log (`loop-patterns.md`). Before each loop check it runs `ailsa run render` and reads the progress log
 at the path that command prints.
 
 **The multiplicity coverage ledger** (only when a `[MULTIPLICITY-AMBIGUOUS]` record exists).

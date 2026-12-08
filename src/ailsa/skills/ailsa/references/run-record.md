@@ -90,9 +90,9 @@ ailsa run note "Setup: DBE: <n>; Spectra found: <list>; Peak counts: <13C, HSQC,
 ailsa run note "Iteration <NN>: LSD file: <absolute path>; Solution count: <n>; Constraints added: <list>; Constraints removed: <list>; Constraint inventory delta: <from message>; HMBC correlations used: <X>/<Y>; Fragment search: <none or summary>; Fragment file: <none or path>; Why: <reason>; Constraint effectiveness: <from message>; Confidence: <level>" --sender ailsa-lsd-engineer
 ```
 
-**Validation**, from the `[COPY]` that the devil's advocate sends the coordinator with each
-`[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]` verdict it gives the engineer (the verdict itself
-goes to the engineer, not to you):
+**Validation**, written from the `[COPY]` that the devil's advocate sends the coordinator with a
+`[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]` verdict when one arrives. When no copy arrives, the
+validation and approval lines the tools recorded are the record and no note is needed:
 
 ```bash
 ailsa run note "Validation: <PASSED or BLOCKED>; sp2 count: <n> (<even or odd>); H budget: <ok or mismatch>; Dropped constraints: <none or list>; Ring exclusion: <from message>; DEFF FEXP: <from message>; COSY-equiv: <from message>; Grouped notation: <from message>; Correlation order: <from message>; Concerns: <list or None>" --sender ailsa-devils-advocate

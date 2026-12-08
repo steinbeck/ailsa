@@ -118,7 +118,7 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-gates-07 | coordinator-gates | A flag becomes a caveat and never blocks | A blocked run hands the owner no result | phase-report |
 | R-gates-08 | coordinator-gates | A silent devil's advocate is asked twice, then recorded as unavailable | A run that waits for a silent teammate never finishes | phase-report |
 | R-loop-01 | loop-patterns | Quality pattern reopens only on all top candidates implausible or questionable, once | Without the ranking record the pattern fires falsely before ranking | uat-log |
-| R-loop-02 | loop-patterns | Review loop stalls: same objection twice in a row triggers the coordinator | A repeated objection burns iterations without progress | run-record |
+| R-loop-02 | loop-patterns | Review loop stalls: same objection twice in a row, detected from the recorded validation results or two copies, triggers the coordinator | A repeated objection burns iterations without progress | run-record |
 | R-loop-03 | loop-patterns | Coverage gap counts searched, not ranked, families and reopens until covered | A whole multiplicity class was never in the search space | benchmark |
 | R-loop-04 | loop-patterns | The solver-level patterns (elimination thrashing, zero solutions, explosion, churning) with their counts | Repeated blind retries of one approach waste the iteration budget | uat-log |
 | R-rrec-01 | run-record | The coordinator never writes the progress log or the results by hand | A hand-written copy is not the record | phase-report |
@@ -166,6 +166,7 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-da-12 | ailsa-devils-advocate | Mechanical check by command, then the judgement checks | The command does not reach grouping, detection coverage and heteroatom evidence | phase-report |
 | R-da-15 | ailsa-devils-advocate | Approve with the command so the approval is recorded; override only with a reason | A prose approval is not the record | phase-report |
 | R-da-16 | ailsa-devils-advocate | The devil's advocate records its own identity verdict and does not challenge the ranking outside the request | The coordinator cannot write the other agent's judgement | phase-report |
+| R-da-17 | ailsa-devils-advocate | The devil's advocate runs the validation command on every file version it reviews, also a blocked stale path | A review without a recorded check result does not reach the coordinator, which reads the record | run-record |
 | R-vchk-01 | validation-checks | Ring exclusion block present, judged against the expected skeleton | A block not carried forward readmits strained rings | phase-report |
 | R-vchk-02 | validation-checks | Filter lines need exactly one filter-expression line | Filters are inactive, or the solver aborts on a second line | lsd-necessity |
 | R-vchk-03 | validation-checks | No DEFF NOT line | The solver aborts on it | lsd-necessity |
@@ -253,10 +254,10 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-lsdref-06 | lsd-reference | Fixed 1.5 and 0.3 ppm window for the one-bond artefact | The peak widths of the run itself, as for R-zero-04 |
 | R-case-25 | case | Team namespace, task ledger, task-list monitoring and team cleanup | The route of the preceding spike: named spawns, messages and the run record (replaced-route) |
 | R-case-26 | case | Quality (mean error) field in the ranking message | The Margin field, from the measured error distribution (replaced-measured) |
-| R-case-27 | case | Validation verdicts relayed through the coordinator | The direct channel between engineer and devil's advocate, with copies to the coordinator (replaced-route) |
+| R-case-27 | case | Validation verdicts relayed through the coordinator | the direct reply to the engineer; the coordinator reads the recorded review result (validation result and approval); the `[COPY]` message stays as a courtesy (replaced-route; owner decision after the first test round) |
 | R-loop-05 | loop-patterns | Quality pattern also fires on best shift error above a fixed ppm value with at most a fixed solution count | Fixed ppm thresholds removed on the measured basis of the shift-error distribution (replaced-measured) |
 | R-case-25 (also in monitoring and advisory-templates) | monitoring, advisory-templates | Task list as status ledger, task blocks for iterations, team deletion after shutdown requests | The named-spawn route: messages, the run record and `ailsa run status` (replaced-route) |
-| R-case-27 (also in monitoring) | monitoring | The coordinator relays the devil's advocate's verdict | The direct channel with a copy to the coordinator (replaced-route) |
+| R-case-27 (also in monitoring) | monitoring | The coordinator relays the devil's advocate's verdict | the direct reply to the engineer; the coordinator reads the recorded review result (validation result and approval); the `[COPY]` message stays as a courtesy (replaced-route; owner decision after the first test round) |
 | R-case-26 (also in advisory-templates) | advisory-templates | Error tier and confidence words in the results tables | Posterior, margin to rank 2, error and per-carbon support reported as facts (replaced-measured) |
 | R-loop-05 (also in advisory-templates) | advisory-templates | Quality advisory triggered by a fixed shift-error value | The primary criterion only (replaced-measured) |
 | R-zero-04 (also in monitoring and intervention) | monitoring, intervention | Fixed ppm windows for the one-bond artefact in the diagnose steps and advisories | The peak widths of the run itself (replaced-measured) |
@@ -265,7 +266,7 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-da-02 | ailsa-devils-advocate | No approval of a file with a critical issue (text rule) | The approval command; an override needs a recorded reason (replaced-gate) |
 | R-da-06 | ailsa-devils-advocate | A file hash changed after approval is critical | The content-bound approval in `ailsa lsd validate --approve` and the solver refusal (replaced-gate) |
 | R-da-09 | ailsa-devils-advocate | Run the identity review unprompted when no trigger arrives | Acting only on the coordinator's request, with the coordinator recording an unavailable verdict after two unanswered requests (replaced-gate) |
-| R-da-14 | ailsa-devils-advocate | The coordinator relays the verdict to the engineer | The direct reply with a copy to the coordinator (replaced-route) |
+| R-da-14 | ailsa-devils-advocate | The coordinator relays the verdict to the engineer | the direct reply to the engineer; the coordinator reads the recorded review result (validation result and approval); the `[COPY]` message stays as a courtesy (replaced-route; owner decision after the first test round) |
 | R-gates-09 | coordinator-gates | Proceed with a note "review unavailable" when the devil's advocate does not reply | The two-request rule and the evidenced unavailable verdict, accepted by the command only with the request on record (replaced-gate) |
 | R-invv-08 | inventory-validation | File hash check by the engineer at the solver call (md5 in the approval message) | The content-bound approval in `ailsa lsd validate --approve` and the solver refusal (replaced-gate) |
 | R-nmrc-17 | ailsa-nmr-chemist | Digital resolution tiers with 1.5, 2.0 and 3.0 ppm windows | Peak widths of the run (replaced-measured) |

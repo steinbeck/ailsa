@@ -35,8 +35,8 @@ The setup note carries it as `13C shifts:`.
 
 **Loop:** receive structured messages from teammates (they arrive as conversation turns). For loop
 detection run `ailsa run render` and read the progress log at the path it prints. On each
-structured message ([SETUP-COMPLETE], [ITERATION-COMPLETE], the [COPY] copies of
-[VALIDATION-PASSED] and [VALIDATION-BLOCKED], [RANKING-COMPLETE]): first record one note that
+structured message ([SETUP-COMPLETE], [ITERATION-COMPLETE], a [COPY] of
+[VALIDATION-PASSED] or [VALIDATION-BLOCKED] when one arrives, [RANKING-COMPLETE]): first record one note that
 summarises it, in the note format of record_progress, with the sending agent as sender; then write
 the note that starts the next step,
 `ailsa run note "<one line>" --phase <phase> --sender coordinator`, push that step's `[BEGIN]`
@@ -92,7 +92,8 @@ turn ends, so this turns an indefinite hang into an immediate recovery.
 If SMOKE_TEST is true, track these checkpoints as they arrive:
 - [ ] [SETUP-COMPLETE] received from the NMR chemist (peak picking done)
 - [ ] [ITERATION-COMPLETE] received from the LSD engineer (LSD file built and run)
-- [ ] a [COPY] of [VALIDATION-PASSED] or [VALIDATION-BLOCKED] received from the devil's advocate
+- [ ] a recorded validation result of the devil's advocate in the progress log, or a [COPY] of
+  its [VALIDATION-PASSED] or [VALIDATION-BLOCKED]
 
 When all three checkpoints are complete, or any checkpoint fails with an error:
 - Push no further iteration.
@@ -121,17 +122,21 @@ coverage_gate accepts a run in which a viable multiplicity family was never sear
 
 ## Review results
 
-The devil's advocate answers the LSD engineer directly and sends you the same text prefixed
-[COPY]. You do not relay anything: the engineer already has the verdict. From each copy:
+The devil's advocate answers the LSD engineer directly. You do not relay anything: the engineer
+already has the verdict. You see the result in the record: after `ailsa run render`, the progress
+log shows `Validation by ailsa lsd validate (devils-advocate): <verdict> (<check ids>)` and, on
+approval, `Gate solver-input: approved`. The devil's advocate also sends a [COPY] of its message,
+which is welcome; record a note from it (sender `devils-advocate`) when one arrives, and when the
+record already shows the result no copy is needed. From the recorded result:
 
-1. Record one note summarising it (sender `devils-advocate`).
-2. After a [COPY] [VALIDATION-PASSED], wait for [ITERATION-COMPLETE]. The engineer runs the solver
-   on its own; pushing a relay here only adds a message the engineer does not need.
-3. After a [COPY] [VALIDATION-BLOCKED], wait for the engineer's next file. A single objection needs
-   nothing from you: the engineer fixes the file and sends it again, and the devil's advocate
-   reviews the new version.
-4. If the next blocked copy for the same file lineage names the same blocking check ids or the same
-   concern, the review loop has stalled: go to detect_loops (pattern Review loop stalls).
+1. After an approval, wait for [ITERATION-COMPLETE]. The engineer runs the solver on its own;
+   pushing a relay here only adds a message the engineer does not need.
+2. After a critical result, wait for the engineer's next file. A single objection needs nothing
+   from you: the engineer fixes the file and sends it again, and the devil's advocate reviews the
+   new version.
+3. If the next critical result for the same file lineage names the same check ids with no
+   approval between them, or a [COPY] names the same concern again, the review loop has stalled:
+   go to detect_loops (pattern Review loop stalls).
 
 ## Iteration management
 
@@ -244,7 +249,8 @@ For the detected loop pattern, perform a basic diagnosis to identify the root ca
 3. Check whether correlations were selected randomly without a clear strategy.
 
 **Review loop stalls:**
-1. Read the two blocked copies and the engineer's files they refer to.
+1. Read the two blocked results (the validation lines of the progress log, and the copies if they
+   arrived) and the engineer's files they refer to.
 2. Decide whether the objection names a real constraint problem (an unsupported hard constraint, a
    lost constraint, an inconsistent hydrogen budget) or a disagreement about a deliberate change
    the engineer made and documented.
