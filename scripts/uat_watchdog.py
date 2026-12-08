@@ -319,6 +319,24 @@ def implausible(snapshot: dict) -> str | None:
             f"due -- snapshot not trusted")
 
 
+def abort_overshoot(snapshot: dict, args) -> float | None:
+    """The 7-day reading that justifies aborting a running chunk, else None.
+
+    Only a reading of the window that is still open counts. A snapshot whose
+    `resets_at` has passed describes a window that no longer exists; the launch
+    gate already treats it that way (stale_gate counts from zero), so the abort
+    must not read the same stale percentage raw and kill what the gate allowed.
+    """
+    seven, reset = window(snapshot, "seven_day")
+    if seven is None:
+        return None
+    if reset is not None and datetime.now(timezone.utc) >= reset:
+        return None
+    if seven >= args.seven_day_max + ABORT_MARGIN_PCT:
+        return seven
+    return None
+
+
 def stale_gate(snapshot: dict, args, age: float) -> tuple[bool, str]:
     """Decide on an aged snapshot by extrapolating from its last real reading.
 
@@ -1274,9 +1292,8 @@ def main() -> int:
                 # ceiling that trade flips: four cases x 3 h keep burning quota
                 # the user needs elsewhere. abort_chunk() stops it the safe way
                 # and puts the answer key back.
-                seven, _ = window(snapshot, "seven_day")
-                over = (seven is not None
-                        and seven >= args.seven_day_max + ABORT_MARGIN_PCT)
+                seven = abort_overshoot(snapshot, args)
+                over = seven is not None
                 if over:
                     log(f"ABORTING running chunk — 7d at {seven:.0f} % is "
                         f"{ABORT_MARGIN_PCT:.0f} pt past the {args.seven_day_max:.0f} % "

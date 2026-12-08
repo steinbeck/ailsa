@@ -166,3 +166,25 @@ class TestTheRegressionThisPrevents:
         s = snap(seven_pct=79.0, reset_in_hours=-10.8, age_seconds=206 * 60)
         ok, why = wd.stale_gate(s, args(), 206 * 60)
         assert ok is True, f"still standing still: {why}"
+
+
+class TestAbortIgnoresReadingFromEndedWindow:
+    """A chunk is aborted only on a reading of the window that is still open.
+
+    Found in the Phase 109 smoke run: the launch gate counted a stale snapshot
+    from zero after its window had reset, launched a run, and the abort check
+    then read the very same stale percentage raw and killed the run five
+    minutes in.
+    """
+
+    def test_reading_of_an_ended_window_does_not_abort(self, wd):
+        s = snap(seven_pct=56.0, reset_in_hours=-1, age_seconds=7200)
+        assert wd.abort_overshoot(s, args(seven_day_max=50.0)) is None
+
+    def test_reading_of_the_open_window_still_aborts(self, wd):
+        s = snap(seven_pct=56.0, reset_in_hours=40, age_seconds=60)
+        assert wd.abort_overshoot(s, args(seven_day_max=50.0)) == 56.0
+
+    def test_below_the_margin_does_not_abort(self, wd):
+        s = snap(seven_pct=51.0, reset_in_hours=40, age_seconds=60)
+        assert wd.abort_overshoot(s, args(seven_day_max=50.0)) is None
