@@ -240,7 +240,12 @@ What it reports:
   review requests (LSD engineer to devil's advocate), review replies (back), copies of the
   devil's advocate's results to the coordinator (text starting `[COPY]`), requests to and
   replies from the NMR chemist, devil's advocate results without a copy, and any other
-  specialist-to-specialist direction as off-route (a warning, not a failure).
+  specialist-to-specialist direction as off-route (a warning, not a failure). Copies are
+  counted as information. Each review cycle (one review request to the next) that holds a
+  result of the devil's advocate is checked for that result in the record: a validation result
+  written by the devil's advocate and, for an approval, the recorded solver-input approval. The
+  fields are `review_results` (cycles with a result), `recorded_results` and
+  `unrecorded_results`.
 - **Gates.** Every gate decision by gate and verdict, refusals by gate, the longest run of
   consecutive refusals per gate, refusals still open at the end, solver starts against
   solver-input passes, whether the final checks passed, unattributed gate calls, gate errors,
@@ -284,7 +289,9 @@ a resume or an unsettled run still fail).
 
 **The flow criteria** (`--gate --flow`; `--flow` alone is refused) add the phase criteria for the
 reworked workflow: `review_loop_both_directions` (at least one review request and one reply),
-`da_results_copied` (at least one copy and no devil's advocate result without one),
+`da_results_copied` (at least one review cycle with a devil's advocate result and none
+without its record; the `[COPY]` message is welcome but no acceptance condition, because the
+coordinator reads the recorded result),
 `gate_decisions_recorded` (every solver start has a solver-input pass and, for a declared
 proposal, the final checks passed), `no_gate_stall` (no gate refused more than three times in a
 row and no refusal of the solver-input or final-checks gate is still open at the end) and
