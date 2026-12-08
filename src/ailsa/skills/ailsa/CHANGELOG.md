@@ -3,6 +3,15 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.1
+
+Applies to: ailsa (frontier skill).
+
+- The devil's advocate runs `ailsa lsd validate` on every file version it reviews, also a blocked
+  stale path, so that every review leaves a recorded check result; the coordinator reads review
+  results from the record and the `[COPY]` message stays welcome. Basis: owner decision after the
+  first test round, in which review results reached the coordinator by no copy in three runs.
+
 ## 0.3.0
 
 Applies to: ailsa (frontier skill).

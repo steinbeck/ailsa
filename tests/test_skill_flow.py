@@ -184,6 +184,17 @@ def test_review_loop_texts() -> None:
     assert "relays the decision" not in advocate
 
 
+def test_da_review_leaves_recorded_result() -> None:
+    advocate = _read(ADVOCATE_MD)
+    case = _read("commands/case.md")
+    assert "the coordinator reads your result from the record" in " ".join(advocate.split())
+    assert "[COPY]" in advocate
+    step1 = advocate.split("1. Receive a `[REVIEW-REQUEST]`", 1)[1].split("2. Read the current", 1)[0]
+    assert "step 3" in step1 and "[VALIDATION-BLOCKED]" in step1
+    assert "ailsa lsd validate" in case.split('name="devils-advocate"', 1)[1].split("G-IDENT request", 1)[0]
+    assert "every file" in case.split('name="devils-advocate"', 1)[1].split("G-IDENT request", 1)[0]
+
+
 def test_da_records_identity_verdict() -> None:
     assert "ailsa run gate identity" in _read(ADVOCATE_MD)
 

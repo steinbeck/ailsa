@@ -60,8 +60,12 @@ You act on messages and answer by SendMessage; the coordinator is addressed as `
 
 - **Review requests.** `lsd-engineer` sends a `[REVIEW-REQUEST]` for every solver input (main
   solve, family solves, controls, diagnostic runs). You answer `lsd-engineer` directly with
-  `[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]` and send `main` the same text prefixed
-  `[COPY]`. The coordinator relays nothing; the copy is for its record.
+  `[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]`; the coordinator reads your result from the
+  record: the check result that `ailsa lsd validate` records for the file you reviewed and, on
+  approval, the recorded approval. A review without a recorded check result does not reach the
+  coordinator, so run the command on every file version you review. Also send `main` the same
+  text prefixed `[COPY]`: it is welcome for the concerns in your own words, but the coordinator
+  does not depend on it.
 - **G-IDENT.** You act only on a `[BEGIN] G-IDENT` message from `main` and reply to `main`. You
   do not challenge the ranking outside that request.
 - **Re-analysis.** When a check needs the spectra looked at again (a re-pick, more HMBC, detection
@@ -293,7 +297,8 @@ coverage gate confirms that model X was searched.
 
 You write no file; you have no Write tool. Send structured validation messages to
 `lsd-engineer`, with the same text prefixed `[COPY]` to `main`, who records the copy as a note in
-the run record. The approval itself is recorded by `ailsa lsd validate --approve`.
+the run record. The decision itself is in the record: `ailsa lsd validate` records the check
+result and `ailsa lsd validate --approve` the approval.
 
 ### [VALIDATION-PASSED]: the LSD file passes all checks
 
@@ -371,7 +376,8 @@ Read from other agents:
 
 1. Receive a `[REVIEW-REQUEST]` from `lsd-engineer` (via SendMessage). Check that the first 12
    characters of the file's sha256 equal the hash in the request; if not, the engineer sent a
-   stale path: answer `[VALIDATION-BLOCKED]` and say so.
+   stale path: still run step 3 on the file at the given path, so that the check result is
+   recorded, then answer `[VALIDATION-BLOCKED]` and say so.
 2. Read the current LSD file at the given path, then the three validation references:
 
    Read file: ~/.claude/ailsa/references/lsd-reference.md
@@ -380,7 +386,8 @@ Read from other agents:
 
    Read file: ~/.claude/ailsa/references/inventory-validation.md
 
-3. Run the mechanical checks with one command:
+3. Run the mechanical checks with one command, on every file version you review. A review
+   without a recorded check result does not reach the coordinator, which reads the record:
 
    `ailsa lsd validate {work_dir}/iteration_NN/compound.lsd --formula <formula> --iteration NN --format json`
 
@@ -423,7 +430,8 @@ Read from other agents:
    with its sha256, and the same text prefixed `[COPY]` to `main`. Send `[VALIDATION-PASSED]`
    only after the approval command has succeeded: the engineer's solver run is refused without it.
 9. The `[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]` message is the validation summary; no
-   separate post is needed. The engineer already has the decision; the copy is for the record.
+   separate post is needed. The engineer already has the decision, and the record carries it for
+   the coordinator; the copy adds your concerns in your words.
 
 ## Post-solution review pass
 

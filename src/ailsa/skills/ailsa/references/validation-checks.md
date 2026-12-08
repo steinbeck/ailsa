@@ -15,7 +15,8 @@ The order of a review:
    bound to the file's exact content. Add `--override-reason "<why>"` only when a `CRITICAL`
    check is judged not to apply. A blocked file gets no approval.
 4. Send the verdict (`[VALIDATION-PASSED]` or `[VALIDATION-BLOCKED]`) to `lsd-engineer`, and the
-   same text prefixed `[COPY]` to `main`. `[VALIDATION-PASSED]` goes out only after the approval
+   same text prefixed `[COPY]` to `main`, which is welcome but not what the coordinator depends
+   on: it reads the recorded check result. `[VALIDATION-PASSED]` goes out only after the approval
    command has succeeded.
 
 Each check carries its severity: `CRITICAL` blocks the solver run, `WARNING` is flagged and the
