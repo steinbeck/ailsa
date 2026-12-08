@@ -196,7 +196,9 @@ There are three gates:
   file content with `ailsa lsd validate FILE --approve` (an edit after the approval invalidates
   it; a CRITICAL check needs `--override-reason`). Every purpose is included (control and
   diagnostic solves too), and the alternate solver entries (`ailsa pylsd run`, `ailsa case
-  solve`) are closed, so the solver cannot be started around the gate.
+  solve`) are closed, so the solver cannot be started around the gate. The approval stays in
+  force for that exact content: a re-run of the unchanged file (a retry with a longer time
+  limit, a control or diagnostic run) needs no new approval, while any edit does.
 - **Final checks.** `ailsa run finalize` of a proposal is refused until an identity verdict for
   the declared structure is recorded and, after a multiplicity-ambiguous signal, a coverage
   `pass` as well. Both are recorded with `ailsa run gate identity --verdict passed|flagged|
@@ -204,8 +206,13 @@ There are three gates:
   `passed` and `flagged` come from the devil's advocate; a flagged review never blocks, it adds
   a caveat to the result. `unavailable` is written by the coordinator and accepted only with
   evidence in the record: its identity request to the devil's advocate and no devil's advocate
-  message after it (or two replies without a recorded verdict). A result finalized that way
-  carries a caveat automatically, and the mechanics report counts it as a warning.
+  message after it (or two replies without a recorded verdict). Only a devil's advocate message
+  to the coordinator counts as a reply, and a `[COPY]` of a review result does not; only
+  verdicts for the reviewed structure count. A result finalized that way carries a caveat
+  automatically, and the mechanics report counts it as a warning. The final checks count only
+  recorded verdicts written by the role allowed to write them (`passed` and `flagged` by the
+  devil's advocate, `unavailable` and coverage by the coordinator); a refused attempt never
+  counts.
 - **Coordinator.** The coordinator is refused for picking peaks, running the solver and ranking;
   the work stays with the specialists.
 
@@ -213,6 +220,20 @@ Every refusal exits with **exit code 3** (exit 1 and 2 keep their usual meaning 
 check and an unreadable input). The record holds `gate.result` events (gate, verdict, what was
 missing), `validation.result` events and the warning codes `gate_error`, `gate_unattributed`
 and `identity_review_unavailable`.
+
+Every `ailsa lsd validate` inside a run leaves a `validation.result`. It carries the caller's
+`role` (for example `devils-advocate` or `lsd-engineer`; absent when the caller has no agent
+id), and the progress log names it: `Validation by ailsa lsd validate (devils-advocate):
+critical (<check ids>)`. A file that cannot be read or is not an LSD file is recorded with
+the verdict `unreadable` (exit code 2 unchanged), so no review disappears from the record.
+
+**Solver rounds.** `ailsa lsd run` prints `Solver round itNN started (...)` on stderr when the
+solver starts, and `solver.started` records the solver's `pid`. `ailsa lsd wait [--iteration
+itNN] [--max-wait S] [--poll S] [--grace S] [--format json]` waits, for a bounded time, until
+the running solver rounds have a `solver.finished` event. It reports the state `finished`,
+`pending` or `none` and, per round, the elapsed time, the round's own limit, the process state
+on this host and, once finished, the outcome and count. Exit 1 means no run, an unknown
+iteration or an unreadable record. It only reads: it writes nothing and judges nothing.
 
 **Fail-open.** A defective gate must not stall an unattended run, so an unreadable log or an
 unexpected payload counts as "no evidence" for the check and writes one `gate_error` warning
