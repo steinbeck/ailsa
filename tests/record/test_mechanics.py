@@ -1054,3 +1054,37 @@ def test_report_shows_channels_and_gates(tmp_path: Path) -> None:
     assert "## Channels" in text and "## Gates" in text
     row = sample_table([mechanics(run)])[0]
     assert row["review_loop"] == "1/1" and row["copies"] == 1
+
+
+def test_record_before_a_repeated_request_still_counts(tmp_path: Path) -> None:
+    """The advocate recorded its result, the engineer asked again, the reply came after."""
+    run = team_record(tmp_path, "ch6")
+    _request(run)
+    _validation(run)
+    _approve(run)
+    _request(run)
+    _reply(run, "[VALIDATION-PASSED]")
+    ch = mechanics(run)["channels"]
+    assert (ch["review_results"], ch["unrecorded_results"]) == (1, 0)
+
+
+def test_a_record_is_used_for_one_reply_only(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch7")
+    _request(run)
+    _validation(run)
+    _request(run)
+    _reply(run)
+    _request(run)
+    _request(run)
+    _reply(run)
+    ch = mechanics(run)["channels"]
+    assert (ch["review_results"], ch["unrecorded_results"]) == (2, 1)
+
+
+def test_engineer_record_before_a_repeated_request_does_not_count(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch8")
+    _request(run)
+    _validation(run, "ailsa-lsd-engineer")
+    _request(run)
+    _reply(run)
+    assert mechanics(run)["channels"]["unrecorded_results"] == 1

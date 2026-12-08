@@ -364,9 +364,19 @@ def _review_cycles(events: list[dict[str, Any]], t: Tables) -> dict[str, int]:
     cycles: list[dict[str, bool]] = []
     cur = {"tagged": False, "passed": False, "validated": False, "approved": False}
 
+    carry = {"validated": False, "approved": False}  # the advocate's records of untagged cycles
+
     def close() -> None:
         if cur["tagged"]:
+            # the engineer may ask again before the advocate replies: the advocate's record of the
+            # earlier request then stands before the reply that belongs to it (used once)
+            cur["validated"] = cur["validated"] or carry["validated"]
+            cur["approved"] = cur["approved"] or carry["approved"]
             cycles.append(dict(cur))
+            carry["validated"] = carry["approved"] = False
+        else:
+            carry["validated"] = carry["validated"] or cur["validated"]
+            carry["approved"] = carry["approved"] or cur["approved"]
         for k in cur:
             cur[k] = False
 
