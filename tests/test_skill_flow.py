@@ -337,3 +337,17 @@ def test_case_engineer_spawn_prompt_names_wait() -> None:
     spawn = text.split('name="lsd-engineer"', 1)[1].split("\n)\n", 1)[0]
     assert "ailsa lsd wait" in spawn
 
+
+
+def test_monitoring_stall_recovery_uses_wait() -> None:
+    text = _read("references/monitoring.md")
+    stall = text.split("## Stall recovery", 1)[1].split("\n## ", 1)[0]
+    assert "ailsa lsd wait" in stall
+    assert "still running" in stall
+    assert text.count("before you end your turn") >= 2
+
+
+def test_headless_caveat_names_lsd_wait() -> None:
+    text = _read("commands/case.md")
+    caveat = text.split("Execution-mode caveat", 1)[1]
+    assert "ailsa lsd wait" in caveat

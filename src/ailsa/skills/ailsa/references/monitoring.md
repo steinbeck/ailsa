@@ -67,7 +67,7 @@ ailsa run note "LSD iteration 1" --phase lsd-iteration-01 --sender coordinator
 ```
 SendMessage(
   to="lsd-engineer",
-  message="[BEGIN] lsd-iteration-01 — peak assignments are ready (see the setup note in the progress log that `ailsa run render` generates). Build the initial LSD file in {work_dir}/iteration_01/ (MULT from HSQC, first 3-5 HMBC), send it to devils-advocate for review, run the solver after its approval of that exact file. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run.",
+  message="[BEGIN] lsd-iteration-01 — peak assignments are ready (see the setup note in the progress log that `ailsa run render` generates). Build the initial LSD file in {work_dir}/iteration_01/ (MULT from HSQC, first 3-5 HMBC), send it to devils-advocate for review, run the solver after its approval of that exact file. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run. A solve that runs in the background: wait for it with `ailsa lsd wait` before you end your turn.",
   summary="Kick off LSD iteration 1"
 )
 ```
@@ -75,17 +75,25 @@ SendMessage(
 ## Stall recovery
 
 This is the self-rescue for a missing [ITERATION-COMPLETE] when you are woken. The primary defence
-is the LSD engineer sending [ITERATION-COMPLETE] the instant the solver exits, which every
-lsd-iteration directive repeats. As a backstop: whenever you are woken for any reason (another
-teammate's message, a user nudge) and an lsd-iteration directive is still outstanding with no
-[ITERATION-COMPLETE], do not wait passively again. Read the artefacts: run `ailsa run status` and
-`ailsa run render`, and check the filesystem. If `{work_dir}/iteration_NN/solncounter` (or a
-`*.sol` file) exists and no LSD process is running, the solver has already finished and the
-engineer stalled before signalling. Read the solution count from `solncounter` yourself, record the
-iteration note from the filesystem with `--sender coordinator` (the solver row in the generated log
-shows the same count, because `ailsa lsd run` records it itself), and resume the workflow by
-pushing the next directive. A headless run that waits for a signal that never comes exits when the
-turn ends, so this turns an indefinite hang into an immediate recovery.
+is the LSD engineer staying in its turn until its solver round has finished (it waits with
+`ailsa lsd wait`) and then sending [ITERATION-COMPLETE]; every lsd-iteration directive repeats it.
+As a backstop: whenever you are woken for any reason (another teammate's message, an outside
+nudge) and an lsd-iteration directive is still outstanding with no [ITERATION-COMPLETE], do not
+wait passively again. Read the record: run `ailsa lsd wait --max-wait 30` (it only reads the
+record) and `ailsa run status`, then act on what the round reports:
+
+- A round is still running: message `lsd-engineer` with "[BEGIN] continue lsd-iteration-NN:
+  solver round itNN is still running; wait for it with
+  `ailsa lsd wait --iteration itNN --max-wait 540` within your turn and send
+  [ITERATION-COMPLETE] when it has finished". The message wakes the engineer.
+- A round finished and no [ITERATION-COMPLETE] came: record the iteration note from the reported
+  outcome and count with `--sender coordinator`, and resume the workflow by pushing the next
+  directive.
+- A round ended without a record: ask the engineer to report, and decide with it on a re-run.
+
+Never run the solver or another specialist step yourself; the coordinator gate refuses it. A
+headless run that waits for a signal that never comes exits when the turn ends, so this turns an
+indefinite hang into an immediate recovery.
 
 ## Smoke test early exit
 
@@ -152,7 +160,7 @@ copies since the last iteration:
    ```
    SendMessage(
      to="lsd-engineer",
-     message="[BEGIN] lsd-iteration-{next_iter:02d} — build iteration {next_iter} now: read {work_dir}/iteration_{current_iter:02d}/compound.lsd, carry all constraints forward, add the next HMBC batch (3-5 correlations, best remaining from the setup note in the progress log), send the file to `devils-advocate` for review, then run the solver after its approval of that exact file. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run.",
+     message="[BEGIN] lsd-iteration-{next_iter:02d} — build iteration {next_iter} now: read {work_dir}/iteration_{current_iter:02d}/compound.lsd, carry all constraints forward, add the next HMBC batch (3-5 correlations, best remaining from the setup note in the progress log), send the file to `devils-advocate` for review, then run the solver after its approval of that exact file. Send [ITERATION-COMPLETE] with the solution count the instant the solver exits; do not block it on SMILES conversion (skip conversion if the count is large). Ending your turn after a solver run without [ITERATION-COMPLETE] hangs the whole run. A solve that runs in the background: wait for it with `ailsa lsd wait` before you end your turn.",
      summary="Kick off LSD iteration {next_iter}"
    )
    ```

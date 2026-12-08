@@ -129,7 +129,7 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-mult-01 | multiplicity-ambiguity | Every viable family searched separately | The correct family is otherwise never handed to LSD | benchmark |
 | R-mult-02 | multiplicity-ambiguity | Decide ambiguity from the program's boolean, not by eye | A judgement by eye missed the unedited spectrum | phase-report |
 | R-mult-03 | multiplicity-ambiguity | Cap of three families, truncation documented | Each family is a full solver run; a silent drop hides a viable family | phase-report |
-| R-mon-01 | monitoring | Stall recovery from the artefacts and the run status when woken without an iteration signal | A headless run that waits for a signal that never comes exits when the turn ends | run-record |
+| R-mon-01 | monitoring | Primary defence: the engineer waits for its solver within its turn; backstop when woken without an iteration signal: read the solver wait and the run status, wake the engineer by message while a round is still running, record the note only when the round finished without a signal, never run a specialist step | A headless run that waits for a signal that never comes exits when the turn ends | run-record |
 | R-mon-03 | monitoring | Safety cap of ten iterations, then ranking with a caveat | A loop without a cap never ends | phase-report |
 | R-mon-04 | monitoring | The ranking directive embeds the shift list and the paths and requests the accurate tier | The analyst has no other source for the inputs, and a ranking on another tier differs silently | phase-report |
 | R-intv-01 | intervention | An advisory says what to fix, not how | The agent keeps the autonomy to decide the implementation | phase-report |
@@ -156,6 +156,7 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-eng-21 | ailsa-lsd-engineer | Run the solver through the runner, family runs marked | A hand-run solver once reported success without the ring filters | phase-report |
 | R-eng-22 | ailsa-lsd-engineer | The aromatic ring emerges from cross-ring pairs; ring bonds only as a documented escalation | Forced ring bonds hide whether the data support the ring | uat-log |
 | R-eng-24 | ailsa-lsd-engineer | Ask the NMR chemist directly for re-picking or more HMBC | A gap in the peak data waits on the coordinator | phase-report |
+| R-eng-25 | ailsa-lsd-engineer | Stay in the turn until every solver round started has finished, waiting with `ailsa lsd wait` | The end of a background solver wakes nobody, so the team idles until an outside nudge | run-record |
 | R-da-01 | ailsa-devils-advocate | No LSD edits, no peak picking, no ranking by the devil's advocate | The independent check is lost if the checker changes the file | phase-report |
 | R-da-03 | ailsa-devils-advocate | Count comparison between iterations with severities | Constraint loss between iterations | phase-report |
 | R-da-04 | ailsa-devils-advocate | Content comparison of filter, bond and grouping lines | Counts can match while content is lost | phase-report |

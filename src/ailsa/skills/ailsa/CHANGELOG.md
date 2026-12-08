@@ -17,6 +17,9 @@ Applies to: ailsa (frontier skill).
 - The LSD engineer stays in its turn until every solver round it started has finished, waiting
   with `ailsa lsd wait` for a solve that runs in the background. Basis: first test round, in which
   three large runs idled after a background solve until an outside nudge.
+- Coordinator side of the same change: both lsd-iteration directives remind the engineer to wait
+  for a background solve, and the stall recovery reads `ailsa lsd wait` and wakes the engineer by
+  message when a round is still running.
 
 ## 0.3.0
 

@@ -252,7 +252,8 @@ event loop to re-enter a finished turn: if you send a `[BEGIN]` and then end you
 interactive user; invoked via `claude -p` or a harness). In it:
 - Do not end a turn expecting to be woken. Do not background and wait.
 - Drive every stage inline within one continuous turn: after each `[BEGIN]`, actively poll for
-  completion in a loop. Check the expected artefacts (`{work_dir}/iteration_NN/solncounter` or
+  completion in a loop; `ailsa lsd wait` blocks until a solver round has finished. Check the
+  expected artefacts (`{work_dir}/iteration_NN/solncounter` or
   `*.sol`; `ailsa run status` for the iterations and the last solver outcome; the rankings the
   tool wrote under the run folder, `{work_dir}/../rankings/`), then proceed to the next stage
   yourself, without waiting for a wake-up.
