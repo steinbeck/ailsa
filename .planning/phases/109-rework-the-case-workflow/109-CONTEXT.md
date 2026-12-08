@@ -114,6 +114,22 @@ Not in this phase: the measurement of the reworked skill on the 25-dataset evalu
   gate stalled a run. Correctness of structures is not an acceptance criterion here (Phase 110
   measures it; 6–10 runs are too few).
 
+### After the first test round (owner, 2026-12-08)
+The first round passed 4 of 8 (109-TEST-ROUND.md). Root cause of the three nudged large runs, read
+from the run records: the LSD engineer started a long solver run in the background and ended its
+turn; the solver's completion woke nobody, so the whole team sat idle until the driver nudged
+(about 15 minutes). Small molecules never hit it because their solves are short.
+- **D-13:** Fix the stall (the engineer stays in its turn until the solver it started has finished,
+  helped by a small blocking wait command or equivalent; the driver nudge text no longer tells the
+  coordinator to "do the step yourself", which gate 3 forbids), then run a **second test round
+  with the same 8 datasets** under the same acceptance (D-11), same budget rules (ceiling 50 %,
+  all Opus). Expected cost about 9 % of the weekly quota and 8.5 hours.
+- **D-14:** The **recorded review result counts as the copy** to the coordinator. Every review
+  already leaves a `validation.result` (and on approval a `gate.result`) in the run record, which
+  the coordinator reads; the coordinator detects recurring objections from the record. The
+  `[COPY]` message stays welcome but is no longer an acceptance condition; the flow criterion
+  `da_results_copied` is redefined on the recorded results. Purpose of D-02 kept, form changed.
+
 ### Claude's Discretion
 - **Team step rewrite:** spawn four named teammates and address them by name; drop
   `TeamCreate`/`TeamDelete` and task-tool dependence (not offered in Claude Code 2.1.332, see
