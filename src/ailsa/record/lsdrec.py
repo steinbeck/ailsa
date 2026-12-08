@@ -202,6 +202,7 @@ def begin_solver_run(
                 "timeout_s": timeout_s,
                 "remote": remote,
                 "provenance": provenance,
+                "pid": os.getpid(),
             },
             actor=_ACTOR,
             refs=[iteration],
