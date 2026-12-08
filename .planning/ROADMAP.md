@@ -700,7 +700,7 @@ Plans:
   2. The skill's use of statistical detection and fragment search matches what Phase 108 delivered.
   3. Every rule kept from the old skill states the failure it prevents in one sentence; rules without evidence are removed or marked for measurement.
 
-**Plans**: 21 plans
+**Plans**: 30 plans (21 + 9 gap closure)
 
 Plans:
 **Wave 1**
@@ -756,7 +756,39 @@ Plans:
 
 - [x] 109-20-PLAN.md — smoke run and the single test round (8 runs, team route, 50 % ceiling, Opus), judged by `--gate --flow`; mechanics report
 
-**Wave 12** *(final: owner actions)*
+**Gap closure after the first test round (4 of 8 passed; D-13, D-14, D-15, code review)**
+
+**Wave 12**
+
+- [ ] 109-22-PLAN.md — gate readers fixed test-first (CR-01 refused attempts never count, CR-02 approval survives a run, WR-01, WR-02, WR-03 argued with a guard test)
+- [ ] 109-23-PLAN.md — `da_results_copied` redefined on recorded review results (D-14), test first
+- [ ] 109-24-PLAN.md — driver nudge text without "do the step yourself"; WR-04, IN-01, IN-02
+
+**Wave 13**
+
+- [ ] 109-25-PLAN.md — `ailsa lsd wait` (bounded, read-only), pid in `solver.started`, start line on stderr
+
+**Wave 14**
+
+- [ ] 109-26-PLAN.md — every review recorded (role, unreadable verdict); RUN-RECORD.md gate semantics and wait command
+
+**Wave 15**
+
+- [ ] 109-27-PLAN.md — D-14 skill texts: recurring objections read from the record; skill 0.3.1
+
+**Wave 16**
+
+- [ ] 109-28-PLAN.md — D-13 skill texts: engineer stays in its turn until its solver finished (wait command), stall recovery by message
+
+**Wave 17**
+
+- [ ] 109-29-PLAN.md — Sheldon: bundle, skill, full suite, ruff, mypy; replay of the new copy criterion on round 1 as positive control
+
+**Wave 18**
+
+- [ ] 109-30-PLAN.md — smoke run and the second test round on the same 8 datasets (4-hour limit, D-15), `--gate --flow`; 109-TEST-ROUND-2.md
+
+**Wave 19** *(final: owner actions)*
 
 - [ ] 109-21-PLAN.md — folded todos closed; push-range scans; owner decision on the push
 
