@@ -130,6 +130,12 @@ turn; the solver's completion woke nobody, so the whole team sat idle until the 
   `[COPY]` message stays welcome but is no longer an acceptance condition; the flow criterion
   `da_results_copied` is redefined on the recorded results. Purpose of D-02 kept, form changed.
 
+- **D-15 (owner, 2026-12-08):** The per-run time limit for the second round is raised from the
+  runner default of 2.5 hours (9000 s) to **4 hours** (14400 s, watchdog `--deadline 14400`). The
+  round tests whether the workflow reaches an end unattended, not how fast; a run without a result
+  after 4 hours still fails. This is the one deliberate difference in conditions between the rounds
+  and is stated in the round-2 report.
+
 ### Claude's Discretion
 - **Team step rewrite:** spawn four named teammates and address them by name; drop
   `TeamCreate`/`TeamDelete` and task-tool dependence (not offered in Claude Code 2.1.332, see
