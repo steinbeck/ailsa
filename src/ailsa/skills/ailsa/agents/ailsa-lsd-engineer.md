@@ -64,6 +64,23 @@ someone messages them. If you end your turn after a solver run without having se
 - If the conversion failed, timed out or was skipped, still send `[ITERATION-COMPLETE]` with the
   count and note that the conversion is deferred. The signal is unconditional.
 
+Stay in your turn until every solver round you started has finished. The solver's time limit is
+`--timeout` (seconds, default 60).
+
+- A solve whose limit fits one Bash call runs in the foreground, with the Bash tool timeout set
+  above the limit (a Bash timeout of 600000 ms covers limits up to 540 s).
+- A longer solve starts in the background (the Bash tool's background option, or `nohup` with
+  output to a log file in the iteration folder). Its first stderr line names the round
+  ("Solver round itNN started ..."). Then call
+  `ailsa lsd wait --iteration itNN --max-wait 540` with the Bash tool timeout at 600000 ms, and
+  call it again within the same turn as long as it says "still running". When it says finished,
+  send `[ITERATION-COMPLETE]` with the reported count at once.
+- Never end your turn while a solver round you started is running: the end of a background solver
+  wakes nobody, and in test runs the whole team sat idle until someone outside stepped in.
+- If the wait reports your round past its own time limit with its process gone, the solver was
+  cut off: say so in `[ITERATION-COMPLETE]`. The unchanged approved file may be re-run (for
+  example with a longer limit) without a new review; any edit needs one.
+
 ## Read the previous LSD file first
 
 Read the previous iteration's LSD file before writing a new one. Constraints reconstructed from
@@ -364,6 +381,9 @@ Sent via SendMessage:
     ```
     `ailsa lsd run` records every solver round in the run record itself; the purpose lets the
     record tell the main search apart from the family searches.
+
+    How to run a long solve and wait for it: see "Send [ITERATION-COMPLETE] the moment the solver
+    exits".
 
     Primary path: `ailsa lsd run`. Use ELIM escalation if there are 0 plausible solutions after
     all HMBC are added (see "ELIM escalation: tolerance for 4J correlations" in `lsd-reference.md`).

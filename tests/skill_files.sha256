@@ -1,10 +1,10 @@
 ba0134d026c66a2ce91b2f4e9463167a5dfef06cbce91ebb7bd7ec94b2d99fdf  ./INDEX.md
 79307a2edb8fb7b1d15138b519ac78c131aad778751536f86de25f59760550c1  ./agents/ailsa-devils-advocate.md
 72a35746072d045173948b1a55db4ee745bd2057f89cd0a6dbe8f6ccd1d2d868  ./agents/ailsa-diagnostic.md
-507a09605c6f927ae4bef1418a77af7d1fabc725ae99845df95b3cf68ab3ce48  ./agents/ailsa-lsd-engineer.md
+23e9422e8adc67a4b29d5baf816aab650189586c0800e23671e013ca06598151  ./agents/ailsa-lsd-engineer.md
 54ba6379606e075f0c808c644c72b9b1d07bc2bdf6f38e0425f75a752f8656a4  ./agents/ailsa-nmr-chemist.md
 f19a1158f05420a9112d76935532d481d47125a528151a770659b97be0dce25e  ./agents/ailsa-solution-analyst.md
-f19b6fd752f8d14ccece30f40fd07b9a05a09ebe64df2b694821b1f9da648443  ./commands/case.md
+1c062dc46702ba99c953ebaa5f0dfdbc11349f9b6e50e96b8cffaa7b4abfb228  ./commands/case.md
 d525b82cb6c58f2eb484a0dc8dd1e261cc4741ee5125175eba92231c5697b952  ./commands/dereplicate.md
 8f6d8b4927b0396856c611d4002f1f0bcd57ef2f295ecbae3a1bae9124b6ff72  ./commands/help.md
 657e81ee59c9041bd990c35310b41d8d4c27efa32a5c3ddfefee25378daf0080  ./commands/predict.md
@@ -19,7 +19,7 @@ c20198dbc825b9ca64f816711b98be2ab858a6422bc920692e2a7a272c10a207  ./references/d
 10d1139c56146c5243dd1d0c39e9db4e7078134514e907e211308ebf80348ddc  ./references/intervention.md
 a2f11e2e85f1dcb4bf94393e7ba38f4995bcff791480ff5335880959884bdc5c  ./references/inventory-validation.md
 04c4cf9cbb88fdceee4d78ca41e7942c4a2f25a041e2a271f31e711d9354d1be  ./references/loop-patterns.md
-5212d65eddf138bf841eb06dfe95d2a440e12ea7de769f030a142c5c651b8553  ./references/lsd-reference.md
+97dcbeff2508874945cc830ef3397b7a16203c721f99ea7d03ecd306aa013cfd  ./references/lsd-reference.md
 b1542e2954e1d3f42da7db361d7852765546bf4f8921ce3d7bc36e194995ff31  ./references/lsd-search.md
 c3c514859387ef9398a030d36274da231519cf970fe100cc61d952fd56464b39  ./references/monitoring.md
 2fe0efedb7f9bc18860f0f9afe8edcd5decdf9f8e8dcac460ce804de0e1ac45c  ./references/multiplicity-ambiguity.md

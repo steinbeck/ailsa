@@ -357,6 +357,10 @@ produces `solutions.smi` automatically; no manual `outlsd 5 < compound.sol > sol
 is needed on the primary path. `outlsd` is still used internally by the runner; `ailsa lsd check`
 verifies that it is available.
 
+The solver's time limit is `--timeout` (seconds, default 60). A longer solve runs in the
+background and is waited for with `ailsa lsd wait --iteration itNN`; the engineer's own text
+describes the pattern.
+
 ## Solution count
 
 - 0 solutions: over-constrained. Check that the sp2 count is even, the H budget, the HMBC lines

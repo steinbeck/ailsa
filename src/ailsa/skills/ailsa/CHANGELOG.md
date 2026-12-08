@@ -14,6 +14,9 @@ Applies to: ailsa (frontier skill).
 - The coordinator reads review results and recurring objections from the validation and approval
   lines of the progress log: loop detection, the review advisory and the smoke checkpoint count a
   recorded validation result, and a `[COPY]` is noted when it arrives. Same basis.
+- The LSD engineer stays in its turn until every solver round it started has finished, waiting
+  with `ailsa lsd wait` for a solve that runs in the background. Basis: first test round, in which
+  three large runs idled after a background solve until an outside nudge.
 
 ## 0.3.0
 

@@ -315,3 +315,25 @@ def test_no_mae_tier_wording_anywhere() -> None:
     for rel, text in _skill_texts().items():
         for phrase in ("Quality Tiers", "from MAE alone", "4.0 ppm"):
             assert phrase not in text, f"{rel} carries '{phrase}'"
+
+
+def test_engineer_stays_in_turn_until_solver_finished() -> None:
+    text = _read("agents/ailsa-lsd-engineer.md")
+    assert "ailsa lsd wait --iteration" in text
+    assert "never end your turn while a solver round you started is running" in text.lower()
+    assert "wakes nobody" in text
+    assert "cut off" in text
+
+
+def test_lsd_reference_names_timeout_and_wait() -> None:
+    text = _read("references/lsd-reference.md")
+    section = text.split("## Running LSD", 1)[1].split("\n## ", 1)[0]
+    assert "--timeout" in section
+    assert "ailsa lsd wait" in section
+
+
+def test_case_engineer_spawn_prompt_names_wait() -> None:
+    text = _read("commands/case.md")
+    spawn = text.split('name="lsd-engineer"', 1)[1].split("\n)\n", 1)[0]
+    assert "ailsa lsd wait" in spawn
+
