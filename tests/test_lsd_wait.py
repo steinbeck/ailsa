@@ -189,7 +189,7 @@ def test_unknown_iteration(run_dir: Path) -> None:
 def test_dead_process_is_ended_unrecorded(run_dir: Path) -> None:
     _start(run_dir, "it01", pid=4242)
     res = _wait(run_dir, Fake(), alive=lambda pid: False, max_wait_s=50)
-    assert res.state == "finished"
+    assert res.state == "ended-unrecorded"
     assert res.rounds[0]["status"] == "ended-unrecorded"
     assert res.rounds[0]["process"] == "gone"
 

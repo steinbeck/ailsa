@@ -28,7 +28,7 @@ class UnknownIteration(Exception):
 
 @dataclass
 class WaitResult:
-    state: str  # finished | pending | none
+    state: str  # finished | pending | none | ended-unrecorded
     waited_s: float
     rounds: list[dict[str, Any]] = field(default_factory=list)
 
@@ -158,7 +158,8 @@ def wait_for_solver(
         running = [k for k in watched if k in current and current[k]["status"] == "running"]
         elapsed = clock() - t0
         if known and not running:
-            state = "finished"
+            ended = any(current[k]["status"] == "ended-unrecorded" for k in watched if k in current)
+            state = "ended-unrecorded" if ended else "finished"
             break
         if not known:
             if clock() >= grace_end or elapsed >= max_wait_s:
