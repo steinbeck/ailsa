@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: verifying
-last_updated: "2026-12-09T09:01:07.829Z"
+last_updated: "2026-12-09T09:38:12.114Z"
 last_activity: 2026-12-09
 progress:
   total_phases: 13
@@ -1500,6 +1500,7 @@ PROV-01 re-analysis: 37.86 ppm is a CH, so the gate was reporting a wrong input 
 | Phase 109 P25 | 20min | 2 tasks | 4 files |
 | Phase 109 P30 | 11h30m | 2 tasks | 2 files |
 | Phase 109 P34 | 1h | 2 tasks | 1 files |
+| Phase 109 P35 | 1h | 2 tasks | 1 files |
 
 ### Strategic Reference
 
@@ -1509,7 +1510,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-09T09:01:03.483Z
+Last session: 2026-12-09T09:38:07.709Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
