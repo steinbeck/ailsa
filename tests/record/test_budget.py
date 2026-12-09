@@ -80,7 +80,9 @@ def test_launcher_attempt_reserve_stage(tmp_path: Path) -> None:
         (1900, "over", 0, 0),
     ],
 )
-def test_stage_boundaries(tmp_path: Path, elapsed: int, stage: str, remaining: int, solver: int) -> None:
+def test_stage_boundaries(
+    tmp_path: Path, elapsed: int, stage: str, remaining: int, solver: int
+) -> None:
     run = _record(tmp_path)
     t = T0 + timedelta(minutes=30)
     _attempt(run, 1800, t)
@@ -128,7 +130,14 @@ def test_invalid_record_values_absent(tmp_path: Path, bad: Any) -> None:
     _attempt(run, bad, T0 + timedelta(minutes=10))
     res = _read(run, T0 + timedelta(minutes=20))
     assert res["stage"] == "no_limit"
-    for key in ("limit_s", "source", "started_utc", "elapsed_s", "remaining_s", "solver_timeout_max_s"):
+    for key in (
+        "limit_s",
+        "source",
+        "started_utc",
+        "elapsed_s",
+        "remaining_s",
+        "solver_timeout_max_s",
+    ):
         assert res[key] is None
 
 
@@ -205,4 +214,5 @@ def test_format_line(tmp_path: Path) -> None:
     assert "\n" not in line
     assert line.startswith("budget: limit 1800 s, elapsed 700 s, remaining 1100 s, stage reserve")
     assert "1260" in line and "720" in line and "380" in line
-    assert format_budget_line(_read(run, T0 + timedelta(minutes=5))) == "budget: no limit"
+    bare = _record(tmp_path, "bare")
+    assert format_budget_line(_read(bare, T0 + timedelta(minutes=5))) == "budget: no limit"
