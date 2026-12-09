@@ -786,7 +786,7 @@ Plans:
 
 **Wave 18**
 
-- [ ] 109-30-PLAN.md — smoke run and the second test round on the same 8 datasets (4-hour limit, D-15), `--gate --flow`; 109-TEST-ROUND-2.md
+- [x] 109-30-PLAN.md — smoke run and the second test round on the same 8 datasets (4-hour limit, D-15), `--gate --flow`; 109-TEST-ROUND-2.md
 
 **Wave 19** *(final: owner actions)*
 
@@ -828,6 +828,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 28/30 | In Progress|  |
+| 109. Rework the CASE workflow | 29/30 | In Progress|  |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
