@@ -130,7 +130,12 @@ def wait_for_solver(
     t0 = clock()
 
     def snapshot() -> dict[str, dict[str, Any]]:
-        return _rounds(read_events(path)["events"], now(), alive, here)
+        rounds = _rounds(read_events(path)["events"], now(), alive, here)
+        if any(r["status"] == "ended-unrecorded" for r in rounds.values()):
+            # the writer may have appended solver.finished and exited between the read and
+            # the liveness check: read once more before calling the round unrecorded
+            rounds = _rounds(read_events(path)["events"], now(), alive, here)
+        return rounds
 
     first = snapshot()
     if iteration is not None:

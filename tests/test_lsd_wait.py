@@ -194,6 +194,23 @@ def test_dead_process_is_ended_unrecorded(run_dir: Path) -> None:
     assert res.rounds[0]["process"] == "gone"
 
 
+def test_round_finished_between_read_and_liveness_check(run_dir: Path) -> None:
+    _start(run_dir, "it01", pid=4242)
+    calls: list[int] = []
+
+    def alive(pid: int) -> bool:
+        # the writer appends solver.finished and exits right after the events were read
+        if not calls:
+            _finish(run_dir, "it01", count=9)
+        calls.append(pid)
+        return False
+
+    res = _wait(run_dir, Fake(), alive=alive, iteration="it01", max_wait_s=50)
+    assert res.state == "finished"
+    assert res.rounds[0]["status"] == "finished"
+    assert res.rounds[0]["count"] == 9
+
+
 def test_unknown_process_counts_as_running(run_dir: Path) -> None:
     _start(run_dir, "it01", pid=4242, host="elsewhere")
     _start(run_dir, "it02")
