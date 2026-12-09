@@ -277,6 +277,7 @@ def test_status_json(workspace: Path) -> None:
         "final",
         "hooks_recorded",
         "heartbeat_utc",
+        "budget",
     }
     assert data["state"] == "result_declared" and data["integrity"]["clean"] is True
     assert data["final"]["valid"] is True and data["hooks_recorded"] is True
@@ -296,6 +297,85 @@ def test_status_by_id_and_without_run(workspace: Path) -> None:
     res = CliRunner().invoke(run, ["status"])
     assert res.exit_code == 1
     assert "no run given and no active run" in res.stderr
+
+
+# ----------------------------------------------------------------------------- budget
+
+_BUDGET_KEYS = {
+    "run_id",
+    "limit_s",
+    "source",
+    "started_utc",
+    "elapsed_s",
+    "remaining_s",
+    "reserve_s",
+    "closing_s",
+    "stage",
+    "solver_timeout_max_s",
+    "finished",
+}
+
+
+def _budget_run(workspace: Path) -> Path:
+    from ailsa.record.log import append_event
+
+    run_dir = _fixture(workspace, declared=False)
+    append_event(
+        run_dir,
+        "run.attempt.started",
+        {"attempt": 1, "harness": "claude-code", "time_limit_s": 1800},
+        actor={"kind": "launcher", "name": "ailsa run start"},
+        utc="2026-01-01T11:00:00.000Z",
+    )
+    return run_dir
+
+
+def test_budget_json_keys(workspace: Path) -> None:
+    run_dir = _budget_run(workspace)
+    res = _invoke(["budget", "--run", str(run_dir), "--format", "json"])
+    assert res.exit_code == 0, res.output
+    data = json.loads(res.stdout)
+    assert set(data) == _BUDGET_KEYS
+    assert data["limit_s"] == 1800 and data["source"] == "record"
+
+
+def test_budget_text_one_line(workspace: Path) -> None:
+    run_dir = _budget_run(workspace)
+    res = _invoke(["budget", "--run", str(run_dir)])
+    assert res.exit_code == 0, res.output
+    lines = res.stdout.strip().splitlines()
+    assert len(lines) == 1 and lines[0].startswith("budget: ")
+
+
+def test_budget_without_run(workspace: Path) -> None:
+    res = CliRunner().invoke(run, ["budget"])
+    assert res.exit_code == 0, res.output
+    assert res.stdout.strip() == "budget: no limit"
+    data = json.loads(CliRunner().invoke(run, ["budget", "--format", "json"]).stdout)
+    assert data["stage"] == "no_limit" and data["run_id"] is None
+
+
+def test_budget_unknown_run(workspace: Path) -> None:
+    res = CliRunner().invoke(run, ["budget", "--run", "does-not-exist"])
+    assert res.exit_code == 1
+    assert "run not found" in res.stderr
+
+
+def test_budget_leaves_record_unchanged(workspace: Path) -> None:
+    run_dir = _budget_run(workspace)
+    before = (run_dir / "events.jsonl").read_bytes()
+    assert _invoke(["budget", "--run", str(run_dir)]).exit_code == 0
+    assert (run_dir / "events.jsonl").read_bytes() == before
+
+
+def test_status_carries_budget(workspace: Path) -> None:
+    run_dir = _budget_run(workspace)
+    data = json.loads(_invoke(["status", "--run", str(run_dir), "--format", "json"]).stdout)
+    assert data["budget"]["limit_s"] == 1800
+    res = _invoke(["status", "--run", str(run_dir)])
+    lines = res.stdout.splitlines()
+    assert sum(1 for line in lines if line.startswith("budget: ")) == 1
+    assert sum(1 for line in lines if line.startswith("state: ")) == 1
 
 
 # ----------------------------------------------------------------------------- verify
@@ -630,8 +710,16 @@ def test_mechanics_cases_file_names_the_expected_cases(tmp_path: Path) -> None:
     listing = tmp_path / "cases.txt"
     listing.write_text("# expected\ncase-a\n\ncase-c\n", encoding="utf-8")
     res = _invoke(
-        ["mechanics", "--results", str(root), "--gate", "--cases-file", str(listing),
-         "--format", "json"]
+        [
+            "mechanics",
+            "--results",
+            str(root),
+            "--gate",
+            "--cases-file",
+            str(listing),
+            "--format",
+            "json",
+        ]
     )
     assert res.exit_code == 1, res.output
     gates = {r["case"]: r["gate"]["pass"] for r in json.loads(res.stdout)["reports"]}
