@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: verifying
-last_updated: "2026-12-09T09:38:12.114Z"
+status: ready_to_plan
+last_updated: 2026-12-09T10:03:54.299Z
 last_activity: 2026-12-09
 progress:
   total_phases: 13
   completed_phases: 9
   total_plans: 157
-  completed_plans: 155
+  completed_plans: 157
   percent: 69
+stopped_at: Phase 109 complete (35/35) — ready to discuss Phase 110
 ---
 
 # lucy-ng State
@@ -20,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Phase 109 — rework-the-case-workflow
+**Current focus:** Phase 110 — comparison run
 
 ## Current Position
 
-Phase: 109 (rework-the-case-workflow) — EXECUTING
-Plan: 21 of 21
-Status: Phase complete — ready for verification
+Phase: 110
+Plan: Not started
+Status: Ready to plan
 
 **Hier weitermachen (2026-12-07, ~16:00) — Phase 108.2 ABGESCHLOSSEN (Verifikation bestanden, 5/5), alles gepusht:**
 
@@ -1326,7 +1327,7 @@ file on a host where several people have root; a technical account is being cons
 
 **Velocity:**
 
-- Total plans completed: 314 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
+- Total plans completed: 349 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
   - v9.2: 3 phases (90-92), 10 plans, shipped 2026-07-07; tests: 1174 passing at close
   - v9.1: 4 phases (86-89), 9 plans, shipped 2026-06-29; tests: 1131 passing at close
   - v9.3: 4 phases (93-96), 16 plans, shipped 2026-07-12 (~107 commits, +16,988/-287 lines)

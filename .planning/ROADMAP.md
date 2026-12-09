@@ -229,7 +229,7 @@ prose: `docs/SKILLS.md`. Inserted as Phase 105.1. Background research:
 - [x] **Phase 108: Foundation** — full reference DB on the compute host (figshare checked), silent `detect hhb` defect fixed, fragment DB decided, prerequisite checks cover every capability the skill relies on, devil's-advocate checks and sanitiser as scripts (completed 2026-12-01)
 - [x] **Phase 108.1: Licence-clean 13C shifts with shiftpred (INSERTED 2026-12-02)** — (completed 2026-12-06) ranking and prediction use shiftpred 1.2.0 (posterior order); reference DB rebuilt with shiftpred COCONUT shifts and HOSE statistics; measured on the benchmark (rank 1 +4 points); figshare version 5 and the Zenodo shift dataset published
 - [x] **Phase 108.2: Fresh COCONUT export as structure source (INSERTED 2026-12-06)** — COCONUT part of the reference DB rebuilt from a current COCONUT export (shiftpred recomputed), DB-dependent measurements redone, figshare version 6 and Zenodo shift dataset version 2.0 (completed 2026-12-07)
-- [ ] **Phase 109: Rework the CASE workflow** — coordination along the route chosen in Phase 107, use of statistics/fragments per Phase 108, rules kept only with evidence
+- [x] **Phase 109: Rework the CASE workflow** — coordination along the route chosen in Phase 107, use of statistics/fragments per Phase 108, rules kept only with evidence (completed 2026-12-09)
 - [ ] **Phase 110: Comparison run** — new skill vs the measured old configuration on the evaluation sample (ablations per open decision 2)
 - [ ] **Phase 111: Repository and hosts** — GitHub repo renamed with a redirect, local folder/LaunchAgent/remotes/compute-host checkout/auto-memory moved, planning documents speak the new name, a `v11.0` release tag; then the deferred PyPI upload
 
@@ -805,11 +805,11 @@ Plans:
 
 **Wave 22**
 
-- [ ] 109-35-PLAN.md — proof run: one large dataset of round 2 with a 30-minute limit, team route, `--gate --flow`; 109-PROOF-RUN.md
+- [x] 109-35-PLAN.md — proof run: one large dataset of round 2 with a 30-minute limit, team route, `--gate --flow`; 109-PROOF-RUN.md
 
 **Wave 23** *(final: owner actions)*
 
-- [ ] 109-21-PLAN.md — folded todos closed; push-range scans; owner decision on the push (both rounds plus the proof run, acceptance per D-16)
+- [x] 109-21-PLAN.md — folded todos closed; push-range scans; owner decision on the push (both rounds plus the proof run, acceptance per D-16)
 
 #### Phase 110: Comparison run
 
@@ -847,6 +847,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 33/35 | In Progress|  |
+| 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |

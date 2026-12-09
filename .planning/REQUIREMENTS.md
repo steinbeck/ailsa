@@ -68,9 +68,9 @@
 
 ### CASE workflow (FLOW)
 
-- [ ] **FLOW-01**: Coordinator and specialists coordinate along the route chosen in TEAM-01, with the direct channels (LSD engineer ↔ devil's advocate review loop, requests to the NMR chemist) described and logged; gates that can be enforced technically are enforced by hooks or scripts.
-- [ ] **FLOW-02**: The skill's use of statistical detection and fragment search matches what FOUND-01/FOUND-03 delivered.
-- [ ] **FLOW-03**: Every rule kept from the old skill states the failure it prevents; rules without evidence are removed or marked for measurement.
+- [x] **FLOW-01**: Coordinator and specialists coordinate along the route chosen in TEAM-01, with the direct channels (LSD engineer ↔ devil's advocate review loop, requests to the NMR chemist) described and logged; gates that can be enforced technically are enforced by hooks or scripts.
+- [x] **FLOW-02**: The skill's use of statistical detection and fragment search matches what FOUND-01/FOUND-03 delivered.
+- [x] **FLOW-03**: Every rule kept from the old skill states the failure it prevents; rules without evidence are removed or marked for measurement.
 
 ### Comparison run (MEAS)
 
