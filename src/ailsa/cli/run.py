@@ -1,7 +1,7 @@
 """ailsa run: the run record (REC-06, REC-09, REC-16, REC-22).
 
-Subcommands here: init, note, status, verify, render, index, mechanics. Plan 17 adds start and
-finalize. Nothing heavy is imported at module level; ``note`` loads no pydantic, numpy or
+Subcommands here: init, note, status, budget, verify, render, index, mechanics. Plan 17 adds
+start and finalize. Nothing heavy is imported at module level; ``note`` loads no pydantic, numpy or
 rdkit (REC-04).
 """
 
@@ -248,7 +248,39 @@ def status_cmd(run_ref: str | None, fmt: str) -> None:
         "hooks_recorded": (m.get("harness") or {}).get("hooks_recorded"),
         "heartbeat_utc": status.get("heartbeat_utc"),
     }
-    _emit(data, fmt, [f"{k}: {v}" for k, v in data.items()])
+    from ailsa.record.budget import format_budget_line, read_budget
+
+    try:
+        budget = read_budget(run_dir)
+    except Exception as exc:  # noqa: BLE001 - status survives a budget read error
+        budget = {**read_budget(None), "run_id": m.get("run_id"), "budget_error": str(exc)}
+    data["budget"] = budget
+    lines = [f"{k}: {v}" for k, v in data.items() if k != "budget"]
+    lines.append(format_budget_line(budget))
+    _emit(data, fmt, lines)
+
+
+@run.command("budget")
+@_run_option
+@_format_option
+def budget_cmd(run_ref: str | None, fmt: str) -> None:
+    """Report the run's time budget: limit, elapsed, remaining, reserve, closing time, stage.
+
+    Read only.
+    """
+    from ailsa.record.budget import format_budget_line, read_budget
+    from ailsa.record.resolve import find_active_run
+
+    ref = find_active_run(run_ref)
+    if ref is None and run_ref:
+        click.echo(f"ailsa: run not found: {run_ref}", err=True)
+        raise SystemExit(1)
+    try:
+        result = read_budget(ref.run_dir if ref else None)
+    except Exception as exc:  # noqa: BLE001 - reported honestly
+        click.echo(f"ailsa: budget unreadable: {exc}", err=True)
+        raise SystemExit(1) from None
+    _emit(result, fmt, [format_budget_line(result)])
 
 
 def _scan_unregistered(run_dir: Path, registered: set[str]) -> list[str]:
