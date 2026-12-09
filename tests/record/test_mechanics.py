@@ -952,6 +952,28 @@ def test_a_cycle_is_the_unit_not_the_reply(tmp_path: Path) -> None:
     assert _copied(run) is False
 
 
+def test_a_record_carries_only_into_the_next_cycle(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch4b")
+    _request(run)
+    _validation(run)  # cycle 1: record, no reply
+    _request(run)  # cycle 2: nothing at all
+    _request(run)  # cycle 3: a reply, no record of its own
+    _reply(run)
+    ch = mechanics(run)["channels"]
+    assert (ch["review_results"], ch["recorded_results"], ch["unrecorded_results"]) == (1, 0, 1)
+    assert _copied(run) is False
+
+
+def test_a_record_carries_into_the_immediately_following_cycle(tmp_path: Path) -> None:
+    run = team_record(tmp_path, "ch4c")
+    _request(run)
+    _validation(run)  # cycle 1: record, no reply
+    _request(run)  # cycle 2: the engineer asked again, the reply belongs to the record above
+    _reply(run)
+    ch = mechanics(run)["channels"]
+    assert (ch["review_results"], ch["unrecorded_results"]) == (1, 0)
+
+
 def test_no_review_loop_fails_the_flow_criterion(tmp_path: Path) -> None:
     run = team_record(tmp_path, "ch5")
     flow = _flow(run)

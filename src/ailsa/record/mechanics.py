@@ -430,8 +430,9 @@ def _review_cycles(events: list[dict[str, Any]], t: Tables) -> dict[str, int]:
             cycles.append(dict(cur))
             carry["validated"] = carry["approved"] = False
         else:
-            carry["validated"] = carry["validated"] or cur["validated"]
-            carry["approved"] = carry["approved"] or cur["approved"]
+            # hand over the previous cycle only: a record does not survive a record-less cycle
+            carry["validated"] = cur["validated"]
+            carry["approved"] = cur["approved"]
         for k in cur:
             cur[k] = False
 
