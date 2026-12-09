@@ -14,6 +14,7 @@ and the frontier skill `ailsa` ([SKILLS.md](SKILLS.md)).
 - [Starting a run](#starting-a-run)
 - [Team runs](#team-runs)
 - [Gates](#gates)
+- [Time budget](#time-budget)
 - [Mechanics report](#mechanics-report)
 - [Agent ids on tool events](#agent-ids-on-tool-events)
 - [Commands](#commands)
@@ -241,6 +242,27 @@ instead of blocking. The caller is identified by `AILSA_AGENT_ID`, which the hoo
 (see below). That makes the gates a process guard, not a security boundary: an agent can
 overwrite its own id, and the mechanics report shows such cases after the fact.
 
+## Time budget
+
+`ailsa run budget [--run R] [--format json]` reports the time budget of the run. The limit comes
+from the launcher's `run.attempt.started` event of the current attempt (counted from that event),
+else from `CASE_RUN_TIME_LIMIT_S` (counted from `run.created`). The command reports the limit, its
+source, elapsed and remaining time, the reserve (1260 s), the closing time (720 s), the stage
+(`no_limit`, `work`, `reserve`, `closing`, `over`) and `solver_timeout_max_s` (remaining time minus
+the closing time, not below 0). It only reads. Outside a run, or without a limit, it prints
+`budget: no limit`. For a closed run the time is measured up to `run.finished`. `ailsa run status`
+shows the same line.
+
+The basis of the two constants is measured, not guessed. The closing time is the longest observed
+time from the end of the last solver round to the closed record in 14 completed team runs (522 s,
+median about 140 s), plus about 60 s for the harness to exit after the close, plus about two
+minutes of slack. The reserve is the closing time plus one bounded solver wait (540 s; the longest
+gap between record events in the second test round was 557 s).
+
+The skill uses the stages like this: the coordinator starts no new iteration in the reserve and
+closes out within the closing time; the engineer keeps each solver `--timeout` within
+`solver_timeout_max_s`.
+
 ## Mechanics report
 
 `ailsa run mechanics --run RUN | --results DIR [--cases-file FILE] [--out DIR] [--gate]
@@ -290,6 +312,14 @@ What it reports:
   waits for a permission versus idle waits. The launcher's own prompt that resumes a headless
   attempt is counted as a launcher resume, not as a human message.
 - **Claude Code version** and the **model of each agent**.
+- **Termination reason and time budget.** `termination_reason` is the reason of the valid
+  declaration as the agent wrote it (capped like the close reason; none without a valid
+  declaration). `time_budget` holds `limit_s`, `source`, `settled_by` (`declaration`, `agent
+  close` or none), `settled_s` (seconds from the attempt start to that settle event), `margin_s`
+  (limit minus `settled_s`) and `closed_s` (seconds from the attempt start to `run.finished`,
+  whoever closed). It is read from the launcher's record only, never from the caller's
+  environment, so a run without a launcher attempt shows no limit. Both are reported facts, not
+  criteria.
 
 **The gate** (`--gate`, exit 1 on failure) applies the unattended-run criteria of the phase: the
 agent itself settled the run; no time limit ended it; no permission waits; no human messages;
@@ -319,6 +349,12 @@ row and no refusal of the solver-input or final-checks gate is still open at the
 `no_gate_errors`. Each is missing evidence, and fails, when the section it reads failed.
 `--gate` alone keeps exactly the criteria listed above, so later measurements stay comparable
 with the first team-route spike.
+
+An inconclusive declaration counts as settled like any other declaration: the gate requires no
+final-checks pass for it (that gate binds a candidate's identity, and an inconclusive declaration
+names none) and no particular close reason. The report shows the termination reason and the
+time-budget position at settle, so a close forced by the budget can be told from others; the
+criteria themselves are unchanged.
 
 Over a results tree the gate also fails when a run is missing: a case folder that holds
 `driver.json`, `postcheck.json` or `meta.json` but no run folder (its launcher was refused or
@@ -360,6 +396,7 @@ ailsa run index --rebuild                        # rescan the workspace
 ailsa run finalize --outcome proposal --ranking latest --candidate 1 --confidence medium
 ailsa run finalize --outcome proposal --ranking rk02 --candidate 1 --confidence medium  # a named ranking (team runs)
 ailsa run close --reason "abandoned"             # close without a declared result
+ailsa run budget                                 # time budget: limit, elapsed, remaining, stage
 ailsa run gate identity --verdict passed --ranking latest --candidate 1   # identity review (G-IDENT)
 ailsa run gate coverage --verdict pass           # multiplicity coverage verdict
 ailsa lsd validate FILE --approve                # the devil's advocate approves this file content
@@ -396,7 +433,8 @@ Solver outcomes: `not_run`, `blocked`, `solutions`, `no_solution`, `limit_reache
 
 Declared outcomes: `proposal`, `proposal_under_determined`, `inconclusive`, `no_structure_fits`,
 `insufficient_data`, `handed_to_human`. The first two need a candidate; those and `inconclusive`
-need a ranking.
+need a ranking. How an inconclusive declaration is judged by the gate is described under
+[Mechanics report](#mechanics-report).
 
 ## Blind mode
 
