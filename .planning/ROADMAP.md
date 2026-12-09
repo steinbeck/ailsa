@@ -700,7 +700,7 @@ Plans:
   2. The skill's use of statistical detection and fragment search matches what Phase 108 delivered.
   3. Every rule kept from the old skill states the failure it prevents in one sentence; rules without evidence are removed or marked for measurement.
 
-**Plans**: 30 plans (21 + 9 gap closure)
+**Plans**: 35 plans (21 + 14 gap closure)
 
 Plans:
 **Wave 1**
@@ -788,9 +788,28 @@ Plans:
 
 - [x] 109-30-PLAN.md — smoke run and the second test round on the same 8 datasets (4-hour limit, D-15), `--gate --flow`; 109-TEST-ROUND-2.md
 
-**Wave 19** *(final: owner actions)*
+**Gap closure after the second test round (6 of 8; D-16 time budget)**
 
-- [ ] 109-21-PLAN.md — folded todos closed; push-range scans; owner decision on the push
+**Wave 19**
+
+- [ ] 109-31-PLAN.md — time-budget reader, test first: `ailsa run budget` and the budget line in `ailsa run status` (limit from the launcher's record, reserve 1260 s and closing time 720 s from measured closing tails)
+
+**Wave 20**
+
+- [ ] 109-32-PLAN.md — skill 0.3.2: coordinator reads the budget on every wake, starts no iteration in the reserve, declares the best result or closes the run before the limit; engineer keeps solver rounds inside the budget; rule rows
+- [ ] 109-33-PLAN.md — mechanics reports the termination reason and the time-budget position (no new gate criterion; inconclusive closes decided); RUN-RECORD.md
+
+**Wave 21**
+
+- [ ] 109-34-PLAN.md — Sheldon: bundle, skill, touched tests, full suite, ruff, mypy; positive controls on the round-2 records (budget readout, gate replay unchanged, reserve basis re-measured)
+
+**Wave 22**
+
+- [ ] 109-35-PLAN.md — proof run: one large dataset of round 2 with a 30-minute limit, team route, `--gate --flow`; 109-PROOF-RUN.md
+
+**Wave 23** *(final: owner actions)*
+
+- [ ] 109-21-PLAN.md — folded todos closed; push-range scans; owner decision on the push (both rounds plus the proof run, acceptance per D-16)
 
 #### Phase 110: Comparison run
 
