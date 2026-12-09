@@ -2,16 +2,15 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: ready_to_plan
-last_updated: 2026-12-09T10:03:54.299Z
+status: planning
+last_updated: "2026-12-09T14:44:21.249Z"
 last_activity: 2026-12-09
 progress:
   total_phases: 13
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 157
   completed_plans: 157
-  percent: 69
-stopped_at: Phase 109 complete (35/35) — ready to discuss Phase 110
+  percent: 77
 ---
 
 # lucy-ng State
@@ -38,22 +37,27 @@ Status: Ready to plan
   behalten, 29 ersetzt, 37 gestrichen (`109-RULES.md`, Belege privat). Wartebefehl `ailsa lsd wait`, Zeitbudget
   `ailsa run budget` (Reserve 1260 s, Abschluss 720 s, aus den Läufen gemessen). Fragment-DB neu gebaut
   (Atomnummern-Fehler), auf beiden Rechnern, Kopie auf Ponder.
+
 - **Prüfläufe:** Runde 1 4/8 (Löser im Hintergrund weckte niemanden), Runde 2 6/8 ohne Anstoß (t5/t6 nach 4 h am
   Limit), Beleglauf mit 45 min Grenze: sauber nach 27,9 min abgeschlossen. Abnahme nach Christophs Entscheidung
   (Runde 2 + Beleglauf) erfüllt. Kontingent danach 26 %.
+
 - **Offen, ohne Eile:** `ailsa lsd validate` warnt noch bei ELIM > 3, obwohl der Skill diese Grenze nicht mehr nennt;
   `ailsa run budget` endet ohne aktiven Lauf mit Exit 1; Paketrest `lucy_ng` in Sheldons Checkout-venv (ein Test rot);
   34 Fragmente mit falsch erkannter Aromatizität; Arbeitsdaten unter `/mnt/raid_drive/chris/ailsa-109/` (Testläufe
   behalten bis nach Phase 110); `/mnt/raid_drive/chris/ailsa-1082/` am 2026-12-09 mit Christophs Ja aufgeräumt
   (79 → 23 GB; behalten: finale DB, COCONUT-Quelle, Vorhersageteile, Entfernungslisten, Pakete r2; alles auch auf Ponder); `data/reference/superseded-109/` (alte Fragment-DB, untracked, nie `git add`).
+
 - **Läuft gerade:** nichts (Sheldon, Ponder, Draco für diese Lane leer; Wächter-Panes geschlossen).
 - **Offen bei Christoph:** Paketrest `lucy_ng` (dist-info aus der Zeit vor der Umbenennung) in Sheldons Checkout-venv
   `/mnt/raid_drive/chris/lucy-ng/.venv` lässt `test_console_script_entry_points_registered` scheitern. Entfernen mit
   `uv pip uninstall lucy-ng` in dieser venv ist harmlos (der zweite Checkout besteht den Test); danach wäre die Suite
   auf Sheldon ganz grün. Empfehlung: entfernen. Nur auf sein Ja.
+
 - **Paper-Lane:** Benchmark-Korrektur (14 nicht blind, 169/242 = 69,8 %) ist in `docs/BENCHMARK.md` und gepusht; Notiz
   `ailsa-paper/.planning/answers-from-lucy-ng-2026-12-08-nonblind.md`. Nicht neu gerechnet: der Satz zur
   shiftpred-Neubewertung in `docs/BENCHMARK.md` („Without the two non-blind datasets that are in this sample …").
+
 - **Lokal, ungepusht:** zwei Commits nur an STATE.md (Übergabe, Aufräumvermerk); gehen mit dem nächsten Push hinaus.
 - **Fallstricke dieser Phase:** pytest-Dateien aus `tests/` und `tests/record/` nicht gemischt auf einer Kommandozeile
   (sonst fehlen die Fixtures aus `tests/record/conftest.py`); `state.advance-plan` meldet „last_plan“ obwohl Pläne
@@ -61,6 +65,7 @@ Status: Ready to plan
   Hintergrundarbeit warten, nur stoppen wenn ihr SUMMARY steht (Prüfrunden-Agenten warten legitim); ein Executor hat
   einmal `sed -i` auf eine private Datei gesetzt — Verbot in jedem Prompt wiederholen; nach Prüfrunden die
   Wächter-Panes schließen, sie nehmen Christoph sonst den Platz in der Lane.
+
 - **Nächster Schritt:** Phase 110 (Vergleichslauf) mit `/gsd-discuss-phase 110`.
 
 **Vorheriger Stand (2026-12-07, ~16:00) — Phase 108.2 ABGESCHLOSSEN (Verifikation bestanden, 5/5), alles gepusht:**
@@ -1545,7 +1550,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-09T09:38:07.709Z
+Last session: 2026-12-09T14:44:21.239Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
