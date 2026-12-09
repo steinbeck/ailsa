@@ -199,6 +199,7 @@ Agent(
           Fixed channel to `devils-advocate`: send a [REVIEW-REQUEST] for every solver input, control, diagnostic and family solves included (iteration, absolute file path, first 12 characters of the sha256, previous file, one-line changes). Run the solver only after its [VALIDATION-PASSED] for that exact file; any edit needs a new review.
           For a re-analysis of the spectra send [REANALYSIS-REQUEST] to `nmr-chemist` directly.
           Stay in your turn until every solver run you started has finished (wait with `ailsa lsd wait`), then send [ITERATION-COMPLETE].
+          Before each solver start read `ailsa run budget`: the round's --timeout stays within the longest solver timeout it reports, and under 60 s you start none and tell `main`.
           Send [ITERATION-COMPLETE] to `main` after every iteration. Everything else goes to `main`. You will receive a shutdown request when CASE is complete.
           The first line of your very first message to `main` is exactly: [MODEL] <the exact model id shown in your system context> — copy the real id, do not guess or use an alias.
           Address the coordinator as `main`. A refused ailsa command (exit 3) is a normal result: do the step it names and retry."

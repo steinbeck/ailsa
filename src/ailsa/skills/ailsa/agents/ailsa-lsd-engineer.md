@@ -77,6 +77,12 @@ Stay in your turn until every solver round you started has finished. The solver'
   send `[ITERATION-COMPLETE]` with the reported count at once.
 - Never end your turn while a solver round you started is running: the end of a background solver
   wakes nobody, and in test runs the whole team sat idle until someone outside stepped in.
+- When the run has a time budget, read `ailsa run budget` right before every solver start and give
+  the round a `--timeout` no longer than the longest solver timeout it reports, which keeps the
+  closing time free; this holds for a re-run of an approved file with a longer limit too. When that
+  value is under 60 s (the default round), start no round and send `[ITERATION-COMPLETE]` saying
+  the budget leaves no solver round. A round that runs into the closing time
+  leaves no room to rank, review and declare, and the launcher then ends the run without a result.
 - If the wait reports your round past its own time limit with its process gone, the solver was
   cut off: say so in `[ITERATION-COMPLETE]`. The unchanged approved file may be re-run (for
   example with a longer limit) without a new review; any edit needs one.

@@ -3,6 +3,20 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.2
+
+Applies to: ailsa (frontier skill).
+
+- The coordinator reads the run's time budget with `ailsa run budget` at the start and on every
+  wake. Inside the reserve it starts no new iteration, in the closing time it waits for none; it
+  then declares the best result reached (proposal, under-determined proposal or inconclusive) after
+  the usual final checks, or closes the run with a budget reason when nothing can be ranked. Close
+  and termination reasons say "time budget". Basis: second test round, in which two large runs kept
+  iterating until the launcher stopped them at the limit and declared nothing; reserve and closing
+  time measured on the closing phase of 14 completed team runs.
+- The LSD engineer keeps every solver round inside the time that still fits and starts none when
+  less than a minute is left. Same basis.
+
 ## 0.3.1
 
 Applies to: ailsa (frontier skill).

@@ -105,6 +105,8 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-case-20 | case | Finalize refuses until the identity and coverage verdicts exist | A proposal without the checks reaches the record | phase-report |
 | R-case-21 | case | The agent-teams flag must be set | Without it the named spawns do not form a team | phase-report |
 | R-case-22 | case | Coverage ledger counts searched, not ranked, families | A ranked-only count loses families whose conversion was skipped | phase-report |
+| R-case-28 | case | Read the time budget once after the record exists and note it | A coordinator that does not know its limit iterates until the launcher stops the run | run-record |
+| R-case-29 | case, monitoring, run-record | On every wake read the budget; at reserve start no new iteration, at closing wait for none; declare the best result reached and close the run | Two large runs kept iterating until the launcher stopped them at the limit and declared nothing | run-record |
 | R-status-01 | status | Meaning of the three exit codes | The report must tell ready from not ready | phase-report |
 | R-status-02 | status | Exit 127 means the CLI is missing: stop with that message | There is no JSON to report from | phase-report |
 | R-status-03 | status | On exit 2 the detail comes from the stdout JSON | The probe's message is on stdout, not on stderr | phase-report |
@@ -132,6 +134,8 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-mon-01 | monitoring | Primary defence: the engineer waits for its solver within its turn; backstop when woken without an iteration signal: read the solver wait and the run status, wake the engineer by message while a round is still running, record the note only when the round finished without a signal, never run a specialist step | A headless run that waits for a signal that never comes exits when the turn ends | run-record |
 | R-mon-03 | monitoring | Safety cap of ten iterations, then ranking with a caveat | A loop without a cap never ends | phase-report |
 | R-mon-04 | monitoring | The ranking directive embeds the shift list and the paths and requests the accurate tier | The analyst has no other source for the inputs, and a ranking on another tier differs silently | phase-report |
+| R-mon-05 | monitoring | Close-out order: current ranking -> coverage (no reopen) -> identity -> declare; solutions without ranking -> one ranking; nothing -> close with a budget reason | A run the launcher stops leaves no declaration and no closed record | run-record |
+| R-mon-06 | monitoring, case | Close and termination reasons say "time budget", never "time limit" or "deadline" | The run report reads those words as a run the launcher cut off | phase-report |
 | R-intv-01 | intervention | An advisory says what to fix, not how | The agent keeps the autonomy to decide the implementation | phase-report |
 | R-intv-02 | intervention | One counter per loop pattern | A global counter masks which failure mode recurs | phase-report |
 | R-intv-03 | intervention | The diagnostic specialist only at the second recurrence | The specialist is overkill for issues the basic diagnosis catches | phase-report |
@@ -157,6 +161,7 @@ The skill carries only the one-sentence failure reason. Source pointers (file an
 | R-eng-22 | ailsa-lsd-engineer | The aromatic ring emerges from cross-ring pairs; ring bonds only as a documented escalation | Forced ring bonds hide whether the data support the ring | uat-log |
 | R-eng-24 | ailsa-lsd-engineer | Ask the NMR chemist directly for re-picking or more HMBC | A gap in the peak data waits on the coordinator | phase-report |
 | R-eng-25 | ailsa-lsd-engineer | Stay in the turn until every solver round started has finished, waiting with `ailsa lsd wait` | The end of a background solver wakes nobody, so the team idles until an outside nudge | run-record |
+| R-eng-26 | ailsa-lsd-engineer, case | Solver --timeout within the longest solver timeout of `ailsa run budget`; none under 60 s; also for re-runs | A round that runs into the closing time leaves no room to rank, review and declare before the limit | run-record |
 | R-da-01 | ailsa-devils-advocate | No LSD edits, no peak picking, no ranking by the devil's advocate | The independent check is lost if the checker changes the file | phase-report |
 | R-da-03 | ailsa-devils-advocate | Count comparison between iterations with severities | Constraint loss between iterations | phase-report |
 | R-da-04 | ailsa-devils-advocate | Content comparison of filter, bond and grouping lines | Counts can match while content is lost | phase-report |
