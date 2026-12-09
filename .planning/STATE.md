@@ -46,6 +46,21 @@ Status: Ready to plan
   34 Fragmente mit falsch erkannter Aromatizität; Arbeitsdaten unter `/mnt/raid_drive/chris/ailsa-109/` (Testläufe
   behalten bis nach Phase 110); `/mnt/raid_drive/chris/ailsa-1082/` am 2026-12-09 mit Christophs Ja aufgeräumt
   (79 → 23 GB; behalten: finale DB, COCONUT-Quelle, Vorhersageteile, Entfernungslisten, Pakete r2; alles auch auf Ponder); `data/reference/superseded-109/` (alte Fragment-DB, untracked, nie `git add`).
+- **Läuft gerade:** nichts (Sheldon, Ponder, Draco für diese Lane leer; Wächter-Panes geschlossen).
+- **Offen bei Christoph:** Paketrest `lucy_ng` (dist-info aus der Zeit vor der Umbenennung) in Sheldons Checkout-venv
+  `/mnt/raid_drive/chris/lucy-ng/.venv` lässt `test_console_script_entry_points_registered` scheitern. Entfernen mit
+  `uv pip uninstall lucy-ng` in dieser venv ist harmlos (der zweite Checkout besteht den Test); danach wäre die Suite
+  auf Sheldon ganz grün. Empfehlung: entfernen. Nur auf sein Ja.
+- **Paper-Lane:** Benchmark-Korrektur (14 nicht blind, 169/242 = 69,8 %) ist in `docs/BENCHMARK.md` und gepusht; Notiz
+  `ailsa-paper/.planning/answers-from-lucy-ng-2026-12-08-nonblind.md`. Nicht neu gerechnet: der Satz zur
+  shiftpred-Neubewertung in `docs/BENCHMARK.md` („Without the two non-blind datasets that are in this sample …").
+- **Lokal, ungepusht:** zwei Commits nur an STATE.md (Übergabe, Aufräumvermerk); gehen mit dem nächsten Push hinaus.
+- **Fallstricke dieser Phase:** pytest-Dateien aus `tests/` und `tests/record/` nicht gemischt auf einer Kommandozeile
+  (sonst fehlen die Fixtures aus `tests/record/conftest.py`); `state.advance-plan` meldet „last_plan“ obwohl Pläne
+  fehlen (Zählung aus dem ersten Plansatz), Fortschritt aus ROADMAP/SUMMARY-Dateien lesen; Subagenten, die auf eigene
+  Hintergrundarbeit warten, nur stoppen wenn ihr SUMMARY steht (Prüfrunden-Agenten warten legitim); ein Executor hat
+  einmal `sed -i` auf eine private Datei gesetzt — Verbot in jedem Prompt wiederholen; nach Prüfrunden die
+  Wächter-Panes schließen, sie nehmen Christoph sonst den Platz in der Lane.
 - **Nächster Schritt:** Phase 110 (Vergleichslauf) mit `/gsd-discuss-phase 110`.
 
 **Vorheriger Stand (2026-12-07, ~16:00) — Phase 108.2 ABGESCHLOSSEN (Verifikation bestanden, 5/5), alles gepusht:**
