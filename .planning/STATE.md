@@ -29,7 +29,25 @@ Phase: 110
 Plan: Not started
 Status: Ready to plan
 
-**Hier weitermachen (2026-12-07, ~16:00) — Phase 108.2 ABGESCHLOSSEN (Verifikation bestanden, 5/5), alles gepusht:**
+**Hier weitermachen (2026-12-09) — Phase 109 ABGESCHLOSSEN (CASE-Ablauf überarbeitet; Verifikation bestanden, 3/3), gepusht:**
+
+- **Erreicht:** Skill 0.3.2. Team über benannte Agenten-Aufrufe, zwei direkte Wege (LSD-Ingenieur ↔ Advocatus
+  Diaboli, beide → NMR-Chemiker), Koordinator spricht man als `main` an. Drei harte Sperren im CLI (Löser nur nach
+  inhaltsgebundener Freigabe, Ergebnis nur nach protokollierter Namensprüfung, Koordinator rechnet nicht selbst;
+  Exit 3). Genaue shiftpred-Stufe im Ranking, Abstand Rang 1/2, feste ppm-Grenzen entfernt. Regelinventur: 211
+  behalten, 29 ersetzt, 37 gestrichen (`109-RULES.md`, Belege privat). Wartebefehl `ailsa lsd wait`, Zeitbudget
+  `ailsa run budget` (Reserve 1260 s, Abschluss 720 s, aus den Läufen gemessen). Fragment-DB neu gebaut
+  (Atomnummern-Fehler), auf beiden Rechnern, Kopie auf Ponder.
+- **Prüfläufe:** Runde 1 4/8 (Löser im Hintergrund weckte niemanden), Runde 2 6/8 ohne Anstoß (t5/t6 nach 4 h am
+  Limit), Beleglauf mit 45 min Grenze: sauber nach 27,9 min abgeschlossen. Abnahme nach Christophs Entscheidung
+  (Runde 2 + Beleglauf) erfüllt. Kontingent danach 26 %.
+- **Offen, ohne Eile:** `ailsa lsd validate` warnt noch bei ELIM > 3, obwohl der Skill diese Grenze nicht mehr nennt;
+  `ailsa run budget` endet ohne aktiven Lauf mit Exit 1; Paketrest `lucy_ng` in Sheldons Checkout-venv (ein Test rot);
+  34 Fragmente mit falsch erkannter Aromatizität; Arbeitsdaten unter `/mnt/raid_drive/chris/ailsa-109/` (Testläufe
+  behalten bis nach Phase 110); `data/reference/superseded-109/` (alte Fragment-DB, untracked, nie `git add`).
+- **Nächster Schritt:** Phase 110 (Vergleichslauf) mit `/gsd-discuss-phase 110`.
+
+**Vorheriger Stand (2026-12-07, ~16:00) — Phase 108.2 ABGESCHLOSSEN (Verifikation bestanden, 5/5), alles gepusht:**
 
 - **Erreicht:** Der COCONUT-Teil der Referenzdatenbank kommt jetzt aus dem COCONUT-2.0-Dump vom Dezember 2026
   (sha256 0eca8a22…). 21.078 Einträge sind entfernt (14.143 in den Issues von Steinbeck-Lab/coconut als Nicht-Naturstoff
