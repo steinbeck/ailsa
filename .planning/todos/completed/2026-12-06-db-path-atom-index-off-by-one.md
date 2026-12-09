@@ -26,3 +26,7 @@ Since 108.2 the stored COCONUT SMILES is in molblock order, so the only remainin
 
 Decide one convention per source (store 0-based everywhere, or convert at read time by source) and add a test that
 every COCONUT shift row points at a carbon of the stored SMILES with the stored H count.
+
+## Resolution (Phase 109)
+
+COCONUT atom indices are converted to 0-based at read time and an invariant test checks that every shift row points at a carbon with the stored H count (plan 04); the fragment database was measured, found damaged, rebuilt and installed on both hosts with a copy on a third host (plan 19).

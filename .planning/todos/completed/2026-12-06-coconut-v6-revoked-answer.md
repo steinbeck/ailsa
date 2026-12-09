@@ -20,3 +20,7 @@ A curation decision in COCONUT; the structure matches a measured compound, so th
 Outside AILSA: a private note for COCONUT curation exists. Nothing goes back into the database (answer key never shapes the DB) and nothing is posted to COCONUT from this repository.
 
 Private file: ~/Dropbox/develop/data/nmrdata/coconut-1082/grading/curation-note.md
+
+## Resolution (Phase 109)
+
+Carried as context for the database switch; no action needed in this phase.

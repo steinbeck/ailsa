@@ -18,3 +18,7 @@ The larger structure set adds more low-support environments; the new entries are
 ## Next step
 
 None needed for the switch (size of the effect is small). Phase 109: if detection thresholds are tuned, tune against the v6 statistics.
+
+## Resolution (Phase 109)
+
+Carried as context for the database switch; no action needed in this phase.

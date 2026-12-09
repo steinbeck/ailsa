@@ -20,3 +20,7 @@ More candidates of the same formula in v6 (the larger structure set) push an ans
 None needed for the switch. Phase 109: the analyst step already looks past rank 1; no change to the ranking.
 
 Per-case rows (private, not in the repo): ~/Dropbox/develop/data/nmrdata/coconut-1082/grading/lost-answers.md
+
+## Resolution (Phase 109)
+
+Carried as context for the database switch; no action needed in this phase.

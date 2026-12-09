@@ -20,3 +20,7 @@ Not examined; presumably the difference between answer and winner lies below the
 Phase 109: check whether the analyst step catches such near-ties from the tie margin; no change to the ranking needed. Note for the skill: report the MAE margin between rank 1 and 2.
 
 Per-case rows (private, not in the repo): ~/Dropbox/develop/data/nmrdata/shiftpred-1081/grading/regressions.md
+
+## Resolution (Phase 109)
+
+The skill now ranks with the accurate shiftpred tier and reports the rank-1/rank-2 margin, and the solution analyst reports near ties (plans 02, 03, 17); the stereo-calibration question stays a note for the shiftpred lane.

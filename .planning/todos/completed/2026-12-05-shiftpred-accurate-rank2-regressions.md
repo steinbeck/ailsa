@@ -20,3 +20,7 @@ Rank 2 means a close competitor; shiftpred separates tetrahedral stereoisomers, 
 Shiftpred lane question: are the tetrahedral-stereo shift differences larger than the model error on the carbons that decide these cases? Then, if yes, nothing to do; if no, report the margin instead of a single winner.
 
 Per-case rows (private, not in the repo): ~/Dropbox/develop/data/nmrdata/shiftpred-1081/grading/regressions.md
+
+## Resolution (Phase 109)
+
+The skill now ranks with the accurate shiftpred tier and reports the rank-1/rank-2 margin, and the solution analyst reports near ties (plans 02, 03, 17); the stereo-calibration question stays a note for the shiftpred lane.

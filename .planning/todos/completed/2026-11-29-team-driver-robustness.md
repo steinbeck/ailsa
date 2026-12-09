@@ -26,3 +26,7 @@ runs on the compute host to re-validate, so they were deferred from the review-f
 
 Related, same pass: `_drive` checks the stop flag only every `poll_s`; waiting on the stop event
 would shorten the shutdown after a watchdog abort (the watchdog now waits 150 s before SIGKILL).
+
+## Resolution (Phase 109)
+
+The six review findings and the stop wait are fixed with tests (plan 05); the first test round showed the driver stalling on background solver runs (fixed with a wait command in the engineer's turn), the second test round passed 6 of 8 with no nudge, no resume, no gate stall and no leftovers, and the time-budget proof run passed the gate with a declared result 17 minutes before its limit, so the driver is re-validated under the amended acceptance.

@@ -20,3 +20,7 @@ The fast tier has a larger per-carbon error (answer median MAE 1.69 ppm against 
 Phase 109: decide whether the skill should rank with the accurate tier when the set is small. Ask the shiftpred lane whether the fast tier's posterior is calibrated on sets of fewer than 30 candidates.
 
 Per-case rows (private, not in the repo): ~/Dropbox/develop/data/nmrdata/shiftpred-1081/grading/regressions.md
+
+## Resolution (Phase 109)
+
+The skill now ranks with the accurate shiftpred tier and reports the rank-1/rank-2 margin, and the solution analyst reports near ties (plans 02, 03, 17); the stereo-calibration question stays a note for the shiftpred lane.
