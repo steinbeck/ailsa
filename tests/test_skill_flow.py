@@ -372,7 +372,11 @@ def test_case_start_record_reads_budget() -> None:
 
 def test_case_monitor_progress_budget_paragraph() -> None:
     step = _step("monitor_progress")
-    for token in ("ailsa run budget", "every wake", "reserve", "closing", "start no new iteration", "declared nothing"):
+    tokens = (
+        "ailsa run budget", "every wake", "reserve", "closing", "start no new iteration",
+        "declared nothing",
+    )
+    for token in tokens:
         assert token in step, token
 
 
@@ -394,7 +398,8 @@ def test_monitoring_time_budget_section() -> None:
     section = text.split("## Time budget", 1)[1].split("\n## ", 1)[0]
     for token in (
         "[RANKING-COMPLETE]", "coverage_gate", "identity_gate", "inconclusive", "ranking directive",
-        "time budget reached before a ranking", "every wake", "leaves no time to rank", "before the declaration",
+        "time budget reached before a ranking", "every wake", "leaves no time to rank",
+        "before the declaration",
     ):
         assert token in section, token
 
@@ -433,7 +438,11 @@ def test_case_md_line_budget() -> None:
 
 def test_engineer_budget_rule() -> None:
     text = _read("agents/ailsa-lsd-engineer.md")
-    for token in ("ailsa run budget", "--timeout", "longest solver timeout", "60 s", "leaves no room to rank, review and declare"):
+    tokens = (
+        "ailsa run budget", "--timeout", "longest solver timeout", "60 s",
+        "leaves no room to rank, review and declare",
+    )
+    for token in tokens:
         assert token in text, token
     bullet = text.split("ailsa run budget", 1)[1].split("\n- ", 1)[0]
     assert "re-run" in bullet
