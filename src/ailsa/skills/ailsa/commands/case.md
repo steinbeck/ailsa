@@ -139,6 +139,9 @@ so a later blind run of the same data finds no earlier results there.
 
 - If the command refuses (for example a blind refusal because earlier results are readable), stop,
   show its message and spawn nothing.
+- Right after the record exists read the run's time budget with `ailsa run budget` and note the
+  printed line: `ailsa run note "time budget: <the printed line>" --sender coordinator`. Without a
+  limit it prints `budget: no limit` and the time-budget rules below do not apply.
 - After a context compaction, run the same command again to read the run and the work folder back;
   it creates nothing new.
 - From here on every exit, a failure and the smoke test included, ends in terminate_team with
@@ -258,7 +261,8 @@ interactive user; invoked via `claude -p` or a harness). In it:
   tool wrote under the run folder, `{work_dir}/../rankings/`), then proceed to the next stage
   yourself, without waiting for a wake-up.
 - The run is done when you have declared the result yourself: do not stop before
-  `ailsa run finalize` or `ailsa run close`.
+  `ailsa run finalize` or `ailsa run close`. Read `ailsa run budget` in every poll cycle; the
+  time-budget rules of monitor_progress apply here too.
 - Treat teammate replies as best-effort: if a `[*-COMPLETE]` has not arrived but the artefact is
   on disk, read the result from the filesystem (as in the stall recovery of monitor_progress) and
   continue.
@@ -362,6 +366,13 @@ decide whether to iterate, rank or stop, and recover a stalled iteration. Read b
 the first reply:
 Read file: ~/.claude/ailsa/references/monitoring.md
 Read file: ~/.claude/ailsa/references/loop-patterns.md
+
+**Time budget.** On every wake, before acting on the message, read `ailsa run budget`. At stage
+`reserve` start no new iteration (the iteration in progress may finish); at stage `closing` wait for
+no further iteration. At either stage declare the best result reached so far and close the run
+yourself, as the section "Time budget" of `monitoring.md` describes. In test runs two large runs
+kept iterating until the launcher stopped them at the limit and declared nothing, because the
+coordinator did not know how much time was left.
 </step>
 
 <step name="detect_loops">
@@ -449,6 +460,12 @@ ailsa run finalize --outcome proposal --ranking rkNN --candidate N --confidence 
 - A devil's advocate flag from identity_gate becomes a `--caveat`; it never blocks the declaration.
 - If `finalize` exits 3 it names the missing verdict (identity, or coverage after a
   multiplicity-ambiguous signal): obtain it through the gate step, then declare again.
+- At budget stage `reserve` or `closing`, declare what is on record with
+  `--termination-reason "time budget reached: <one line>"` (proposal, proposal_under_determined or
+  inconclusive against the ranking id from `[RANKING-COMPLETE]`, after the coverage gate where it
+  applies and the identity gate for a proposal); with no ranking on record use
+  `ailsa run close --reason "time budget reached before a ranking: <one line>"`. Write "time
+  budget" in these reasons, because the run report reads other wording as a run the launcher cut off.
 - Smoke test: `ailsa run close --reason "smoke test"`. Any failure after start_record:
   `ailsa run close --reason "<failure>"`.
 - If `finalize` refuses because a solver ran after the ranking, ask the solution analyst to rank

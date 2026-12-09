@@ -14,6 +14,7 @@ before the solver runs and reviews the reported name after the ranking. It answe
 - The monitoring loop
 - Push iteration 1
 - Stall recovery
+- Time budget
 - Smoke test early exit
 - Completion signals and the gates before results
 - Review results
@@ -95,6 +96,46 @@ Never run the solver or another specialist step yourself; the coordinator gate r
 headless run that waits for a signal that never comes exits when the turn ends, so this turns an
 indefinite hang into an immediate recovery.
 
+## Time budget
+
+`ailsa run budget` reports the run's limit, the time elapsed and remaining, the stage, the reserve
+and closing time, and the longest solver timeout that still fits. It only reads; `ailsa run status`
+shows the same line. Without a limit (`budget: no limit`) nothing in this section applies; if the
+command fails, note that and go on as before.
+
+Read it on every wake, before acting on the message. Each stage means this for your next step:
+
+- Stage `work`: carry on.
+- Stage `reserve`: push no new lsd-iteration, HMBC selection, re-analysis or diagnosis. Send
+  `lsd-engineer` "[BEGIN] budget-reserve: start no new iteration. A round of the iteration in
+  progress may still run if its --timeout fits the longest solver timeout `ailsa run budget`
+  reports; send [ITERATION-COMPLETE] when it ends or when you start none." Close out when that
+  iteration reports, at once if none is open. A new iteration started inside the reserve
+  leaves no time to rank, review and declare before the limit.
+- Stage `closing`: send `lsd-engineer` "[BEGIN] budget-closing: start no solver round and stop the
+  review loop; report what you have to main." and close out at once. Waiting for one more round
+  here lets the launcher end the run before the declaration.
+
+Close out in this order:
+
+1. A ranking named in [RANKING-COMPLETE] with no solver round finished after it: run coverage_gate
+   where a `[MULTIPLICITY-AMBIGUOUS]` record exists (a fail does not reopen now: declare
+   inconclusive with a caveat naming the families not searched), identity_gate for a proposal or
+   proposal_under_determined, then terminate_team with the analyst's draft outcome and
+   `--termination-reason "time budget reached: <one line>"`.
+2. Solutions on record (the last iteration's solutions.smi) but no current ranking: push one
+   ranking directive now (it fits the closing time: ranking and review took one to five minutes in
+   test runs), then step 1.
+3. Nothing to rank: terminate_team with
+   `ailsa run close --reason "time budget reached before a ranking: <one line>"`.
+
+If `finalize` refuses the ranking as out of date, rank once more at stage `reserve`; at stage
+`closing` close with `--reason "time budget reached: ranking out of date"`. A run that the launcher
+stops leaves no declaration and no closed record, so its work never reaches the result.
+
+Write time budget, never the words for a launcher cut-off, in a close or termination reason: the
+run report reads those words as a run the launcher cut off.
+
 ## Smoke test early exit
 
 If SMOKE_TEST is true, track these checkpoints as they arrive:
@@ -117,6 +158,7 @@ When all three checkpoints are complete, or any checkpoint fails with an error:
 - 10 iterations reached → ranking → coverage_gate (when ambiguous) → identity_gate →
   present_results with caveats
 - the devil's advocate blocks the same input twice → detect_loops
+- stage `reserve` or `closing` in `ailsa run budget` → close out (section Time budget)
 
 Do not go straight from [RANKING-COMPLETE] to present_results or terminate_team. Once
 [RANKING-COMPLETE] has arrived, the run is not done until (a), when a `[MULTIPLICITY-AMBIGUOUS]`
@@ -153,7 +195,8 @@ copies since the last iteration:
 
 1. Extract solution_count from the [ITERATION-COMPLETE] message.
 2. Run detect_loops.
-3. If no loop, solution_count > 10 and iterations < 10 (safety cap):
+3. If no loop, solution_count > 10 and iterations < 10 (safety cap), and the budget is at
+   stage `work` or has no limit:
 
    Write the phase note `--phase lsd-iteration-{next_iter:02d}` and push the next iteration at
    once; the LSD engineer is idle and does not start on its own:

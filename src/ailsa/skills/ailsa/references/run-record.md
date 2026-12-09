@@ -201,6 +201,8 @@ by `ailsa run render`:
 | escalation to the user after the intervention cap | `ailsa run finalize --outcome handed_to_human --termination-reason "..."` |
 | no solution after every diagnosis | `ailsa run finalize --outcome no_structure_fits --termination-reason "..."` |
 | spectra unusable | `ailsa run finalize --outcome insufficient_data --termination-reason "..."` |
+| time budget at stage reserve or closing, ranking on record | `ailsa run finalize --outcome <proposal\|proposal_under_determined\|inconclusive> --ranking rkNN --termination-reason "time budget reached: ..."` (with `--candidate N` for a proposal) |
+| time budget at stage reserve or closing, no ranking on record | `ailsa run close --reason "time budget reached before a ranking: ..."` |
 | smoke test | `ailsa run close --reason "smoke test"` |
 | any failure after the record exists | `ailsa run close --reason "<failure>"` |
 
