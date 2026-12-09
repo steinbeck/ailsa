@@ -136,6 +136,21 @@ turn; the solver's completion woke nobody, so the whole team sat idle until the 
   after 4 hours still fails. This is the one deliberate difference in conditions between the rounds
   and is stated in the round-2 report.
 
+### After the second test round (owner, 2026-12-09)
+Round 2 passed 6 of 8 (109-TEST-ROUND-2.md): no nudge anywhere, the stall is fixed. t5 and t6
+(large molecules) worked without pause for the full 4 hours and were stopped by the time limit
+without declaring anything; the coordinator does not know its time budget.
+- **D-16:** Build a **time budget**: the coordinator knows the run's time limit (the runner already
+  exports it, e.g. `CASE_RUN_TIME_LIMIT_S`) and how much is used; near the end it starts no new
+  iteration and declares the best result reached so far (a proposal, an under-determined proposal,
+  or inconclusive), with the usual final checks (identity review, coverage where needed), then
+  closes the run itself. The reserve before the limit must be long enough for the final checks to
+  complete. Proof: unit/contract tests plus **one run with an artificially short limit (about
+  30 minutes) on one of the two large datasets (t5 or t6)**, which must end with a declared result
+  or a cleanly closed record before the limit under the strict gate with `--flow`. The two 4-hour
+  runs are **not** repeated. Acceptance of the phase then rests on round 2 (6 of 8, mechanics clean)
+  plus this proof run. Expected cost about half a day and 1–2 % of the weekly quota.
+
 ### Claude's Discretion
 - **Team step rewrite:** spawn four named teammates and address them by name; drop
   `TeamCreate`/`TeamDelete` and task-tool dependence (not offered in Claude Code 2.1.332, see
