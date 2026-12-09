@@ -353,3 +353,79 @@ def test_headless_caveat_names_lsd_wait() -> None:
     text = _read("commands/case.md")
     caveat = text.split("Execution-mode caveat", 1)[1]
     assert "ailsa lsd wait" in caveat
+
+
+# --- coordinator time budget -------------------------------------------------
+
+
+def _step(name: str) -> str:
+    text = _read("commands/case.md")
+    return text.split(f'<step name="{name}">', 1)[1].split("</step>", 1)[0]
+
+
+def test_case_start_record_reads_budget() -> None:
+    step = _step("start_record")
+    assert "ailsa run budget" in step
+    assert "time budget:" in step
+    assert "no limit" in step
+
+
+def test_case_monitor_progress_budget_paragraph() -> None:
+    step = _step("monitor_progress")
+    for token in ("ailsa run budget", "every wake", "reserve", "closing", "start no new iteration", "declared nothing"):
+        assert token in step, token
+
+
+def test_case_terminate_team_budget_exit() -> None:
+    step = _step("terminate_team")
+    assert '--termination-reason "time budget reached' in step
+    assert 'ailsa run close --reason "time budget reached before a ranking' in step
+
+
+def test_headless_caveat_names_budget() -> None:
+    caveat = _read("commands/case.md").split("Execution-mode caveat", 1)[1]
+    assert "ailsa run budget" in caveat
+
+
+def test_monitoring_time_budget_section() -> None:
+    text = _read("references/monitoring.md")
+    contents = text.split("## Contents", 1)[1].split("\n## ", 1)[0]
+    assert "Time budget" in contents
+    section = text.split("## Time budget", 1)[1].split("\n## ", 1)[0]
+    for token in (
+        "[RANKING-COMPLETE]", "coverage_gate", "identity_gate", "inconclusive", "ranking directive",
+        "time budget reached before a ranking", "every wake", "leaves no time to rank", "before the declaration",
+    ):
+        assert token in section, token
+
+
+def test_monitoring_budget_in_signals_and_iterations() -> None:
+    text = _read("references/monitoring.md")
+    signals = text.split("## Completion signals", 1)[1].split("\n## ", 1)[0]
+    assert "ailsa run budget" in signals
+    iteration = text.split("## Iteration management", 1)[1].split("\n## ", 1)[0]
+    assert "stage `work`" in iteration
+
+
+def test_run_record_budget_rows() -> None:
+    text = _read("references/run-record.md")
+    declaring = text.split("## Declaring the result", 1)[1].split("\n## ", 1)[0]
+    assert "time budget at stage reserve or closing, ranking on record" in declaring
+    assert "time budget at stage reserve or closing, no ranking on record" in declaring
+
+
+def test_skill_reasons_avoid_launcher_words() -> None:
+    import re
+
+    bad = re.compile(r"(?i)time[ _-]?limit|deadline")
+    found = 0
+    for path in SKILL.rglob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        for m in re.finditer(r'--(?:termination-)?reason "([^"]*)"', text):
+            found += 1
+            assert not bad.search(m.group(1)), f"{path.name}: {m.group(1)}"
+    assert found > 0
+
+
+def test_case_md_line_budget() -> None:
+    assert len(_read("commands/case.md").splitlines()) <= 495
