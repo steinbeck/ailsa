@@ -429,3 +429,24 @@ def test_skill_reasons_avoid_launcher_words() -> None:
 
 def test_case_md_line_budget() -> None:
     assert len(_read("commands/case.md").splitlines()) <= 495
+
+
+def test_engineer_budget_rule() -> None:
+    text = _read("agents/ailsa-lsd-engineer.md")
+    for token in ("ailsa run budget", "--timeout", "longest solver timeout", "60 s", "leaves no room to rank, review and declare"):
+        assert token in text, token
+    bullet = text.split("ailsa run budget", 1)[1].split("\n- ", 1)[0]
+    assert "re-run" in bullet
+
+
+def test_case_engineer_spawn_prompt_names_budget() -> None:
+    text = _read("commands/case.md")
+    spawn = text.split('name="lsd-engineer"', 1)[1].split("\n)\n", 1)[0]
+    assert "ailsa run budget" in spawn
+
+
+def test_index_version_and_changelog_budget() -> None:
+    assert 'version: "0.3.2"' in _read("INDEX.md")
+    changelog = _read("CHANGELOG.md")
+    entry = changelog.split("## 0.3.2", 1)[1].split("\n## ", 1)[0]
+    assert "time budget" in entry
