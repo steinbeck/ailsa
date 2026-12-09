@@ -150,6 +150,11 @@ without declaring anything; the coordinator does not know its time budget.
   or a cleanly closed record before the limit under the strict gate with `--flow`. The two 4-hour
   runs are **not** repeated. Acceptance of the phase then rests on round 2 (6 of 8, mechanics clean)
   plus this proof run. Expected cost about half a day and 1–2 % of the weekly quota.
+  Implementation note (orchestrator, 2026-12-09): the measured reserve is 1260 s (closing time
+  720 s plus one bounded solver wait); with a 30-minute limit the reserve would start at minute 9,
+  before the first approval on these datasets (minutes 14–15), so the run could only show the
+  empty-close branch. The proof run therefore uses **45 minutes** (`--deadline 2700`), still a short
+  proof, so that the "declare the best result so far" branch can be exercised too.
 
 ### Claude's Discretion
 - **Team step rewrite:** spawn four named teammates and address them by name; drop
