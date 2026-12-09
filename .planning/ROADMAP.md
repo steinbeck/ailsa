@@ -792,7 +792,7 @@ Plans:
 
 **Wave 19**
 
-- [ ] 109-31-PLAN.md — time-budget reader, test first: `ailsa run budget` and the budget line in `ailsa run status` (limit from the launcher's record, reserve 1260 s and closing time 720 s from measured closing tails)
+- [x] 109-31-PLAN.md — time-budget reader, test first: `ailsa run budget` and the budget line in `ailsa run status` (limit from the launcher's record, reserve 1260 s and closing time 720 s from measured closing tails)
 
 **Wave 20**
 
@@ -847,6 +847,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 29/30 | In Progress|  |
+| 109. Rework the CASE workflow | 30/35 | In Progress|  |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
