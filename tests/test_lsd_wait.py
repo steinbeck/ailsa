@@ -107,6 +107,43 @@ def test_finishes_during_wait(run_dir: Path) -> None:
     assert res.rounds[0]["path"] == "c.lsd"
 
 
+def test_sleep_is_clamped_to_remaining_wait(run_dir: Path) -> None:
+    _start(run_dir, "it01")
+    fake = Fake()
+    res = wait_for_solver(
+        run_dir,
+        max_wait_s=10,
+        poll_s=3600,
+        grace_s=0,
+        clock=fake.clock,
+        sleep=fake.sleep,
+        alive=lambda pid: True,
+    )
+    assert res.state == "pending"
+    assert fake.t <= 10.0
+
+
+def test_sleep_is_clamped_in_grace(run_dir: Path) -> None:
+    fake = Fake()
+    res = wait_for_solver(
+        run_dir,
+        max_wait_s=100,
+        poll_s=3600,
+        grace_s=5,
+        clock=fake.clock,
+        sleep=fake.sleep,
+        alive=lambda pid: True,
+    )
+    assert res.state == "none"
+    assert fake.t <= 5.0
+
+
+def test_cli_poll_upper_bound(run_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AILSA_RUN_DIR", str(run_dir))
+    res = CliRunner().invoke(lsd, ["wait", "--poll", "3600", "--grace", "0", "--max-wait", "1"])
+    assert res.exit_code == 2
+
+
 def test_pending_reports_limit_facts(run_dir: Path) -> None:
     _start(run_dir, "it01", timeout=10)
     started = datetime.now(timezone.utc)

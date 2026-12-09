@@ -164,7 +164,9 @@ def wait_for_solver(
         elif elapsed >= max_wait_s:
             state = "pending"
             break
-        sleep(poll_s)
+        # never sleep past the bound that ends this call (poll can be larger than what is left)
+        bound = t0 + max_wait_s if known else min(grace_end, t0 + max_wait_s)
+        sleep(max(0.0, min(poll_s, bound - clock())))
         current = snapshot()
 
     waited = clock() - t0

@@ -439,7 +439,11 @@ def lsd_run(
     help="Seconds to wait at most (1 to 570).",
 )
 @click.option(
-    "--poll", type=click.FloatRange(min=0.1), default=5.0, show_default=True, help="Poll seconds."
+    "--poll",
+    type=click.FloatRange(0.1, 60),
+    default=5.0,
+    show_default=True,
+    help="Poll seconds (0.1 to 60).",
 )
 @click.option(
     "--grace",
