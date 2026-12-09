@@ -796,7 +796,7 @@ Plans:
 
 **Wave 20**
 
-- [ ] 109-32-PLAN.md — skill 0.3.2: coordinator reads the budget on every wake, starts no iteration in the reserve, declares the best result or closes the run before the limit; engineer keeps solver rounds inside the budget; rule rows
+- [x] 109-32-PLAN.md — skill 0.3.2: coordinator reads the budget on every wake, starts no iteration in the reserve, declares the best result or closes the run before the limit; engineer keeps solver rounds inside the budget; rule rows
 - [ ] 109-33-PLAN.md — mechanics reports the termination reason and the time-budget position (no new gate criterion; inconclusive closes decided); RUN-RECORD.md
 
 **Wave 21**
@@ -847,6 +847,6 @@ Plans:
 | 106.2. Frontier skill writes the run record | 12/12 | Complete | 2026-11-28 |
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
-| 109. Rework the CASE workflow | 30/35 | In Progress|  |
+| 109. Rework the CASE workflow | 31/35 | In Progress|  |
 | 110. Comparison run | 0/? | Not started | - |
 | 111. Repository and hosts | 0/? | Not started | - |
