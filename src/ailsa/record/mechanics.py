@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ailsa.record.budget import budget_from_events
 from ailsa.record.events import HEARTBEAT, HOOK_ERRORS
 from ailsa.record.fold import fold
 from ailsa.record.gates import GATE_REFUSED_EXIT
@@ -164,6 +165,60 @@ def _headline(manifest: dict[str, Any], events: list[dict[str, Any]]) -> dict[st
         "closed_by": closed_by,
         "close_reason": close_reason,
     }
+
+
+def _valid_declaration(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The last ``final.declared`` event that no later ``final.withdrawn`` cancelled."""
+    decl: dict[str, Any] | None = None
+    for ev in events:
+        if ev.get("type") == "final.declared":
+            decl = ev
+        elif ev.get("type") == "final.withdrawn":
+            decl = None
+    return decl
+
+
+def _termination_reason(events: list[dict[str, Any]]) -> str | None:
+    decl = _valid_declaration(events)
+    if decl is None:
+        return None
+    reason = _payload(decl).get("termination_reason")
+    return str(reason)[:CLOSE_REASON_CAP] if reason is not None else None
+
+
+def _time_budget(events_all: list[dict[str, Any]]) -> dict[str, Any]:
+    """Where the agent settled relative to the launcher's limit (record only, never the env)."""
+    events, _ = _cut(events_all)
+    decl = _valid_declaration(events)
+    fin_ev = next((e for e in events_all if e.get("type") == "run.finished"), None)
+    settle_ev: dict[str, Any] | None = None
+    settled_by: str | None = None
+    if decl is not None:
+        settle_ev, settled_by = decl, "declaration"
+    elif fin_ev is not None and _actor(fin_ev).get("kind") != "launcher":
+        settle_ev, settled_by = fin_ev, "agent close"
+    settle = _parse(settle_ev.get("utc")) if settle_ev else None
+    finished = _parse(fin_ev.get("utc")) if fin_ev else None
+    last = _parse(events_all[-1].get("utc")) if events_all else None
+    now = settle or finished or last or datetime.now(timezone.utc)
+    b = budget_from_events(events_all, now=now, env={}, at=settle)
+    out: dict[str, Any] = {
+        "limit_s": b["limit_s"],
+        "source": b["source"],
+        "settled_by": settled_by,
+        "settled_s": None,
+        "margin_s": None,
+        "closed_s": None,
+    }
+    start = _parse(b["started_utc"])
+    if b["limit_s"] is None or start is None:
+        return out
+    if settle is not None:
+        out["settled_s"] = max(0, int((settle - start).total_seconds()))
+        out["margin_s"] = b["limit_s"] - out["settled_s"]
+    if finished is not None:
+        out["closed_s"] = max(0, int((finished - start).total_seconds()))
+    return out
 
 
 def _harness_version(events: list[dict[str, Any]], first_attempt: dict[str, Any] | None) -> Any:
@@ -409,9 +464,7 @@ def _review_cycles(events: list[dict[str, Any]], t: Tables) -> dict[str, int]:
             ):
                 cur["approved"] = True
     close()
-    recorded = sum(
-        1 for c in cycles if c["validated"] and (c["approved"] or not c["passed"])
-    )
+    recorded = sum(1 for c in cycles if c["validated"] and (c["approved"] or not c["passed"]))
     return {
         "review_results": len(cycles),
         "recorded_results": recorded,
@@ -950,9 +1003,11 @@ def team_gate(
         # An agent that closes the run itself seals the record before the launcher can append
         # its attempt-ended event; the runner's own launcher result then stands in for it.
         last_reason = reasons[-1] if reasons else ""
-        if not last_reason and post.get("launcher_reason") == "exited" and post.get(
-            "launcher_rc"
-        ) == 0:
+        if (
+            not last_reason
+            and post.get("launcher_reason") == "exited"
+            and post.get("launcher_rc") == 0
+        ):
             last_reason = "exited"
         clean_exit = (
             last_reason == "exited"
@@ -1005,6 +1060,19 @@ def _kv_table(rows: list[tuple[str, Any]], head: tuple[str, str] = ("item", "val
     out = [f"| {head[0]} | {head[1]} |", "| --- | --- |"]
     out += [f"| {_cell(k)} | {_cell(v)} |" for k, v in rows]
     return out
+
+
+def _budget_cell(tb: Any) -> str:
+    if not isinstance(tb, dict) or tb.get("limit_s") is None:
+        return "-"
+    if tb.get("settled_by") is None or tb.get("settled_s") is None:
+        return (
+            f"limit {tb['limit_s']} s; not settled by the agent; closed at {tb.get('closed_s')} s"
+        )
+    return (
+        f"limit {tb['limit_s']} s; settled by {tb['settled_by']} at {tb['settled_s']} s; "
+        f"margin {tb['margin_s']} s"
+    )
 
 
 def render_markdown(report: dict[str, Any]) -> str:
@@ -1146,6 +1214,8 @@ def render_markdown(report: dict[str, Any]) -> str:
             ("harness version", ex.get("harness_version")),
             ("closed by", r.get("closed_by")),
             ("close reason", r.get("close_reason")),
+            ("termination reason", r.get("termination_reason")),
+            ("time budget", _budget_cell(r.get("time_budget"))),
         ]
     )
     for a in ex.get("attempts") or []:
@@ -1269,6 +1339,8 @@ def mechanics(run_dir: str | Path, *, case: str | None = None) -> dict[str, Any]
         "closed": False,
         "closed_by": None,
         "close_reason": None,
+        "termination_reason": None,
+        "time_budget": {},
         "execution": {"mode": None, "attempts": [], "resumes": 0, "harness_version": None},
         "runtime": {"seconds": None, "source": None, "attempts_s": None, "idle_s": None},
         "team": {},
@@ -1307,6 +1379,12 @@ def mechanics(run_dir: str | Path, *, case: str | None = None) -> dict[str, Any]
     head = _soft(report, "headline", lambda: _headline(manifest, events))
     if head:
         report.update(head)
+    report["termination_reason"] = _soft(
+        report, "termination_reason", lambda: _termination_reason(events)
+    )
+    budget = _soft(report, "time_budget", lambda: _time_budget(events_all))
+    if budget is not None:
+        report["time_budget"] = budget
     execution = _soft(report, "execution", lambda: _execution(events))
     if execution:
         report["execution"] = execution
