@@ -44,7 +44,8 @@ Status: Ready to plan
 - **Offen, ohne Eile:** `ailsa lsd validate` warnt noch bei ELIM > 3, obwohl der Skill diese Grenze nicht mehr nennt;
   `ailsa run budget` endet ohne aktiven Lauf mit Exit 1; Paketrest `lucy_ng` in Sheldons Checkout-venv (ein Test rot);
   34 Fragmente mit falsch erkannter Aromatizität; Arbeitsdaten unter `/mnt/raid_drive/chris/ailsa-109/` (Testläufe
-  behalten bis nach Phase 110); `data/reference/superseded-109/` (alte Fragment-DB, untracked, nie `git add`).
+  behalten bis nach Phase 110); `/mnt/raid_drive/chris/ailsa-1082/` am 2026-12-09 mit Christophs Ja aufgeräumt
+  (79 → 23 GB; behalten: finale DB, COCONUT-Quelle, Vorhersageteile, Entfernungslisten, Pakete r2; alles auch auf Ponder); `data/reference/superseded-109/` (alte Fragment-DB, untracked, nie `git add`).
 - **Nächster Schritt:** Phase 110 (Vergleichslauf) mit `/gsd-discuss-phase 110`.
 
 **Vorheriger Stand (2026-12-07, ~16:00) — Phase 108.2 ABGESCHLOSSEN (Verifikation bestanden, 5/5), alles gepusht:**
