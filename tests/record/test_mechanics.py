@@ -120,8 +120,10 @@ def test_spawn_ids_are_not_specialists_and_spawns_alone_form_no_team(tmp_path: P
     msg(run, "anmr-0", "alsd-9")  # one direct specialist-to-specialist message
     assert mechanics(run)["team"]["formed"] is True
     named = build_fixture_record(tmp_path / "named")
-    for aid, atype, name in (("anmr-1", "ailsa-nmr-chemist", "nmr"),
-                             ("alsd-1", "ailsa-lsd-engineer", "lsd")):
+    for aid, atype, name in (
+        ("anmr-1", "ailsa-nmr-chemist", "nmr"),
+        ("alsd-1", "ailsa-lsd-engineer", "lsd"),
+    ):
         add(named, "agent.spawned", {"agent_id": aid, "agent_type": atype})
         msg(named, "main", name, "task", name=name, agent_id=aid)
     assert mechanics(named)["team"]["formed"] is True  # named teammates of two types
@@ -692,13 +694,25 @@ def _models_run(tmp_path: Path, name: str, actual: dict[str, str | None]) -> Pat
 def test_expect_model_is_an_exact_match(tmp_path: Path) -> None:
     """Telling 5 from 5.5 is the point: a prefix must not match a longer model id."""
     exact = _models_run(tmp_path, "m1", {"main": "claude-opus-5-5", "anmr-1": "claude-opus-5-5"})
-    assert team_gate(mechanics(exact), GOOD_POST, expect_model="claude-opus-5-5")[
-        "criteria"]["models_as_requested"] is True
-    assert team_gate(mechanics(exact), GOOD_POST, expect_model="claude-opus-5")[
-        "criteria"]["models_as_requested"] is False
+    assert (
+        team_gate(mechanics(exact), GOOD_POST, expect_model="claude-opus-5-5")["criteria"][
+            "models_as_requested"
+        ]
+        is True
+    )
+    assert (
+        team_gate(mechanics(exact), GOOD_POST, expect_model="claude-opus-5")["criteria"][
+            "models_as_requested"
+        ]
+        is False
+    )
     bracket = _models_run(tmp_path, "m2", {"main": "claude-opus-5-5[1m]"})
-    assert team_gate(mechanics(bracket), GOOD_POST, expect_model="claude-opus-5-5")[
-        "criteria"]["models_as_requested"] is True
+    assert (
+        team_gate(mechanics(bracket), GOOD_POST, expect_model="claude-opus-5-5")["criteria"][
+            "models_as_requested"
+        ]
+        is True
+    )
 
 
 def test_expect_model_flags_an_agent_without_a_model(tmp_path: Path) -> None:
@@ -1088,3 +1102,162 @@ def test_engineer_record_before_a_repeated_request_does_not_count(tmp_path: Path
     _request(run)
     _reply(run)
     assert mechanics(run)["channels"]["unrecorded_results"] == 1
+
+
+# --- termination reason and time-budget position (reported facts, no criterion) ---------------
+
+LAUNCHER = {"kind": "launcher", "name": "ailsa run start"}
+BUDGET_T0 = "2026-01-01T12:00:00.000Z"
+
+
+def _at(seconds: int) -> str:
+    from datetime import datetime, timedelta
+
+    t0 = datetime.fromisoformat(BUDGET_T0.replace("Z", "+00:00"))
+    return (
+        (t0 + timedelta(seconds=seconds)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    )
+
+
+def _budget_run(
+    tmp_path: Path,
+    name: str,
+    *,
+    limit: int | None = 1800,
+    declare: tuple[int, str] | None = None,
+    withdraw_at: int | None = None,
+    close: tuple[int, str, dict[str, Any]] | None = None,
+) -> Path:
+    run = build_fixture_record(tmp_path / name, declared=False)
+    if limit is not None:
+        add(
+            run,
+            "run.attempt.started",
+            {"attempt": 1, "harness": "claude-code", "time_limit_s": limit, "argv": ["claude"]},
+            LAUNCHER,
+            utc=BUDGET_T0,
+        )
+    if declare is not None:
+        add(
+            run,
+            "final.declared",
+            {"outcome": "inconclusive", "termination_reason": declare[1], "confidence": "low"},
+            {"kind": "agent", "name": "coordinator"},
+            utc=_at(declare[0]),
+        )
+    if withdraw_at is not None:
+        add(
+            run,
+            "final.withdrawn",
+            {"reason": "x"},
+            {"kind": "agent", "name": "c"},
+            utc=_at(withdraw_at),
+        )
+    if close is not None:
+        finish(run, close[2], close[1], _at(close[0]))
+    return run
+
+
+AGENT_CLOSE = {"kind": "tool", "name": "ailsa run close"}
+
+
+def test_budget_declaration_before_the_limit(tmp_path: Path) -> None:
+    run = _budget_run(
+        tmp_path,
+        "b1",
+        declare=(1500, "time budget reached: x"),
+        close=(1510, "declared", AGENT_CLOSE),
+    )
+    rep = mechanics(run)
+    assert rep["termination_reason"] == "time budget reached: x"
+    assert rep["time_budget"] == {
+        "limit_s": 1800,
+        "source": "record",
+        "settled_by": "declaration",
+        "settled_s": 1500,
+        "margin_s": 300,
+        "closed_s": 1510,
+    }
+
+
+def test_budget_agent_close_without_declaration(tmp_path: Path) -> None:
+    run = _budget_run(tmp_path, "b2", close=(1600, "closed", AGENT_CLOSE))
+    rep = mechanics(run)
+    assert rep["termination_reason"] is None
+    tb = rep["time_budget"]
+    assert (tb["settled_by"], tb["settled_s"], tb["margin_s"]) == ("agent close", 1600, 200)
+
+
+def test_budget_launcher_close_settles_nothing(tmp_path: Path) -> None:
+    run = _budget_run(tmp_path, "b3", close=(1800, "time limit", LAUNCHER))
+    tb = mechanics(run)["time_budget"]
+    assert tb["settled_by"] is None and tb["settled_s"] is None and tb["margin_s"] is None
+    assert tb["closed_s"] == 1800 and tb["limit_s"] == 1800
+
+
+def test_budget_withdrawn_declaration_does_not_count(tmp_path: Path) -> None:
+    run = _budget_run(
+        tmp_path,
+        "b4",
+        declare=(1000, "early"),
+        withdraw_at=1100,
+        close=(1700, "closed", AGENT_CLOSE),
+    )
+    rep = mechanics(run)
+    assert rep["termination_reason"] is None
+    assert rep["time_budget"]["settled_by"] == "agent close"
+    assert rep["time_budget"]["settled_s"] == 1700
+
+
+def test_budget_never_reads_the_callers_environment(tmp_path: Path, monkeypatch: Any) -> None:
+    monkeypatch.setenv("CASE_RUN_TIME_LIMIT_S", "900")
+    run = _budget_run(tmp_path, "b5", limit=None, close=(1700, "closed", AGENT_CLOSE))
+    tb = mechanics(run)["time_budget"]
+    assert tb["limit_s"] is None and tb["source"] is None
+    assert tb["settled_s"] is None and tb["margin_s"] is None and tb["closed_s"] is None
+    assert tb["settled_by"] == "agent close"
+
+
+def test_budget_termination_reason_is_capped(tmp_path: Path) -> None:
+    from ailsa.record.mechanics import CLOSE_REASON_CAP
+
+    run = _budget_run(tmp_path, "b6", declare=(100, "y" * 1000))
+    assert len(mechanics(run)["termination_reason"]) == CLOSE_REASON_CAP
+
+
+def test_budget_rows_in_markdown_and_no_run_report(tmp_path: Path) -> None:
+    run = _budget_run(tmp_path, "b7", declare=(1500, "why"), close=(1510, "declared", AGENT_CLOSE))
+    text = render_markdown(mechanics(run))
+    assert "termination reason" in text and "time budget" in text
+    bare = {"run_id": "x", "run_folder": None, "case": "c", "errors": {"run": "none"}}
+    render_markdown(bare)
+    render_table(sample_table([bare]))
+
+
+def test_gate_criteria_key_sets_are_unchanged(tmp_path: Path) -> None:
+    gate_keys = {
+        "settled_by_agent",
+        "no_time_limit",
+        "no_permission_waits",
+        "no_human_messages",
+        "nudges_within_cap",
+        "resumes_within_cap",
+        "direct_specialist_messages",
+        "verify_clean",
+        "clean_exit",
+        "no_leftovers",
+        "report_complete",
+        "hooks_recorded",
+    }
+    flow_keys = gate_keys | {
+        "review_loop_both_directions",
+        "da_results_copied",
+        "gate_decisions_recorded",
+        "no_gate_stall",
+        "no_gate_errors",
+    }
+    rep = mechanics(_gate_run(tmp_path, "k1"))
+    assert set(team_gate(rep, GOOD_POST)["criteria"]) == gate_keys
+    assert set(team_gate(rep, GOOD_POST, flow=True)["criteria"]) == flow_keys
+    with_model = team_gate(rep, GOOD_POST, expect_model="m")
+    assert set(with_model["criteria"]) == gate_keys | {"models_as_requested"}
