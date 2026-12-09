@@ -464,7 +464,9 @@ def _review_cycles(events: list[dict[str, Any]], t: Tables) -> dict[str, int]:
             ):
                 cur["approved"] = True
     close()
-    recorded = sum(1 for c in cycles if c["validated"] and (c["approved"] or not c["passed"]))
+    recorded = sum(
+        1 for c in cycles if c["validated"] and (c["approved"] or not c["passed"])
+    )
     return {
         "review_results": len(cycles),
         "recorded_results": recorded,
@@ -1003,11 +1005,9 @@ def team_gate(
         # An agent that closes the run itself seals the record before the launcher can append
         # its attempt-ended event; the runner's own launcher result then stands in for it.
         last_reason = reasons[-1] if reasons else ""
-        if (
-            not last_reason
-            and post.get("launcher_reason") == "exited"
-            and post.get("launcher_rc") == 0
-        ):
+        if not last_reason and post.get("launcher_reason") == "exited" and post.get(
+            "launcher_rc"
+        ) == 0:
             last_reason = "exited"
         clean_exit = (
             last_reason == "exited"
