@@ -347,12 +347,25 @@ def test_budget_text_one_line(workspace: Path) -> None:
     assert len(lines) == 1 and lines[0].startswith("budget: ")
 
 
-def test_budget_without_run(workspace: Path) -> None:
-    res = CliRunner().invoke(run, ["budget"])
+def test_budget_without_run(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # no active run is not "a run without a limit": it fails, and a limit in the environment
+    # is not applied (the elapsed time needs the run's start)
+    monkeypatch.setenv("CASE_RUN_TIME_LIMIT_S", "1800")
+    for args in (["budget"], ["budget", "--format", "json"]):
+        res = CliRunner().invoke(run, args)
+        assert res.exit_code == 1, res.output
+        assert "no active run" in res.stderr
+        assert "no limit" not in res.stdout and res.stdout.strip() == ""
+
+
+def test_budget_run_without_limit(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CASE_RUN_TIME_LIMIT_S", raising=False)
+    run_dir = _fixture(workspace, declared=False)
+    res = _invoke(["budget", "--run", str(run_dir), "--format", "json"])
     assert res.exit_code == 0, res.output
-    assert res.stdout.strip() == "budget: no limit"
-    data = json.loads(CliRunner().invoke(run, ["budget", "--format", "json"]).stdout)
-    assert data["stage"] == "no_limit" and data["run_id"] is None
+    data = json.loads(res.stdout)
+    assert data["stage"] == "no_limit" and data["run_id"] == run_dir.name
+    assert _invoke(["budget", "--run", str(run_dir)]).stdout.strip() == "budget: no limit"
 
 
 def test_budget_unknown_run(workspace: Path) -> None:

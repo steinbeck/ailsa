@@ -266,7 +266,9 @@ def status_cmd(run_ref: str | None, fmt: str) -> None:
 def budget_cmd(run_ref: str | None, fmt: str) -> None:
     """Report the run's time budget: limit, elapsed, remaining, reserve, closing time, stage.
 
-    Read only.
+    Read only. Exits 1 with "no active run" when no run can be resolved: that is not the same as
+    a run without a limit (which prints "budget: no limit"). A limit exported in
+    CASE_RUN_TIME_LIMIT_S counts only for a run, because the elapsed time needs its start.
     """
     from ailsa.record.budget import format_budget_line, read_budget
     from ailsa.record.resolve import find_active_run
@@ -275,8 +277,11 @@ def budget_cmd(run_ref: str | None, fmt: str) -> None:
     if ref is None and run_ref:
         click.echo(f"ailsa: run not found: {run_ref}", err=True)
         raise SystemExit(1)
+    if ref is None:
+        click.echo("ailsa: no active run (no budget can be read)", err=True)
+        raise SystemExit(1)
     try:
-        result = read_budget(ref.run_dir if ref else None)
+        result = read_budget(ref.run_dir)
     except Exception as exc:  # noqa: BLE001 - reported honestly
         click.echo(f"ailsa: budget unreadable: {exc}", err=True)
         raise SystemExit(1) from None

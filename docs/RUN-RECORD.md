@@ -249,8 +249,9 @@ from the launcher's `run.attempt.started` event of the current attempt (counted 
 else from `CASE_RUN_TIME_LIMIT_S` (counted from `run.created`). The command reports the limit, its
 source, elapsed and remaining time, the reserve (1260 s), the closing time (720 s), the stage
 (`no_limit`, `work`, `reserve`, `closing`, `over`) and `solver_timeout_max_s` (remaining time minus
-the closing time, not below 0). It only reads. Outside a run, or without a limit, it prints
-`budget: no limit`. For a closed run the time is measured up to `run.finished`. `ailsa run status`
+the closing time, not below 0). It only reads. Without a limit it prints `budget: no limit`.
+Outside a run (no active run resolves) it exits 1 with `ailsa: no active run`; a limit in
+`CASE_RUN_TIME_LIMIT_S` is not applied then, since elapsed time needs the run's start. For a closed run the time is measured up to `run.finished`. `ailsa run status`
 shows the same line.
 
 The basis of the two constants is measured, not guessed. The closing time is the longest observed
