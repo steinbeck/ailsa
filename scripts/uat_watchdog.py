@@ -260,6 +260,8 @@ def read_snapshot(path: Path) -> dict:
         updated = datetime.fromisoformat(data["updated_at"].replace("Z", "+00:00"))
     except (KeyError, AttributeError, ValueError) as exc:
         raise Halt(f"snapshot has no usable updated_at: {exc}") from exc
+    if updated.tzinfo is None:
+        updated = updated.replace(tzinfo=timezone.utc)
 
     data["_age_seconds"] = (datetime.now(timezone.utc) - updated).total_seconds()
     return data

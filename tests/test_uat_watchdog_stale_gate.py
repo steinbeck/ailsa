@@ -203,3 +203,16 @@ class TestNaiveResetTime:
         assert reset.tzinfo is not None and reset.utcoffset() == timedelta(0)
         got = wd.abort_overshoot(s_naive, args(50.0))
         assert got == wd.abort_overshoot(s_zulu, args(50.0)) == 56.0
+
+
+class TestSnapshotTimestamp:
+    """A snapshot timestamp without an offset is read as UTC, not a crash."""
+
+    def test_naive_updated_at_is_taken_as_utc(self, wd, tmp_path):
+        import json
+
+        stamp = (datetime.now(timezone.utc) - timedelta(seconds=90)).replace(tzinfo=None)
+        path = tmp_path / "usage.json"
+        path.write_text(json.dumps({"updated_at": stamp.isoformat()}))
+        data = wd.read_snapshot(path)
+        assert 60 < data["_age_seconds"] < 300
