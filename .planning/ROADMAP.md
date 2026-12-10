@@ -821,7 +821,40 @@ Plans:
   1. The new skill, full system, has run on the evaluation sample and is compared at rank 1 and top 10 with the old configuration's results, with run-to-run variation stated.
   2. If open decision 2 includes them: the no-team and no-statistics arms have run on the same sample and their contributions are reported.
 
-**Plans**: TBD
+**Plans**: 8 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 110-01-PLAN.md — roadmap and MEAS-02 wording; report skeleton with conditions and decision rules fixed before the runs; private orders, labels, leak check, infrastructure classifier and statistics script (self-tested)
+
+**Wave 2**
+
+- [ ] 110-02-PLAN.md — pre-flight (measured commit, skill checksum, datasets, parity) and one smoke run outside the sample under the full conditions, gated and grader-checked (inline)
+
+**Wave 3**
+
+- [ ] 110-03-PLAN.md — pass 1: 25 runs, team route, 10 800 s, 50 % ceiling; infrastructure re-runs once; gate, cleanup, Ponder backup (inline)
+
+**Wave 4**
+
+- [ ] 110-04-PLAN.md — pass 2 under identical conditions, own order; same close-out (inline)
+
+**Wave 5**
+
+- [ ] 110-05-PLAN.md — grading of both passes on vitus; bar, pairs, sign tests, strata, mechanics aggregates; private per-dataset table
+
+**Wave 6**
+
+- [ ] 110-06-PLAN.md — analysis of every lost dataset and every run without a result, removed rules of Phase 109 first (private; aggregate reasons)
+
+**Wave 7**
+
+- [ ] 110-07-PLAN.md — 110-COMPARISON.md, docs/BENCHMARK.md section (aggregates only), paper-lane note
+
+**Wave 8** *(final: owner action)*
+
+- [ ] 110-08-PLAN.md — independent push-range scan; owner decision on the push
 
 #### Phase 111: Repository and hosts
 
@@ -848,5 +881,5 @@ Plans:
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
-| 110. Comparison run | 0/? | Not started | - |
+| 110. Comparison run | 0/8 | Planned | - |
 | 111. Repository and hosts | 0/? | Not started | - |
