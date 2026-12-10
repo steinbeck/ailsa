@@ -312,14 +312,17 @@ Not a rename/refactor phase; omitted. (Phase 111 later renames; this phase must 
 | A5 | `ailsa parity check` ignores documentation-only commits (inferred from the Phase 109 proof run) | Pre-pass | Parity could report a code-tree difference for docs commits; then bundle and fast-forward |
 | A6 | Wilson interval and exact sign test are accepted as "simple and honest" by the owner (same style as existing BENCHMARK.md tables) | Statistics | Report format only |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does the first interactive wake-up from the lane really refresh the snapshot?**
    - Known: the snapshot is written by claude-hud only while a statusline renders; it was fresh (08:10 local) while this session ran.
    - Unclear: behaviour of a lane that is idle between wake-ups.
    - Recommendation: in the pass plan's first wait, record `updated_at` before and after one wake-up and note it in the pass log; adapt the wake interval.
+   - RESOLVED: handled in plans 110-03 and 110-04 (first wake records `updated_at`; stale-snapshot holds are treated as holds).
 2. **Do both Sheldon checkouts matter for the team route?** 109-34 fast-forwarded two. The watchdog's `REMOTE_REPO` is `/mnt/raid_drive/chris/lucy-ng`. Recommendation: parity check passing is the criterion; no action unless it fails.
+   - RESOLVED: handled in plan 110-02 (parity check is the criterion; both checkouts bundled only if code differs).
 3. **Order of passes vs owner's quota use.** Recommendation: decide at start from the live 7-day reading (start when <= about 15 %); the plan should not fix dates.
+   - RESOLVED: handled in plans 110-03 and 110-04 (start right after the smoke run; the watchdog holds at the 50 % ceiling and resumes when the window turns over; no fixed dates).
 
 ## Environment Availability
 
