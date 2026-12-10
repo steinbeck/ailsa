@@ -75,7 +75,7 @@
 ### Comparison run (MEAS)
 
 - [ ] **MEAS-01**: The reworked skill (full system) has run on the evaluation sample and is compared at rank 1 and top 10 with the old configuration, with run-to-run variation stated.
-- [ ] **MEAS-02**: If the user decides so: no-team and no-statistics ablation arms on the same sample, with their contributions reported.
+- [ ] **MEAS-02**: If the user decides so: no-team and no-statistics ablation arms on the same sample, with their contributions reported. *(Not chosen in Phase 110: owner decision 2026-12-09, 110-CONTEXT.md D-05. Only the full system is measured; a no-team arm, and possibly a no-statistics arm, would be its own phase if the paper needs it.)*
 
 ### Repository and hosts (REPO)
 

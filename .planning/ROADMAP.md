@@ -201,8 +201,7 @@ compute host). Plan: `AILSA-Skills-Ueberarbeitungsplan.pdf` (2026-10-12), best-p
 lifted; the re-run finished 2026-09-29.
 
 **Open decisions (user, pending):** (1) paper timing — submit with the restricted configuration
-now, or wait for the Phase 110 comparison; (2) Phase 110 arms — new vs old only, or with the
-no-team and no-statistics ablations; (3) re-upload the full reference DB to figshare as a new
+now, or wait for the Phase 110 comparison; (2) Phase 110 arms: decided 2026-12-09, the full system only, no ablation arms (Phase 110 context, D-05); (3) re-upload the full reference DB to figshare as a new
 version if the public file is the outdated schema (conflicts with Phase 105's "no new upload");
 (4) fragment DB — install and use, or drop fragment search; (5) a reference DB built from free CSP5 predictions over COCONUT in
 place of the current predicted COCONUT shifts (see STATE.md) — whether it becomes a phase and where it
@@ -230,7 +229,7 @@ prose: `docs/SKILLS.md`. Inserted as Phase 105.1. Background research:
 - [x] **Phase 108.1: Licence-clean 13C shifts with shiftpred (INSERTED 2026-12-02)** — (completed 2026-12-06) ranking and prediction use shiftpred 1.2.0 (posterior order); reference DB rebuilt with shiftpred COCONUT shifts and HOSE statistics; measured on the benchmark (rank 1 +4 points); figshare version 5 and the Zenodo shift dataset published
 - [x] **Phase 108.2: Fresh COCONUT export as structure source (INSERTED 2026-12-06)** — COCONUT part of the reference DB rebuilt from a current COCONUT export (shiftpred recomputed), DB-dependent measurements redone, figshare version 6 and Zenodo shift dataset version 2.0 (completed 2026-12-07)
 - [x] **Phase 109: Rework the CASE workflow** — coordination along the route chosen in Phase 107, use of statistics/fragments per Phase 108, rules kept only with evidence (completed 2026-12-09)
-- [ ] **Phase 110: Comparison run** — new skill vs the measured old configuration on the evaluation sample (ablations per open decision 2)
+- [ ] **Phase 110: Comparison run** — the reworked skill, full system, two passes on the evaluation sample, judged against the old configuration: not worse within run-to-run noise (ablation arms not chosen, owner decision 2026-12-09)
 - [ ] **Phase 111: Repository and hosts** — GitHub repo renamed with a redirect, local folder/LaunchAgent/remotes/compute-host checkout/auto-memory moved, planning documents speak the new name, a `v11.0` release tag; then the deferred PyPI upload
 
 ### Phase Details
@@ -813,13 +812,14 @@ Plans:
 
 #### Phase 110: Comparison run
 
-**Goal**: It is known, with data, whether the reworked skill is at least as good as the measured configuration — and, if the ablation arms run, what the agent team and the statistics each contribute.
+**Goal**: It is known, with data, whether the reworked skill (full system) is good, meaning not worse than the old configuration on the evaluation sample within run-to-run noise.
 **Depends on**: Phase 109
 **Requirements**: MEAS-01, MEAS-02
 **Success Criteria** (what must be TRUE):
 
-  1. The new skill, full system, has run on the evaluation sample and is compared at rank 1 and top 10 with the old configuration's results, with run-to-run variation stated.
-  2. If open decision 2 includes them: the no-team and no-statistics arms have run on the same sample and their contributions are reported.
+  1. The new skill, full system, has run twice on the 25-dataset evaluation sample (50 runs, team route, 3-hour limit per run) and is compared per dataset at rank 1 and top 10 with the old configuration's results on the same datasets, with run-to-run variation stated from the two passes. It counts as good if it is not worse than the old configuration within run-to-run noise: at least 20 rank-1 hits in the 50 runs (a mean of at least 10 of 25, against 12 of 25 for the old configuration; noise margin 2 to 3 datasets).
+  2. Ablation arms (no team, no statistics): not chosen (owner decision 2026-12-09). Whether the paper needs them is decided after the result; they would run as their own phase.
+  3. Every dataset lost against the old result and every run without a result is analysed, the removal list of Phase 109 first; aggregate results without dataset names are in docs/BENCHMARK.md; the push of the public repository waits for the owner's yes.
 
 **Plans**: 8 plans
 
