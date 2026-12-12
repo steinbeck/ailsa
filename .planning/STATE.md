@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
 status: executing
-last_updated: "2026-12-10T08:15:02.769Z"
-last_activity: 2026-12-10
+last_updated: "2026-12-12T16:53:26.701Z"
+last_activity: 2026-12-12
 progress:
   total_phases: 13
   completed_phases: 10
   total_plans: 165
-  completed_plans: 159
+  completed_plans: 160
   percent: 77
 ---
 
@@ -25,7 +25,7 @@ See: .planning/PROJECT.md (updated 2026-07-21)
 ## Current Position
 
 Phase: 110 (Comparison run) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 
 **Hier weitermachen (2026-12-09) — Phase 109 ABGESCHLOSSEN (CASE-Ablauf überarbeitet; Verifikation bestanden, 3/3), gepusht:**
@@ -289,7 +289,7 @@ Previous status notes:
   headless named helpers briefly and the agent-driven tmux session mainly, tests the current Claude
   Code release next to 2.1.332, strict 3-of-3 criterion, stop with data if no route passes.
   (Phase 106.2 COMPLETE 2026-11-28 and pushed `e0beb5e`.)
-Last activity: 2026-12-10
+Last activity: 2026-12-12
   (0 failed / 2411 passed); benchmark-runner chain run on the public dataset passed; verification 3/3
 
 **Resume here (2026-11-28, Phase 107 discussed):** next `/gsd-plan-phase 107`; decisions D-01..D-08 in

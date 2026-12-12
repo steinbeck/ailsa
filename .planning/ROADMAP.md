@@ -834,7 +834,7 @@ Plans:
 
 **Wave 3**
 
-- [ ] 110-03-PLAN.md — pass 1: 25 runs, team route, 10 800 s, 50 % ceiling; infrastructure re-runs once; gate, cleanup, Ponder backup (inline)
+- [x] 110-03-PLAN.md — pass 1: 25 runs, team route, 10 800 s, 50 % ceiling; infrastructure re-runs once; gate, cleanup, Ponder backup (inline)
 
 **Wave 4**
 
@@ -881,5 +881,5 @@ Plans:
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
-| 110. Comparison run | 2/8 | In Progress|  |
+| 110. Comparison run | 3/8 | In Progress|  |
 | 111. Repository and hosts | 0/? | Not started | - |
