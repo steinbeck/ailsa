@@ -26,3 +26,15 @@ privately in the faulon-ng repo). Points that concern AILSA, none to be done dur
    not as a hard-coded check (owner rule 2026-11-23: tools report, agents judge).
 5. **HOSE codes.** Nothing now; at the next rebuild of the HOSE statistics check whether to adopt
    faulon-ng's canonical HOSE code. Owner decision.
+6. **Support wording (from the shiftprediction lane, 2026-12-13).** `support` is not a HOSE radius but the
+   largest radius (0–6) of shiftpred's Weisfeiler-Lehman environment keys seen at least twice in training;
+   −1 = not even the atom with its direct features was seen. Status follows from it: ok at support ≥ 3,
+   low support at 0–2, unknown environment at −1. The keys see no ring closures. Fix the text
+   `SUPPORT_SEMANTICS` in `scripts/build_shift_sdf.py` (written to schema_meta `shiftpred_support_semantics`
+   and the shift SDF) to "accurate tier: largest environment radius (WL keys, 0–6) with at least 2 training
+   environments" with the next DB / Zenodo version (reference: shiftpred `src/shiftpred/support.py`,
+   `models/accurate/support.spft`).
+7. **Training-data attribution.** The Zenodo shift dataset description already names nmrshiftdb2 and
+   NMRexp (Zenodo 17296666, CC BY 4.0) and asks reusers to attribute them. Check that the figshare
+   reference-DB description carries the same sentence (wording in shiftpred `LICENSES.md` and
+   `docs/MODEL_CARD.md`); add it with the next figshare version if missing.
