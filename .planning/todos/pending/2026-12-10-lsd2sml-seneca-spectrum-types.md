@@ -29,3 +29,18 @@ spectrum (CH only). Check with SENECA that it reads all spectra and the stated H
 faulon-ng still reads the files.
 
 Not during Phase 110 (the measured code tree is checked for changes between the passes); afterwards.
+
+## What faulon-ng relies on (its lane, 2026-12-13; loader `faulon_ng/scoring/nmr_problem.py::load_sml`)
+
+Keep these unchanged when fixing:
+- `<formula>`; atoms under `<molecule>` (namespace irrelevant) with `elementType`, `hydrogenCount`
+  (preferred; DEPT only as fallback) and `assignedCarbonShift`; atom order = slot (MULT) order.
+- Spectra are found only by the `id` attribute, not by `<type>`: `hetcor` (f1 1H, f2 13C), `hetcorlr` or
+  `ch_hetcorlr` (f1 1H, f2 13C), `hhcosy` (1H/1H), `dept90`/`dept135` (13C; phase 1 = positive, 2 = negative).
+  `carbon1d` is not read (shifts come from the atoms).
+- 1H values only key HSQC/HMBC/COSY to their carbon; each H-bearing carbon needs a unique value.
+- `<annealingschedule>` optional.
+The faulon-ng lane checked that the three SENECA fixes leave its loaded problem and H counts identical.
+For SENECA a suitable `<annealingschedule>` (modern app reads only initialAcceptanceProbability,
+maxUphillSteps, plateauSteps, asymptoticCoolingFactor) could be written too, scaled by size
+(medium-size reference: 0.8 / 600 / 6000 / 0.97 from the monochaetin example).
