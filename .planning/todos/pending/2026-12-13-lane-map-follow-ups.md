@@ -41,9 +41,14 @@ privately in the faulon-ng repo). Points that concern AILSA, none to be done dur
    hybridisation, neighbour elements, ring) instead of our HOSE statistics; our HOSE predictor
    (`predictor.py`, `--backend hose`) dropped; re-measure detection (log loss) and the benchmark.
    bond_pair_stats and faulon-ng's heteroatom table are a recorded duplication (owner of the table open).
-   Owner, 2026-12-14: agrees with AILSA's objections (switch only as its own phase after 111 with
-   re-measurement of detection and benchmark; the per-atom table must carry full atom counts, not a
-   truncated fast table). The consolidation itself is still to be decided.
+   Owner, 2026-12-14: agrees with AILSA's objections (switch only as its own phase after 111; the
+   per-atom table must carry full atom counts, not a truncated fast table). The consolidation itself is
+   still to be decided.
+   **Owner, same day: no new agent benchmark for a change like this.** "Re-measure" means offline only,
+   without agents or quota: (a) detection log loss of old vs new table over compounds with known
+   structure (as in Phase 108.2); (b) run `ailsa detect` with old and new table on the recorded peak lists
+   of the benchmark runs and compare the constraints the agents would get. Only if they change materially,
+   a small agent sample, never a full benchmark.
 7. **Training-data attribution.** The Zenodo shift dataset description already names nmrshiftdb2 and
    NMRexp (Zenodo 17296666, CC BY 4.0) and asks reusers to attribute them. Check that the figshare
    reference-DB description carries the same sentence (wording in shiftpred `LICENSES.md` and
