@@ -34,6 +34,14 @@ privately in the faulon-ng repo). Points that concern AILSA, none to be done dur
    and the shift SDF) to "accurate tier: largest environment radius (WL keys, 0–6) with at least 2 training
    environments" with the next DB / Zenodo version (reference: shiftpred `src/shiftpred/support.py`,
    `models/accurate/support.spft`).
+8. **13C consolidation proposal (faulon-ng, 2026-12-14, v2 after our fact check; private, faulon-ng
+   commit e2353ad).** shiftprediction would own a precise and a fast variant built from one central
+   COCONUT run (possibly our DB v6 run). For AILSA, as its own phase after Phase 111: ranking precise
+   (as now); detection statistics from a per-atom table of the central run (shift, sigma, status,
+   hybridisation, neighbour elements, ring) instead of our HOSE statistics; our HOSE predictor
+   (`predictor.py`, `--backend hose`) dropped; re-measure detection (log loss) and the benchmark.
+   bond_pair_stats and faulon-ng's heteroatom table are a recorded duplication (owner of the table open).
+   Owner decision.
 7. **Training-data attribution.** The Zenodo shift dataset description already names nmrshiftdb2 and
    NMRexp (Zenodo 17296666, CC BY 4.0) and asks reusers to attribute them. Check that the figshare
    reference-DB description carries the same sentence (wording in shiftpred `LICENSES.md` and
