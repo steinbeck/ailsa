@@ -17,7 +17,7 @@ truth, not the HTML. Edit `build.py`, re-run it, and the HTML/PDF regenerate.
    direct review loop between the LSD engineer and the devil's advocate, and requests to
    the NMR chemist; a diagnostic specialist on escalation
 5. **nmrXiv data source** — `ailsa fetch nmrxiv <DOI>`; where the CASE examples come from
-6. **Blind benchmark** — how the method is measured, the headline (69.1 % rank 1 on 256
+6. **Blind benchmark** — how the method is measured, the headline (71.1 % rank 1 on 256
    public datasets), the one-line restricted configuration, the size limit, and the paired
    comparison against the previous model — figures and configuration from
    `docs/BENCHMARK.md`
