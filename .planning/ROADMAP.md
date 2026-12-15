@@ -229,7 +229,7 @@ prose: `docs/SKILLS.md`. Inserted as Phase 105.1. Background research:
 - [x] **Phase 108.1: Licence-clean 13C shifts with shiftpred (INSERTED 2026-12-02)** — (completed 2026-12-06) ranking and prediction use shiftpred 1.2.0 (posterior order); reference DB rebuilt with shiftpred COCONUT shifts and HOSE statistics; measured on the benchmark (rank 1 +4 points); figshare version 5 and the Zenodo shift dataset published
 - [x] **Phase 108.2: Fresh COCONUT export as structure source (INSERTED 2026-12-06)** — COCONUT part of the reference DB rebuilt from a current COCONUT export (shiftpred recomputed), DB-dependent measurements redone, figshare version 6 and Zenodo shift dataset version 2.0 (completed 2026-12-07)
 - [x] **Phase 109: Rework the CASE workflow** — coordination along the route chosen in Phase 107, use of statistics/fragments per Phase 108, rules kept only with evidence (completed 2026-12-09)
-- [ ] **Phase 110: Comparison run** — the reworked skill, full system, two passes on the evaluation sample, judged against the old configuration: not worse within run-to-run noise (ablation arms not chosen, owner decision 2026-12-09)
+- [x] **Phase 110: Comparison run** — the reworked skill, full system, two passes on the evaluation sample, judged against the old configuration: not worse within run-to-run noise (ablation arms not chosen, owner decision 2026-12-09) (completed 2026-12-15)
 - [ ] **Phase 111: Repository and hosts** — GitHub repo renamed with a redirect, local folder/LaunchAgent/remotes/compute-host checkout/auto-memory moved, planning documents speak the new name, a `v11.0` release tag; then the deferred PyPI upload
 
 ### Phase Details
@@ -854,7 +854,7 @@ Plans:
 
 **Wave 8** *(final: owner action)*
 
-- [ ] 110-08-PLAN.md — independent push-range scan; owner decision on the push
+- [x] 110-08-PLAN.md — independent push-range scan; owner decision on the push
 
 #### Phase 111: Repository and hosts
 
@@ -881,5 +881,5 @@ Plans:
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
-| 110. Comparison run | 7/8 | In Progress|  |
+| 110. Comparison run | 8/8 | Complete   | 2026-12-15 |
 | 111. Repository and hosts | 0/? | Not started | - |
