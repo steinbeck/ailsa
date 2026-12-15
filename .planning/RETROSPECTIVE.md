@@ -289,12 +289,59 @@ output directory* is a suspect, not a source. Tracked: PROV-01.
 
 ---
 
+## Milestone: v11.0 — AILSA Rename and Skill Rebuild
+
+**Shipped:** 2026-12-15
+**Phases:** 13 (104–111, with inserts 105.1, 106.1, 106.2, 108.1, 108.2) | **Plans:** 176 | **Commits:** about 1 000 | **Span:** 2026-09-26 → 2026-12-15
+
+### What Was Built
+- The rename, everywhere it is visible and nowhere in the history: package, module and CLI `ailsa`; README, docs, deck and figshare record; GitHub `steinbeck/ailsa` with redirect; folder, auto-memory and compute-host checkout; ailsa 0.1.0 on PyPI, tags `v11.0` and `v0.1.0`
+- The frontier skill rebuilt to Anthropic's skill-authoring practice (`/ailsa:*`, `ailsa-*`, skill lint, SHA-256 guard), with the measured paper-skill states frozen as tags
+- A structured run record for every CASE run (manifest, event log, typed results, declared result), written in team, headless and slash-started runs; the old web view removed
+- A licence-clean reference DB: shiftpred 1.2.0 13C shifts and HOSE statistics over the cleaned COCONUT 2.0 December 2026 structures (figshare versions 4 to 6, Zenodo shift dataset)
+- An evaluation bench (fixed 25-dataset sample, mechanics report, parity check), an unattended team route, and a comparison run: 19 of 25 at rank 1 in each of two passes against 13 of 25 for the old configuration
+- `ailsa-lite` and the `ailsa case` commands for small open-weight models (shipped; goal not reached)
+
+### What Worked
+- **Measuring the designed system instead of trusting the published one.** The milestone was extended on 2026-10-12 because the published benchmark had run without the agent team and without statistical detection. Fixing that before the paper, rather than footnoting it, is what produced the 19-of-25 result.
+- **A pre-registered bar.** Phase 110 fixed its bar (20 of 50) before the runs and kept it after an answer-key correction, so the result could not be argued into place afterwards.
+- **Parity without waivers between the Mac and the compute host.** Every measurement started from a checked, identical environment (package freeze, LSD build, DB, skill files) instead of an assumed one.
+- **Code review after acceptance.** In 106.1 it found seven critical defects after every plan and the acceptance had passed; in 111 it found a watchdog guard that stopped wrongly after two quota aborts.
+- **Owner actions in the final wave.** Uploads, publication and pushes collected at the end of a phase instead of stopping it midway.
+
+### What Was Inefficient
+- **Scope grew from four phases to thirteen.** Each insert was justified (licence-clean shifts, fresh COCONUT, run record), but the milestone ran eleven weeks under a name that described only its first month.
+- **A night lost to waiting.** A phase stopped overnight at a figshare upload only the owner could do, although documentation and the long final check did not depend on it.
+- **Batch and process hygiene.** A Qwen blind batch died after its first item and sat unnoticed for six days; orphaned multiprocessing workers from evaluation runs ran at full CPU for a week.
+- **The GSD archive tool at the close.** `milestone.complete` cut STATE.md to a skeleton (about 900 lines of current position, open decisions and history gone) and filled MILESTONES.md with deviation-log lines as "accomplishments". Both were restored from git and written by hand.
+- **Stale shell environments.** The lane's herdr pane dated from before the PATH change of 2026-12-01, so for two weeks the lane resolved `LSD` to the old Intel 3.4.9 build unless the PATH was prefixed by hand (the parity and watchdog runs were). Found only at the close.
+
+### Patterns Established
+- **Run record as the source of truth for a run**, not the agent's narrative.
+- **Driven interactive session for unattended team runs**; headless named helpers kept as the fallback.
+- **Back up expensive research data at once** on a second host (after the Sheldon outage of 2026-12-04).
+- **Public repository discipline:** no compound identities in any tracked file; evaluation reports use labels only.
+
+### Key Lessons
+1. **Check that a benchmark measured the system as designed** before its numbers travel — here the headless runner silently formed no team and the compute host had an outdated DB.
+2. **A green acceptance is not a review.** Run the code review before declaring a phase done.
+3. **Confirm a batch moves past its first item**, and check for orphaned workers after every pool run.
+4. **Long-lived shells keep their old environment.** After changing PATH or tool installs, check `command -v` of the key tools in every running lane, not just in a new terminal.
+5. **Diff whatever a tool writes into state files before committing it.** Archive and state tools can be destructive in ways their description does not say.
+
+### Cost Observations
+- Model mix: Opus throughout (owner rule: smoke and gating runs on Opus); Opus 5 early, Opus 5.5 later
+- Notable: the comparison run (Phase 110) needed the quota ceiling raised several times (up to 95 %); a no-team arm would cost about one more weekly quota, which is why it waits until the paper needs it
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v11.0 | many | 13 | Measure the designed system (team + statistics) before publishing; pre-registered bar; parity without waivers; run record; code review after acceptance |
 | v10.1 | ~6 | 3 | Real fixtures as the correctness oracle (not mocks); raw-header citation to rule out a suspected reader defect; second consecutive honest PARTIAL close |
 | v9.0 | many | 14 | Blind UAT as the real gate; fix the runtime model, not just the skill; blind-UAT memory hygiene |
 | v7.0 | ~4 | 6 | ABANDONED — calibrate statistical metrics early before building infrastructure |
@@ -304,6 +351,7 @@ output directory* is a suspect, not a source. Tracked: PROV-01.
 
 | Milestone | Tests | Coverage | Skill Lines |
 |-----------|-------|----------|-------------|
+| v11.0 | 3599 passing (full suite on the compute host) | — | frontier skill (coordinator + 4 specialists + diagnostic) under skill lint and SHA-256 guard; lean skill `ailsa-lite` |
 | v10.1 | 1469 passing (8 skipped, 1 xfailed) | — | 5-agent team + orchestrator, byte-frozen and SHA-256-guarded |
 | v9.0 | 1081 passing | — | 4-agent team + orchestrator (repo/.claude, symlinked) |
 | v7.0 | 860 (7 skipped) | — | ~4,200 (unchanged — all code reverted) |
@@ -318,3 +366,5 @@ output directory* is a suspect, not a source. Tracked: PROV-01.
 5. A test that cannot fail is worse than no test — prove a new test fails against the unfixed code before trusting it (v10.1: three vacuous tests shipped by the phase whose must-haves they were meant to pin)
 6. Verify the provenance of any "ground truth" at the point it is first cited — v10.1's §8/§10 reference list was an agent's own handover note about an unsolved sample, which made a headline cross-check circular and put one sample's guesses into a library default (PROV-01)
 7. Verify agent self-reports rather than relaying them — executor, fixer and verifier each made a claim in v10.1 that did not survive an independent check
+8. Check that a benchmark measured the system as designed before its numbers travel — v11.0 found the published runs had no agent team and an outdated DB, and fixed it before the paper
+9. Diff what a tool writes into state files before committing — v11.0's archive tool silently cut STATE.md to a skeleton
