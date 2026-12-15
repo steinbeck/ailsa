@@ -860,7 +860,7 @@ Plans:
 
 **Goal**: Every place the project physically lives — GitHub, the local Mac folder, the compute host's checkout, the LaunchAgent and the planning documents — carries the new name, with the historical record left untouched.
 **Depends on**: Phase 110 (host paths must not move while comparison runs read from them).
-**Requirements**: REPO-01, REPO-02, REPO-03, REPO-04
+**Requirements**: REPO-01, REPO-02, REPO-03, REPO-04, PKG-01 (PyPI half)
 **Success Criteria** (what must be TRUE):
 
   1. The GitHub repository is `steinbeck/ailsa`; the old `steinbeck/lucy-ng` URL redirects; the remotes of the local clone and of the compute host's checkout point at the new name. *(GitHub rename and local remote done early on 2026-10-14 during Phase 105; the compute host's remote remains.)*
@@ -868,7 +868,52 @@ Plans:
   3. `.planning/PROJECT.md`, `STATE.md`, `ROADMAP.md`, `MEMORY.md` and the CASE identity/UAT files speak the new name; `.planning/phases/` history, `milestones/`, git history and the compute host's result directories are untouched.
   4. A release tag `v11.0` marks the first release under the new name, with a changelog entry; the deferred PyPI upload of 0.1.0 follows.
 
-**Plans**: TBD
+**Plans**: 11 plans in 11 waves (planned 2026-12-15, revised the same day: strictly one plan at a time, because all plans share one worktree and the editable install makes every source edit live; owner actions in waves 9-10, the folder move last)
+
+Plans:
+**Wave 1**
+
+- [ ] 111-01-PLAN.md — watchdog on the new compute-host checkout, `--remote-repo` fallback option, halt instead of relaunching a case a third time (test-first)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 111-02-PLAN.md — formula file found in any capitalisation by the batch check and both runners (test-first)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 111-03-PLAN.md — `lucy` command removed, project URLs added, trial build passes `twine check --strict` (test-first)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 111-04-PLAN.md — planning documents and local identity/UAT files speak the new name; REPO-04 wording per D-08; quick command extended; todo closed
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 111-05-PLAN.md — first the request to the shiftprediction lane to put shiftpred 1.2.0 on PyPI; then compute host: fresh clone at `/mnt/raid_drive/chris/ailsa`, staging branch at the SHA recorded just before the push, replayed venv, DB links, full gate (inline)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 111-06-PLAN.md — switch the compute host's run chain with written rollback, parity without waivers, DEMO1 proof run graded on vitus, private demo README updated (inline)
+
+**Wave 7** *(blocked on Wave 6's last commit)*
+
+- [ ] 111-07-PLAN.md — deck to the corrected figures and the current test count; root CHANGELOG.md, release-page text, CLAUDE.md build/changelog paths
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 111-08-PLAN.md — release commit fixed; wheel and sdist built from its export, inspected, scanned, README checked, clean install on the compute host; offline-equivalent checks instead of TestPyPI (inline)
+
+**Wave 9** *(owner action)*
+
+- [ ] 111-09-PLAN.md — independent push-range scan; one owner message (publish with tags and release page; PyPI, with a paste-ready text for the shiftprediction lane if shiftpred is not yet on PyPI); on yes: push, tags v11.0 + v0.1.0, release page, compute host onto origin/master (inline)
+
+**Wave 10** *(owner action)*
+
+- [ ] 111-10-PLAN.md — PyPI upload behind a precondition gate (shiftpred 1.2.0 on PyPI, PyPI-only install), or a recorded deferral (inline)
+
+**Wave 11** *(final: the lane moves itself)*
+
+- [ ] 111-11-PLAN.md — LaunchAgent removed, other lanes informed, memory and handover carried over, then folder rename with bridge, re-install, re-link, checks, final message prepared; phase verification, close and the orchestrator's post-steps follow in the same session (inline)
 
 ### Progress
 
@@ -882,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 0/? | Not started | - |
+| 111. Repository and hosts | 0/11 | Planned | - |

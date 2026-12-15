@@ -527,18 +527,35 @@ gh release create v0.1.0 --title "AILSA 0.1.0 (milestone v11.0)" --notes-file <r
 | A7 | `uv build` finishes in seconds; headless Chrome PDF in seconds | F5, H | Run on Sheldon / re-run |
 | A8 | The wheel-first upload catches an auth error before anything is published | F1 | Minor; a failed sdist upload after a good wheel is also recoverable (re-upload sdist only) |
 
-## Open Questions (for the owner; each stands alone)
+## Open Questions (RESOLVED)
+
+All six questions were answered by the owner or settled in CONTEXT.md after research; each answer below says where the
+plans implement it.
 
 1. **`pip install ailsa` cannot work yet because the shift-predictor package is not on PyPI.**
    Worth: the PyPI upload is the end of the phase and cannot be undone; the version number 0.1.0 can be used once. Today `pyproject.toml` demands `shiftpred==1.2.0`, and PyPI has no such package (it exists only on GitHub). Anyone running `pip install ailsa` would get an error.
    - Option A: publish shiftpred 1.2.0 on PyPI first (his own project, separate small release; name is free). Then AILSA stays as it is and `pip install ailsa` just works. Costs a second release outside this phase.
    - Option B: take shiftpred out of the required dependencies and tell users in README/INSTALLATION to install it from GitHub as a second step. Fast, nothing else to publish; `pip install ailsa` works but prediction needs the extra step until shiftpred is on PyPI.
-   - Recommendation: A if shiftpred is meant to be public anyway; otherwise B. Research can prepare either; the decision blocks only the final upload.
+   - RESOLVED: Option A, per CONTEXT.md D-16. shiftpred 1.2.0 goes on PyPI first (tag v1.2.0, unchanged), published by the
+     shiftprediction lane on request from this lane (request sent at the start of execution, plan 05; paste-ready text
+     for that lane in plan 09's owner message). This lane does not edit or upload shiftpred itself. If shiftpred 1.2.0 is
+     not resolvable from pypi.org when the PyPI plan runs, the ailsa upload is recorded as deferred with the next step,
+     not forced (plans 08 and 10).
 2. **TestPyPI token.** `~/.pypirc` holds only the real PyPI section. TestPyPI needs its own account/token (free, a few minutes). Without it the plan falls back to installing the built wheel in a clean environment on Sheldon, which checks that the package is complete but cannot show how the PyPI page and its in-page links render. Ask whether he wants to create the token.
+   - RESOLVED: no TestPyPI, per CONTEXT.md D-17. Replaced by the offline-equivalent checks (`twine check --strict`,
+     README rendering with `readme_renderer`, a check of every README link and anchor, clean-venv install of the built
+     wheel on the compute host with dependencies from the real PyPI) in plan 08. Known gap, recorded in plan 08's
+     SUMMARY: the live PyPI page itself is only seen after the real upload. The real upload still needs the owner's yes.
 3. **Global side effects on Sheldon at the switch.** To make the proof run real, `~/.local/bin/ailsa` and the skill links on Sheldon must point to the new checkout, so the old checkout is then a fallback only by re-running two commands (written into the plan). Confirm he accepts that from the moment the proof run starts, not after the demo.
+   - RESOLVED: immediate switch, per CONTEXT.md D-06. The old checkout `/mnt/raid_drive/chris/lucy-ng` stays untouched
+     as the demo fallback; the two commands to fall back are written into the plan and the demo's private README.
 4. **Handover after restart.** The `/uebergabe` note will not load automatically in the restarted lane (the hook only fires after `/clear` and `/compact`). The plan prints the first prompt to paste instead; confirm that is fine.
+   - RESOLVED: covered by plan 11. The orchestrator's post-steps after phase.complete end with a German message to
+     Christoph that carries the exact first prompt for the restarted lane.
 5. **`hatch build` in the repo CLAUDE.md** is not installed on vitus; correct the line to `uv build`? (Small; default yes.)
+   - RESOLVED: yes (default), covered by plan 07.
 6. **Release page attached to which tag?** Recommendation: `v0.1.0` (matches PyPI), title naming `v11.0`.
+   - RESOLVED: release page on `v0.1.0` with a title naming `v11.0`, covered by plan 09.
 
 ## Sources
 

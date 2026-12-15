@@ -93,6 +93,18 @@ Requirements: REPO-01, REPO-02, REPO-03, REPO-04, and the PyPI half of PKG-01.
   real PyPI upload. The folder rename (D-02) comes after these, as the lane's last action. Deleting the old compute-host
   checkout, the old auto-memory directory and the bridge symlink is not part of this phase.
 
+### Owner answers after planning (2026-12-15)
+- **D-16 (install route):** **shiftpred 1.2.0 goes on PyPI first, then ailsa 0.1.0.** `shiftpred==1.2.0` is a hard
+  dependency that is not on PyPI (installed from the git tag via `[tool.uv.sources]`); uploading ailsa before it would
+  produce a package that `pip install ailsa` cannot install. shiftpred belongs to the separate shiftprediction lane:
+  this lane asks that lane (message) to publish shiftpred 1.2.0 on PyPI; it does not edit or upload that repository
+  itself unless the owner says so. If shiftpred is not resolvable from pypi.org when the PyPI plan runs, the ailsa upload
+  is recorded as deferred (with the next step), not forced.
+- **D-17 (test instance):** **No TestPyPI.** There is no TestPyPI account or token and the owner chose not to create
+  one. D-12's TestPyPI step is replaced by the offline-equivalent checks: `twine check --strict`, README rendering with
+  `readme_renderer` (the renderer PyPI uses), a check of every README link and anchor, and a clean-venv install of the
+  built wheel on the compute host with dependencies from the real PyPI. The real upload still needs the owner's yes.
+
 ### Claude's Discretion
 - Exact wording of the release note and `CHANGELOG.md` (within D-08).
 - Renaming inside planning files (REPO-03): titles and project name in `.planning/PROJECT.md`, `STATE.md`, `ROADMAP.md`,
