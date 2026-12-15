@@ -1621,3 +1621,58 @@ def test_remote_repo_option_reaches_launch_and_parity(monkeypatch, tmp_path):
         with pytest.raises(SystemExit) as exc:
             _drive_main(mod, monkeypatch, tmp_path, "--remote-repo", bad)
         assert exc.value.code == 2
+
+
+def test_relaunch_guard_ignores_cases_a_quota_abort_never_reached(monkeypatch, tmp_path):
+    """Two abort cycles over a 6-case series with chunk 4 must not halt the series."""
+    mod = _load_watchdog()
+    logged, launched = _relaunch_setup(mod, monkeypatch, tmp_path, lambda _l: [], max_polls=9)
+    state = {"running": False, "aborted": set()}
+
+    def launch(cases, *a, **k):
+        state["running"] = list(cases)
+        launched.append(list(cases))
+
+    monkeypatch.setattr(mod, "launch", launch)
+    monkeypatch.setattr(mod, "chunk_running", lambda r: bool(state["running"]))
+    monkeypatch.setattr(mod, "abort_overshoot", lambda s, a: 40.0)
+
+    def abort_chunk(*a, **k):
+        # the quota abort hits while the first case runs; the rest never started
+        state["aborted"].add(state["running"][0])
+        state["running"] = False
+        return ""
+
+    monkeypatch.setattr(mod, "abort_chunk", abort_chunk)
+    everything = ["c1", "c2", "c3", "c4", "c5", "c6"]
+    monkeypatch.setattr(
+        mod, "pending_cases",
+        lambda *a, **k: ([c for c in everything if c not in state["aborted"]],
+                         {c: "aborted" for c in state["aborted"]}))
+    monkeypatch.setattr(sys, "argv", ["uat_watchdog.py", "--results-dir", "/r/series",
+                                      "--chunk", "4", "--case-glob", "c*",
+                                      "--snapshot", str(tmp_path / "s.json")])
+    with pytest.raises(KeyboardInterrupt):
+        mod.main()
+    assert not [m for m in logged if m.startswith("HALT")]
+    assert launched == [["c1", "c2", "c3", "c4"], ["c2", "c3", "c4", "c5"],
+                        ["c3", "c4", "c5", "c6"]]
+
+
+def test_relaunch_halt_message_states_only_the_evidence():
+    mod = _load_watchdog()
+    with pytest.raises(mod.Halt) as exc:
+        mod.halt_on_relaunch(["c1", "c1"], ["c1"])
+    text = str(exc.value)
+    assert "no result after 2 launches" in text and "summary.tsv" in text
+    assert "formula" not in text
+
+
+def test_remote_repo_rejects_trailing_newline_and_quotes_value(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    with pytest.raises(SystemExit) as exc:
+        _drive_main(mod, monkeypatch, tmp_path, "--remote-repo", "/x/ok\n")
+    assert exc.value.code == 2
+    code, logged = _drive_main(mod, monkeypatch, tmp_path, "--remote-repo", "/x/ok",
+                               "--case-glob", "terpineol")
+    assert any("cd /x/ok && source" in m for m in logged)
