@@ -93,11 +93,18 @@ CALL_TIMEOUT="${CASE_RUN_CALL_TIMEOUT:-3600}"
 DEADLINE_S="${CASE_RUN_DEADLINE_S:-9000}"
 
 CASE_NAME="$(basename "$CASE_DIR")"
-# molecular formula: accept either filename convention
+# >>> formula-file lookup
+# molecular formula: either filename convention, any capitalisation; keep the real name
 MF_FILE=""
-for f in molecular-formula.txt molecularformula.txt; do
-  [ -f "$CASE_DIR/$f" ] && { MF_FILE="$CASE_DIR/$f"; break; }
+for want in molecular-formula.txt molecularformula.txt; do
+  for entry in "$CASE_DIR"/*; do
+    [ -f "$entry" ] || continue
+    have="$(basename "$entry" | tr '[:upper:]' '[:lower:]')"
+    if [ "$have" = "$want" ]; then MF_FILE="$entry"; break; fi
+  done
+  [ -n "$MF_FILE" ] && break
 done
+# <<< formula-file lookup
 mkdir -p "$RESULTS_DIR"
 # Absolute from here on: the harness inherits AILSA_WORKSPACE but starts in another folder.
 RESULTS_DIR="$(cd "$RESULTS_DIR" && pwd)"

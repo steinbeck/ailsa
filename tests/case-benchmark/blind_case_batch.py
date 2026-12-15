@@ -68,9 +68,30 @@ def remove_batch_pid(results_root):
         pass
 
 
+# Order = precedence. The compute host compares file names exactly and datasets prepared on
+# macOS often carry ``MolecularFormula.txt``, so the lookup lists the folder instead of
+# testing fixed names.
+FORMULA_FILE_NAMES = ("molecular-formula.txt", "molecularformula.txt")
+
+
+def formula_file(cdir):
+    """Return the formula file of a dataset folder (real name, any capitalisation) or None."""
+    try:
+        entries = list(Path(cdir).iterdir())
+    except OSError:
+        return None
+    by_lower = {}
+    for entry in sorted(entries):
+        if entry.is_file():
+            by_lower.setdefault(entry.name.lower(), entry)
+    for name in FORMULA_FILE_NAMES:
+        if name in by_lower:
+            return by_lower[name]
+    return None
+
+
 def has_dataset(cdir):
-    return any((cdir / f).exists()
-               for f in ("molecular-formula.txt", "molecularformula.txt"))
+    return formula_file(cdir) is not None
 
 
 def lockout():
