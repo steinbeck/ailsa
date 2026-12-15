@@ -29,7 +29,11 @@ Phase: 111
 Plan: Not started
 Status: Milestone complete
 
-**Hier weitermachen (2026-12-15, nachmittags) — Phase 111 (Repository und Rechner): Ausführung erledigt; Phasenprüfung, Häkchen in REQUIREMENTS und ROADMAP-Abschluss folgen in derselben Sitzung:**
+**Hier weitermachen (2026-12-15, nachmittags) — Phase 111 (Repository und Rechner) ABGESCHLOSSEN (Verifikation bestanden 5/5; letzte Phase von v11.0):**
+
+- **Phase 111 abgeschlossen.** Codeprüfung danach: ein echter Fehler im neuen Wächter-Schutz (hielt nach zwei Kontingent-Abbrüchen fälschlich an), Pfadprüfung von `--remote-repo`, Formeldatei-Suche im Paket und eine zu starke Folienzeile, alle behoben und getestet (`111-REVIEW.md`, `111-REVIEW-FIX.md`). Diese Korrekturen liegen wie die Abschluss-Commits lokal; nächster Push nur mit Christophs Ja. Bewusst offen aus der Prüfung: die Formel-Suchschleife in `case.md` (Skill-Text), `scripts/example-terpineol/` schreibt `Molecular-Formula.txt`, keine Prüfung, dass die Skill-Verknüpfungen zum gewählten Checkout passen.
+- **PyPI-Seite geprüft** (Browser): alle Sprungmarken funktionieren (PyPI setzt `user-content-` davor).
+- **Nächster Schritt:** Meilenstein v11.0 abschließen mit `/gsd-complete-milestone` (Christoph tippt).
 
 - **Umgezogen:**
   - Arbeitskopie jetzt `~/Dropbox/develop/ailsa`; `~/Dropbox/develop/lucy-ng` ist eine Verknüpfung darauf (Brücke für
