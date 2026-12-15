@@ -901,7 +901,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 111-08-PLAN.md — release commit fixed; wheel and sdist built from its export, inspected, scanned, README checked, clean install on the compute host; offline-equivalent checks instead of TestPyPI (inline)
+- [x] 111-08-PLAN.md — release commit fixed; wheel and sdist built from its export, inspected, scanned, README checked, clean install on the compute host; offline-equivalent checks instead of TestPyPI (inline)
 
 **Wave 9** *(owner action)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 7/11 | In Progress|  |
+| 111. Repository and hosts | 8/11 | In Progress|  |
