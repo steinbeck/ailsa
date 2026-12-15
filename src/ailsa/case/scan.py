@@ -221,7 +221,13 @@ def _expno_key(expno: str) -> tuple[int, str]:
 
 def find_formula(dataset: Path) -> tuple[str | None, str | None]:
     """A molecular formula from a sidecar file in the dataset, if there is one."""
-    candidates = [dataset / name for name in FORMULA_FILES]
+    # Names are matched in any capitalisation (the compute hosts are case-sensitive);
+    # the first entry of FORMULA_FILES that exists wins.
+    try:
+        present = {p.name.lower(): p for p in sorted(dataset.iterdir()) if p.is_file()}
+    except OSError:
+        present = {}
+    candidates = [present[name] for name in FORMULA_FILES if name in present]
     candidates += sorted(dataset.glob("*.formula"))
     for path in candidates:
         if not path.is_file():

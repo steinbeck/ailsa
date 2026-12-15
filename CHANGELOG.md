@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format foll
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `ailsa case scan` and `ailsa run start` now find the molecular-formula sidecar file under any
+  capitalisation of its name (for example `Molecular-Formula.txt`) on case-sensitive file systems.
+
 ## [0.1.0] - 2026-12-15
 
 First release under the name AILSA (AI + LSD + Agents). Package version 0.1.0; milestone tag v11.0.
