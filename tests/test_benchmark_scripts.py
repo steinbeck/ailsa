@@ -16,7 +16,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 _KEEP = [
-    re.compile(r"/mnt/raid_drive/chris/lucy-ng"),
     re.compile(r"(?:~|\$HOME)/\.lucy\b"),
     re.compile(r"lucy-ng-derep\.db"),  # on-disk name of the shipped reference database
 ]
@@ -1516,3 +1515,109 @@ def test_generator_refuses_the_skill_folder_and_git_worktrees(tmp_path):
         gen.main(["--out-agents", str(skill / "x.json"), "--out-fence", str(tmp_path / "f")])
     with pytest.raises(SystemExit):
         gen.main(["--out-agents", str(ROOT / "x.json"), "--out-fence", str(tmp_path / "f")])
+
+
+def test_relaunch_guard_helper():
+    mod = _load_watchdog()
+    assert mod.RELAUNCH_HALT == 2
+    assert mod.halt_on_relaunch(["c1"], ["c1"]) is None
+    assert mod.halt_on_relaunch(["c1", "c1"], ["c2"]) is None
+    with pytest.raises(mod.Halt) as exc:
+        mod.halt_on_relaunch(["c1", "c2", "c1"], ["c1"])
+    text = str(exc.value)
+    assert "c1" in text and "summary.tsv" in text and "no result" in text
+
+
+def _relaunch_setup(mod, monkeypatch, tmp_path, pending_fn, max_polls=5):
+    logged: list[str] = []
+    launched: list[list[str]] = []
+    monkeypatch.setattr(mod, "log", logged.append)
+    monkeypatch.setattr(mod, "read_snapshot", lambda path: {"_age_seconds": 0})
+    monkeypatch.setattr(mod, "gate", lambda snapshot, a: (True, "ok"))
+    monkeypatch.setattr(mod, "chunk_running", lambda results_dir: False)
+    monkeypatch.setattr(mod, "results_models", lambda *a, **k: set())
+    monkeypatch.setattr(mod, "preflight", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "parity_preflight", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "launch", lambda cases, *a, **k: launched.append(list(cases)))
+
+    def pending(results_dir, data_dir=mod.REMOTE_DATA, case_glob="CASE*", ended_out=None):
+        return pending_fn(launched), {}
+
+    monkeypatch.setattr(mod, "pending_cases", pending)
+    polls: list[float] = []
+
+    def sleep(seconds):
+        polls.append(seconds)
+        if len(polls) >= max_polls:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(mod.time, "sleep", sleep)
+    return logged, launched
+
+
+def _relaunch_argv(monkeypatch, tmp_path, *extra):
+    monkeypatch.setattr(sys, "argv", ["uat_watchdog.py", "--results-dir", "/r/series",
+                                      "--chunk", "1", "--case-glob", "c*",
+                                      "--snapshot", str(tmp_path / "s.json"), *extra])
+
+
+def test_watchdog_relaunch_guard_halts_a_case_that_keeps_coming_back(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    logged, launched = _relaunch_setup(mod, monkeypatch, tmp_path, lambda _l: ["c1", "c2"])
+    _relaunch_argv(monkeypatch, tmp_path)
+    with pytest.raises(KeyboardInterrupt):
+        mod.main()
+    assert launched == [["c1"], ["c1"]]
+    halts = [m for m in logged if m.startswith("HALT")]
+    assert halts and "c1" in halts[0]
+
+
+def test_relaunch_guard_lets_a_finishing_series_run(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+
+    def pending(launched):
+        done = {c for b in launched for c in b}
+        return [c for c in ("c1", "c2") if c not in done]
+
+    logged, launched = _relaunch_setup(mod, monkeypatch, tmp_path, pending)
+    _relaunch_argv(monkeypatch, tmp_path)
+    assert mod.main() == 0
+    assert launched == [["c1"], ["c2"]]
+    assert not [m for m in logged if m.startswith("HALT")]
+
+
+def test_relaunch_guard_resets_per_watchdog_start(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    logged, launched = _relaunch_setup(mod, monkeypatch, tmp_path, lambda _l: ["c1"])
+    for _ in range(2):
+        _relaunch_argv(monkeypatch, tmp_path, "--once")
+        mod.main()
+    assert launched == [["c1"], ["c1"]]
+    assert not [m for m in logged if m.startswith("HALT")]
+
+
+def test_remote_repo_is_the_new_checkout(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    assert mod.REMOTE_REPO == "/mnt/raid_drive/chris/ailsa"
+    cmd = _launch_cmd(mod, monkeypatch)
+    assert cmd.split("would launch: ", 1)[1].startswith(
+        "cd /mnt/raid_drive/chris/ailsa && source .venv/bin/activate")
+    seen = _fake_parity(monkeypatch, mod, tmp_path, 0, {"exit_code": 0, "fail": [], "warn": []})
+    mod.parity_preflight(_parity_args())
+    pc = seen["cmd"]
+    assert pc[pc.index("--remote-ailsa") + 1] == "/mnt/raid_drive/chris/ailsa/.venv/bin/ailsa"
+
+
+def test_remote_repo_option_reaches_launch_and_parity(monkeypatch, tmp_path):
+    mod = _load_watchdog()
+    code, logged = _drive_main(mod, monkeypatch, tmp_path, "--remote-repo", "/x/other",
+                               "--case-glob", "terpineol")
+    assert any("cd /x/other &&" in m for m in logged)
+    seen = _fake_parity(monkeypatch, mod, tmp_path, 0, {"exit_code": 0, "fail": [], "warn": []})
+    mod.parity_preflight(_parity_args(remote_repo="/x/other"))
+    pc = seen["cmd"]
+    assert pc[pc.index("--remote-ailsa") + 1] == "/x/other/.venv/bin/ailsa"
+    for bad in ("relative/path", "/x;y", "/x y"):
+        with pytest.raises(SystemExit) as exc:
+            _drive_main(mod, monkeypatch, tmp_path, "--remote-repo", bad)
+        assert exc.value.code == 2
