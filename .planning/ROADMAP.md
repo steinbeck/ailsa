@@ -889,7 +889,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 111-05-PLAN.md — first the request to the shiftprediction lane to put shiftpred 1.2.0 on PyPI; then compute host: fresh clone at `/mnt/raid_drive/chris/ailsa`, staging branch at the SHA recorded just before the push, replayed venv, DB links, full gate (inline)
+- [x] 111-05-PLAN.md — first the request to the shiftprediction lane to put shiftpred 1.2.0 on PyPI; then compute host: fresh clone at `/mnt/raid_drive/chris/ailsa`, staging branch at the SHA recorded just before the push, replayed venv, DB links, full gate (inline)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 4/11 | In Progress|  |
+| 111. Repository and hosts | 5/11 | In Progress|  |
