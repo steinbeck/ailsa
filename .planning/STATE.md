@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: ready_to_plan
-last_updated: 2026-12-15T09:55:52.619Z
+status: planning
+last_updated: "2026-12-15T10:35:27.604Z"
 last_activity: 2026-12-15
 progress:
   total_phases: 13
@@ -11,7 +11,6 @@ progress:
   total_plans: 165
   completed_plans: 165
   percent: 85
-stopped_at: Phase 110 complete (8/8) — ready to discuss Phase 111
 ---
 
 # lucy-ng State
@@ -37,41 +36,54 @@ Status: Ready to plan
   Datensatz in beiden Durchgängen verloren, 6 in beiden neu gewonnen. Fehlschläge fast nur große Moleküle; in 3
   Datensätzen erzeugt LSD die Wahrheit nie. Bericht `110-COMPARISON.md`, öffentlicher Abschnitt in `docs/BENCHMARK.md`,
   Notiz an die Paper-Lane (`ailsa-paper/.planning/answers-from-lucy-ng-2026-12-15-comparison-run.md`).
+
 - **Geschlossener Benchmark angeglichen** an die korrigierte Antwortliste (7 Korrekturen, Paper Runde 21): 182/256 Rang 1
   (71,1 %), 193 Top 10; README und BENCHMARK.md.
+
 - **Christophs Entscheidungen in der Phase:** Kontingentgrenze schrittweise 50 → 60/70 (Durchgang 1) und 70/85/90/95 %
   (Durchgang 2); Maßstab trotz Korrektur bei 20 belassen; Wächter als Hintergrundprozess statt herdr-Pane (globale
   CLAUDE.md-Vorlage geändert, auf vitus und caffeine verteilt, Laptop noch nicht).
+
 - **Gepusht:** `b73cc8d0..391a2825` (34 Commits, Christophs Ja 2026-12-15). Danach lokal: Plan-08-Summary und
   Phasenabschluss.
+
 - **Läuft gerade:** nichts. Arbeitsdaten: Sheldon `/mnt/raid_drive/chris/ailsa-110/` (Durchgänge, je ~10–14 GB),
   Kopie auf Ponder (Dateizahl und Bytes gleich), private Auswertung `~/Dropbox/develop/data/nmrdata/phase110-comparison/`.
+
 - **Gruppenmeeting Mi 16.12.:** Live-Demo DEMO1, Generalprobe am 15.12. in 16 min
   richtig auf Rang 1; Blindkopie auf Sheldon `/mnt/raid_drive/chris/ailsa-demo/data/DEMO1/`; Details
   `~/Dropbox/develop/data/nmrdata/nmrxiv-demo-2026-12/README.md`. Rückfall: Bericht der Generalprobe, sonst CASE72.
+
 - **Offene Entscheidungen bei Christoph (ohne Eile, jede einzeln erklären):**
   1. *Teamvergleich fürs Paper:* Der alte Benchmark lief ohne Agententeam; ein Gutachter wird fragen, was das Team
      bringt. Ein Durchgang des neuen Skills ohne Team (Helfer nacheinander) auf derselben Stichprobe beantwortet das,
      kostet ~25 Läufe ≈ ein Wochenkontingent und zeigt nur Unterschiede ab etwa drei Datensätzen. Empfehlung: erst
      entscheiden, wenn das Paper sagt, ob es die Zahl braucht.
+
   2. *faulon-ng als zweiter Strukturgenerator:* Bei großen Molekülen erzeugt LSD die Wahrheit oft nie (3 der 5
      Verlust-Datensätze). faulon-ng bietet an, solche Fälle privat auf Draco zu rechnen (Test 10.12.: 6/10 auf Rang 1,
      je 31 min); wir geben nur Fallnummern. Empfehlung: ja, als eigene kleine Phase nach 111.
+
   3. *13C-Konsolidierung über drei Lanes:* Entwurf von faulon-ng (Version 4); AILSA würde nach 111 die
      Erkennungsstatistik aus einer gemeinsamen Atomtabelle beziehen und den eigenen HOSE-Vorhersager streichen; Messung
      nur offline (Log-Loss, Vorgabenvergleich), kein neuer Agenten-Benchmark (Christoph 14.12.). Seine Zustimmung zu
      AILSAs Bedingungen liegt vor; zur Konsolidierung selbst steht die Entscheidung aus.
+
   4. *Push der 2 Abschluss-Commits* (Plan-08-Summary, Phasenabschluss): öffentliches Repo, also nur mit Ja; am besten
      mit der nächsten Arbeit.
+
   5. *Paketrest `lucy_ng`* in Sheldons Checkout-venv lässt einen Test scheitern; `uv pip uninstall lucy-ng` dort ist
      harmlos. Empfehlung: entfernen, nur mit Ja.
+
 - **Kleine Aufgaben (Todos, nach 110 frei):** lsd2sml für SENECA (Feldliste von faulon-ng in der Todo-Datei);
   Wächter-Endlosschleife bei übersprungenem Fall und Groß-/Kleinschreibung der Formeldatei; Folien
   (`docs/infographics/`) zeigen noch 180/256 (beim Meilensteinabschluss); Phase-109-Reste (ELIM-Warnung, Aromatizität in
   34 Fragmenten); support-Beschreibung und Namensnennung in der nächsten DB-/Zenodo-Version.
+
 - **Fallstricke dieser Phase:** Hintergrund-Wächter mit `kill` (SIGTERM) beenden, SIGINT wird von nohup-Jobs ignoriert;
   Kontingentstand im Snapshot kann von fremden Sitzungen kommen (einmal 34 % statt 52 %); die Formeldatei muss auf
   Sheldon `molecularformula.txt` heißen; die Bash-Umgebung braucht `~/opt/ailsa-bin` vorn im PATH (sonst alte LSD-Kopie).
+
 - **Nächster Schritt:** Phase 111 (Repository und Rechner auf „ailsa“, v11.0-Tag, PyPI) mit `/gsd-discuss-phase 111`.
 
 **Vorheriger Stand (2026-12-09) — Phase 109 ABGESCHLOSSEN (CASE-Ablauf überarbeitet; Verifikation bestanden, 3/3), gepusht:**
@@ -1596,7 +1608,7 @@ Key v9.0 constraint (still in force): SYME and DEFF NOT are lucy-ng abstractions
 
 ## Session Continuity
 
-Last session: 2026-12-15T01:43:32.474Z
+Last session: 2026-12-15T10:35:27.594Z
 settled). Previously, 2026-10-01 — the Opus-5 re-run finished (102/102, 2026-09-29), all four
 arms regraded, final figures published in `docs/BENCHMARK.md` and the README (§ 9).
 Milestone v11.0 AILSA Rename is open (Phases 104–107, none started); the gate on Phases 106
