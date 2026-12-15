@@ -1,8 +1,9 @@
 ---
 phase: 104-package-and-cli
 verified: 2026-10-03T00:00:00Z
-status: human_needed
-score: 4/5 must-haves verified (PKG-01 pyproject half verified; PyPI-upload half deferred by recorded user decision)
+status: passed
+resolved: 2026-12-15 (the deferred PyPI-upload half of PKG-01 was done in Phase 111; ailsa 0.1.0 on PyPI, artefacts match the build; see 111-VERIFICATION.md and 104-HUMAN-UAT.md)
+score: 5/5 must-haves verified (PyPI-upload half closed 2026-12-15 in Phase 111; it was deferred by recorded user decision until then)
 overrides_applied: 0
 deferred:
   - truth: "A user can `pip install ailsa` from PyPI and get the real package (PKG-01, PyPI-upload half)"

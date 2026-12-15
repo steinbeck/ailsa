@@ -1,4 +1,26 @@
-# Project Milestones: lucy-ng
+# Project Milestones: AILSA (formerly lucy-ng)
+
+## v11.0 AILSA Rename and Skill Rebuild (Shipped: 2026-12-15)
+
+**Phases completed:** 13 phases (104-111 with inserts 105.1, 106.1, 106.2, 108.1, 108.2), 176 plans · about 1 000 commits · 2026-09-26 → 2026-12-15
+**Requirements:** 44 of 45 met; MEAS-02 (no-team and no-statistics ablation arms) deliberately not chosen (owner decision 2026-12-09, 110-CONTEXT.md D-05)
+**Release:** tags `v11.0` and `v0.1.0` (set in Phase 111 on the release commit, public); ailsa 0.1.0 on PyPI; GitHub release page v0.1.0
+**Archives:** [v11.0-ROADMAP.md](milestones/v11.0-ROADMAP.md), [v11.0-REQUIREMENTS.md](milestones/v11.0-REQUIREMENTS.md)
+
+**Delivered:** The project carries the name AILSA everywhere it is visible, and its CASE skill was rebuilt as a coordinating agent team that uses the full toolchain and was measured as designed.
+
+**Key accomplishments:**
+
+- **Renamed everywhere, history untouched:** package, module and CLI `ailsa` (104); README, docs, CLAUDE.md, deck and the figshare record under the new name, LSD and J.-M. Nuzillard credited up front (105); GitHub repository `steinbeck/ailsa` with redirect, local folder, compute-host checkout and auto-memory moved, ailsa 0.1.0 on PyPI (111).
+- **Skill rebuilt to Anthropic's skill-authoring practice:** the two measured paper-skill states frozen as tags; `/ailsa:*` commands and `ailsa-*` agents restructured with an automated skill lint (106); the CASE workflow reworked along the unattended team route chosen in 107, keeping rules only with evidence (109).
+- **Every run leaves a structured record:** manifest, event log, typed results and declared result in a workspace outside the data (106.1), written by the frontier skill in team, headless and slash-started runs; the old web view removed (106.2).
+- **Reference data current and licence-clean:** the public figshare DB brought up to date (108); COCONUT 13C shifts and HOSE statistics rebuilt with shiftpred 1.2.0, raising tool-level rank 1 from 139 to 148 of 202 runs (108.1); COCONUT 2.0 December 2026 structures, cleaned of flagged non-natural products, as structure source (figshare version 6, Zenodo shift dataset 2.0) (108.2).
+- **Measured, not assumed:** a fixed 25-dataset evaluation sample with Mac/compute-host parity check (107); the reworked full system solved 19 of 25 at rank 1 in each of two passes against 13 of 25 for the old configuration, clearing the pre-registered bar (38 of 50 against 20) (110).
+- **Lean skill for small open-weight models (105.1), concluded with a negative result:** `ailsa-lite` 0.2.1 and the `ailsa case` commands shipped with a partner guide, but Qwen3.8-27B solved 2 of 40 blind datasets (v0.1) and 0 of 3 agentic runs (0.2.1); the paper reports this.
+
+**Known deferred items at close:** 3 (see STATE.md Deferred Items).
+
+---
 
 ## v10.1 JCAMP-DX 2D Ingestion — **CLOSED PARTIAL** (2026-07-28)
 

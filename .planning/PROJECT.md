@@ -4,17 +4,23 @@
 
 ## What This Is
 
-AILSA (AI + LSD + Agents) is an AI-agent skill for Computer-Assisted Structure Elucidation (CASE) of organic natural products from NMR spectroscopy data. The AI agent is the intelligence layer -- it reasons about spectra, detects problems, and drives the elucidation process. The Python tools are thin wrappers around external libraries (nmrglue, LSD, RDKit) that give the agent access to NMR data and solvers. The skill (CLAUDE.md) encodes domain expertise and workflow strategy.
+AILSA (AI + LSD + Agents) is an AI-agent skill for Computer-Assisted Structure Elucidation (CASE) of organic natural products from NMR spectroscopy data. The AI agent is the intelligence layer -- it reasons about spectra, detects problems, and drives the elucidation process. The Python tools (the `ailsa` package and CLI, on PyPI) are thin wrappers around external libraries (nmrglue, LSD, RDKit, shiftpred) that give the agent access to NMR data and solvers. The skill, shipped as package data in `src/ailsa/skills/ailsa/` (a coordinator and a team of specialist agents; a lean variant `ailsa-lite`), encodes domain expertise and workflow strategy.
 
 ## Core Value
 
 An AI agent can autonomously determine the structure of an unknown organic compound from its NMR spectra, with a multi-agent architecture that prevents unproductive loops and keeps the elucidation on track.
 
-## Current Milestone: v11.0 AILSA Rename
+## Next Milestone Goals
 
-**Goal:** The project is renamed from the working title *lucy-ng* to **AILSA** (*AI + LSD + Agents*) everywhere it is visible — package, CLI, documentation, skill system, repository and hosts — without breaking the running benchmark or the historical record.
+Not defined yet; the next milestone starts with `/gsd-new-milestone`. Candidates the owner has on the table (STATE.md, open decisions of 2026-12-15): faulon-ng as a second structure generator for the large molecules where LSD never generates the truth (recommended), a 13C consolidation across the three related lanes, a no-team comparison arm if the paper needs it, and the publication prerequisites (sanitiser hardening, constraint-traceability check).
 
-**Target features:**
+## v11.0 AILSA Rename and Skill Rebuild — SHIPPED ✅ (2026-12-15)
+
+**Outcome:** The project is AILSA everywhere it is visible — package, CLI, docs, deck, figshare, GitHub `steinbeck/ailsa`, hosts; ailsa 0.1.0 on PyPI; tags `v11.0` and `v0.1.0` — with the historical record untouched. Extended on 2026-10-12, the milestone also rebuilt the CASE skill to Anthropic's skill-authoring practice as a coordinating agent team, gave every run a structured record, moved the reference DB to licence-clean shiftpred 13C shifts over the COCONUT 2.0 December 2026 structures, and measured the result: on a fixed 25-dataset sample the reworked full system solved 19 of 25 at rank 1 in each of two passes, against 13 of 25 for the old configuration. 44 of 45 requirements met (MEAS-02 ablation arms deliberately not chosen). The lean skill for small open-weight models (Phase 105.1) shipped but did not reach its goal (Qwen3.8-27B: 2 of 40 blind with v0.1, 0 of 3 agentic with 0.2.1); the paper reports the negative result. Archive: `milestones/v11.0-ROADMAP.md`, `milestones/v11.0-REQUIREMENTS.md`.
+
+**Original goal (2026-09-26):** The project is renamed from the working title *lucy-ng* to **AILSA** (*AI + LSD + Agents*) everywhere it is visible — package, CLI, documentation, skill system, repository and hosts — without breaking the running benchmark or the historical record.
+
+**Original target features:**
 - **Package and CLI** — PyPI package `ailsa` (name reserved 2026-09-26), Python module `ailsa` replacing `lucy_ng`, CLI `ailsa` with `lucy` kept as a deprecated alias for one release; full test suite, mypy strict and ruff green on the renamed tree. — **Done in Phase 104 (2026-10-03)**: module/project/CLI renamed, `lucy` alias warns on stderr with byte-identical stdout, legacy DB filenames still resolve, no regression vs. the pre-rename baseline, global install repaired. PyPI upload of 0.1.0 deferred by user decision until after the README rewrite (Phase 105); artifacts built and twine-verified.
 - **Documentation and outside face** — README, `docs/`, CLAUDE.md, the infographic deck and the figshare database record under the new name, LSD and Nuzillard credited up front; the database file and DOI stay as they are.
 - **Skill system** — `/ailsa:*` commands and `ailsa-*` agents replacing `/lucy-ng:*` and `lucy-*`, symlinks under `~/.claude` updated, proven by a blind CASE run on the compute host. **Gated:** only after the Opus-5 baseline re-run has finished (the blind runner on the host calls `/lucy-ng:case`; the watchdog on the Mac runs from an absolute `…/lucy-ng/scripts/` path).
@@ -102,9 +108,11 @@ An AI agent can autonomously determine the structure of an unknown organic compo
 
 ## Current State
 
-**2026-12-15: Phase 111 (repository and hosts) complete — last phase of milestone v11.0.** Working copy `~/Dropbox/develop/ailsa`, compute-host checkout `/mnt/raid_drive/chris/ailsa`, tags `v11.0` + `v0.1.0`, GitHub release page, `ailsa` 0.1.0 on PyPI (REPO-01..04, PKG-01 validated). Next: milestone close (`/gsd-complete-milestone`).
+**2026-12-15: Milestone v11.0 (AILSA Rename and Skill Rebuild) shipped and archived.** Working copy `~/Dropbox/develop/ailsa`, compute-host checkout `/mnt/raid_drive/chris/ailsa`, tags `v11.0` + `v0.1.0`, GitHub release page, `ailsa` 0.1.0 on PyPI. Between milestones; next: `/gsd-new-milestone`.
 
-**Version:** v10.1 closed PARTIAL and archived 2026-07-28 (tag `v10.1` on origin); v9.3 shipped 2026-07-12 (v9.2 2026-07-07, v9.1 2026-06-29, v9.0 2026-06-17)
+**Version:** v11.0 shipped 2026-12-15 (tags `v11.0`, `v0.1.0`); v10.1 closed PARTIAL and archived 2026-07-28 (tag `v10.1` on origin); v9.3 shipped 2026-07-12 (v9.2 2026-07-07, v9.1 2026-06-29, v9.0 2026-06-17)
+
+The sections below from here to *Architecture* are the account as of the v10.1 close and the milestone-less validation work after it; the v11.0 outcome is summarised at the top of this file.
 
 **Since the v10.1 close (2026-07-31 → present) — milestone-less validation work, 26 commits.**
 Not in any ROADMAP or phase directory by design. Full account in STATE.md
@@ -249,6 +257,22 @@ Phase 101 (JCAMP-DX Reader, JC-01..04) **COMPLETE & verified** 2026-07-23 — pu
 - JCAMP-DX reader (Phase 101): pure-Python `readers/jcamp.py` decodes 1D `.dx` → `Spectrum1D` and 2D NTUPLES DIFDUP pages → `Spectrum2D` — closing the gap where nmrglue returns `None` for 2D NTUPLES assembly — via a vendored New-BSD line decoder (`_jcampdx_decode.py`, zero nmrglue private-API), with reversed ppm axes from the verified OFFSET+SF formula (not the naive SFO divisor) cross-checked against the trusted 1D reference, a fail-loud plausibility guard, and a committed CI-runnable real fixture. The cross-check caught a real F1-anchor bug — the check earned its keep (JC-01..04) — v10.1
 - `lucy jcamp` CLI + peak-pick bridge + QC reuse (Phase 102): one `@click.command("jcamp")` discovers a directory or explicit file list, routes 2D HSQC/HMBC/COSY through the byte-unchanged Phase-99 `bridge_peak_pick()` and 1D ¹H/¹³C through a new thin `processing/jcamp_1d_bridge.py` whose payload matches `cli/pick.py::pick_1d` exactly (proven un-mocked, so the unchanged gate discovers it as trusted 1D reference), runs the byte-unchanged QC gate **exactly once** over the fully staged set, and enforces the D-07 write/quarantine boundary — proving the Phase-99 bridge+QC design generalizes to a second, entirely different upstream source. Also fixed a real Phase-101 defect (`_resolve_dim` raised for every homonuclear 2D, blocking COSY) and shipped the repo's first committed SHA-256 byte-unchanged guard for `case.md` + the 5-agent team (JCLI-01/02) — v10.1
 
+### Validated (v11.0 — AILSA Rename and Skill Rebuild)
+
+- ✓ Package and CLI `ailsa`, module `ailsa`, legacy DB filenames still resolve; ailsa 0.1.0 on PyPI (PKG-01..05) — v11.0
+- ✓ README, `docs/`, figshare record and infographic deck under the new name, LSD and J.-M. Nuzillard credited up front (DOC-01..04) — v11.0
+- ✓ The two measured paper-skill states frozen as git tags (FREEZE-01) — v11.0
+- ✓ `/ailsa:*` commands and `ailsa-*` agents, skill files restructured to Anthropic's skill-authoring practice and guarded by an automated skill lint; blind run on the compute host through the renamed skill (SKILL-01..06) — v11.0
+- ✓ Fixed ~25-dataset evaluation sample, per-run mechanics report, Mac/compute-host parity check, unattended team route decided (EVAL-01..03, TEAM-01) — v11.0
+- ✓ Full reference DB on the compute host, `detect hhb` fails honestly, fragment DB installed and used, prerequisite check, devil's-advocate checks and sanitiser as scripts (FOUND-01..06) — v11.0
+- ✓ Licence-clean 13C: ranking and prediction on shiftpred 1.2.0, COCONUT shifts and HOSE statistics rebuilt, measured gain, figshare version 5 and Zenodo dataset (SHIFT-01..05) — v11.0
+- ✓ COCONUT 2.0 December 2026 release as structure source, flagged non-natural products removed, measurements redone, figshare version 6 and Zenodo 2.0 (COCO-01..05) — v11.0
+- ✓ CASE workflow reworked along the chosen team route, statistics and fragments used as delivered, rules kept only with evidence (FLOW-01..03) — v11.0
+- ✓ Reworked full system not worse than the old configuration within run-to-run noise; in fact 19 of 25 per pass against 13 of 25 (MEAS-01) — v11.0
+- ✓ Repository `steinbeck/ailsa` with redirect, folder, auto-memory and compute-host checkout moved, release tags (REPO-01..04) — v11.0
+- ✗ MEAS-02 (no-team / no-statistics ablation arms) — not chosen by the owner (2026-12-09); its own phase if the paper needs it
+- ✗ Lean skill goal (a 20-35 B open-weight model runs AILSA end to end, Phase 105.1) — not reached; `ailsa-lite` 0.2.1 shipped, negative result reported in the paper
+
 ### Not achieved in v10.1 (tracked, not silently dropped)
 
 - [~] **JVAL-01** — real `C20H32O2-jcamp` spectra never cleared the QC gate. All six `.dx` read in one governed run with zero failures and the full 31-cell knob matrix exhausted, but the verdict is a **critical FAIL**: `quaternary_exclusion` (a ~37.9 ppm HSQC hit reproduced in *all 8* HSQC matrix cells — knob-independent, not under-tuned) and `hsqc_coverage` (69 %). Tracked: **JVAL-F2** (noise/quaternary-override recalibration), **JVAL-F3** (re-export `exp7`/wide — completes §10 coverage but does not fix `quaternary_exclusion`).
@@ -355,6 +379,14 @@ Minimum viable spectral data for v1:
 | Smoke test mode | v6.0: --smoke-test flag for 1-iteration CASE pipeline validation | Good |
 | Statistical 4J detection abandoned | v7.0: HOSE pair distance statistics produce 100% false positive rate — j5_plus dominates universally. Approach fundamentally non-viable. | Failed |
 | pyLSD for 4J handling | v7.0 post-mortem: Use constraint solver to explore 4J possibilities directly rather than statistical pre-filtering | Pending |
+| Rename lucy-ng → AILSA, history untouched | v11.0: "Lucy" named the author's PhD-era LSD competitor; the project builds on LSD, so the name had to go before publication. Living documents change, git history, phase records and result directories do not | ✓ Good — shipped 2026-12-15 |
+| Rebuild the skill and measure it as designed | v11.0 (2026-10-12): the published benchmark ran without the agent team and without statistical detection; the milestone was extended to fix and measure that before the paper | ✓ Good — 19/25 per pass against 13/25 |
+| Unattended team route: driven interactive session | v11.0 Phase 107: teammates exist only in interactive sessions; route (b) showed more peer traffic. Headless named helpers kept as fallback (shorter, half the tokens) | ✓ Good — used in Phase 110 |
+| shiftpred instead of the earlier predicted COCONUT shifts | v11.0 Phase 108.1: licence-clean, and better on AILSA's own ranking (tool-level rank 1 139 → 148 of 202) | ✓ Good |
+| COCONUT 2.0 December 2026 as structure source, cleaned | v11.0 Phase 108.2: current curated release; entries flagged as not natural products removed (organism links rejected as keep rule) | ✓ Good |
+| No ablation arms in the comparison run | v11.0 Phase 110 (owner, 2026-12-09): measure the full system only; a no-team arm would be its own phase if the paper needs it | — Pending (paper) |
+| Lean skill for open-weight models before the frontier rebuild | v11.0 Phase 105.1 (owner, 2026-10-31): give the partner lab something runnable first | ⚠️ Goal not reached — negative result reported |
+| Close v11.0 without a separate milestone audit | 2026-12-15 (owner): every phase verified individually; Phase 111 ran the full suite, parity check and a demo run | — Accepted |
 
 ## Technical State
 
@@ -413,6 +445,8 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-15 — **Phase 111 (repository and hosts) complete** (REPO-01..04, PKG-01 validated): repository, compute host and Mac folder under the name ailsa; v11.0/v0.1.0 tagged; ailsa 0.1.0 on PyPI.*
+*Last updated: 2026-12-15 after the v11.0 milestone — AILSA Rename and Skill Rebuild shipped and archived; requirements moved to Validated; v11.0 decisions added; next milestone not yet defined.*
+
+Previously: *2026-12-15 — **Phase 111 (repository and hosts) complete** (REPO-01..04, PKG-01 validated): repository, compute host and Mac folder under the name ailsa; v11.0/v0.1.0 tagged; ailsa 0.1.0 on PyPI.*
 
 Previously: *2026-07-25 — **Phase 102 (CLI + Peak-Pick Bridge + QC Reuse, JCLI-01/02) COMPLETE & verified** (4/4 must-haves). Shipped `lucy jcamp` (read → pick → QC → write in one command, dir or explicit file list, `--format json`, `--out` override) reusing the byte-unchanged Phase-99 `bridge_peak_pick` + QC gate, plus a new thin 1D bridge (`processing/jcamp_1d_bridge.py`) whose payload matches `cli/pick.py::pick_1d` exactly so the unchanged gate finds it as trusted 1D reference (proven with a real, un-mocked `QcReferenceData.resolve()` run). Fixed a real Phase-101 reader defect — `_resolve_dim` raised `ValueError` for every homonuclear 2D experiment, blocking COSY (a required experiment), not just NOESY — via a narrowed positional fallback proven on the heteronuclear HSQC fixture, fail-loud default preserved. Committed trimmed COSY/HMBC/NOESY fixtures so directory mode is fixture-covered, not mock-covered. First committed SHA-256 byte-unchanged guard for `case.md` + the 5 `lucy-*.md` agent files. Code review found 1 Critical (stale staging/consumable state survived re-runs, silently defeating the D-07 write boundary — a PASS run's output kept advertising `qc_verdict: PASS` after a later FAIL); fixed with regression tests for both proven scenarios. Observed fixture verdict is FAIL for an honest, stated reason (16 trimmed F1 rows cannot reach the 0.8 `hsqc_coverage` floor) — recorded as observed, not spun as success. Edited-HSQC sign proven on real fixture data (115 cross-peaks, 70 CH_or_CH3 / 45 CH2, zero ambiguous). Full suite 1457 passed, mypy/ruff at pre-existing baseline, byte-frozen paths unchanged by diff. Next: Phase 103 (End-to-End Validation, JVAL-01/02) — the real 2048×2048 dataset, green §8 verdict and CASE convergence live there (D-05), deliberately not claimed here.*

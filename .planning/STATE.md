@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: milestone_complete
-last_updated: 2026-12-15T13:39:32.733Z
-last_activity: 2026-12-15 -- Phase 111 execution started
+status: milestone_archived
+last_updated: 2026-12-15T16:30:00.000Z
+last_activity: 2026-12-15 -- Milestone v11.0 completed and archived
 progress:
   total_phases: 13
-  completed_phases: 11
+  completed_phases: 13
   total_plans: 176
   completed_plans: 176
-  percent: 85
-stopped_at: Milestone complete (Phase 111 was final phase)
+  percent: 100
+stopped_at: Milestone v11.0 archived; next /gsd-new-milestone
 ---
 
 # AILSA State
@@ -21,15 +21,44 @@ stopped_at: Milestone complete (Phase 111 was final phase)
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Milestone complete
+**Current focus:** Planning the next milestone (`/gsd-new-milestone`)
 
 ## Current Position
 
-Phase: 111
-Plan: Not started
-Status: Milestone complete
+Phase: none (between milestones)
+Plan: none
+Status: Milestone v11.0 archived 2026-12-15
 
-**Hier weitermachen (2026-12-15, nachmittags) — Phase 111 (Repository und Rechner) ABGESCHLOSSEN (Verifikation bestanden 5/5; letzte Phase von v11.0):**
+**Hier weitermachen (2026-12-15, abends) — Meilenstein v11.0 ABGESCHLOSSEN und archiviert:**
+
+- **Archiviert:** `milestones/v11.0-ROADMAP.md` und `milestones/v11.0-REQUIREMENTS.md`, Eintrag oben in
+  `MILESTONES.md`; ROADMAP.md auf eine aufklappbare Liste plus Ergebnis gekürzt; REQUIREMENTS.md entfernt (der
+  nächste Meilenstein legt eine neue an). 44 von 45 Anforderungen erfüllt, MEAS-02 bewusst nicht gewählt.
+- **Entscheidungen beim Abschluss (Christoph, 15.12.):** ohne eigene Gesamtprüfung abgeschlossen (jede Phase
+  einzeln verifiziert; Phase 111 mit voller Testsuite, Gleichstand vitus–Sheldon und Demo-Lauf); Phase 105.1
+  (schlanker Skill für offene Modelle) als beendet mit Negativergebnis archiviert; drei Merkzettel in den nächsten
+  Meilenstein übernommen (siehe Deferred Items).
+- **Phase 104 nachgetragen:** der damals zurückgestellte PyPI-Upload ist in `104-HUMAN-UAT.md` und
+  `104-VERIFICATION.md` als erledigt eingetragen (ailsa 0.1.0 seit 15.12. auf PyPI).
+- **Tag `v11.0` nicht neu gesetzt:** er steht seit Phase 111 öffentlich auf dem Release-Commit und bleibt dort.
+- **Werkzeug-Falle:** `gsd-sdk query milestone.complete` hat STATE.md auf ein Gerüst gekürzt (alle
+  ~900 Zeilen unter Current Position gelöscht) und in `MILESTONES.md` wahllos Abweichungsprotokolle als Ergebnisse
+  eingetragen. Beides wurde aus git wiederhergestellt und von Hand geschrieben. Beim nächsten Abschluss das
+  Werkzeug nur für die Archivkopien nutzen und STATE.md/MILESTONES.md danach prüfen.
+- **Lane-Umgebung (15.12.):** Lane in frischer Shell neu gestartet; die herdr-Shell vom 30.11. hatte noch den alten
+  PATH (Intel-LSD 3.4.9 vorn, `~/opt/ailsa-bin` fehlte). Das PATH-Voranstellen ist in dieser Lane nicht mehr
+  nötig. Miniconda-`ailsa` zeigt jetzt auf den neuen Ordner (fiele sonst mit der `lucy-ng`-Verknüpfung aus);
+  `~/.zsh_history` gehörte root und liegt als `~/.zsh_history.root-2024-03` beiseite. Die faulon-ng- und die
+  shiftprediction-Lane laufen noch in Shells vom 30.11. (alter PATH).
+- **Push:** alle Commits seit dem Push vom 15.12. (Abschluss Phase 111, Prüfkorrekturen, dieser Abschluss) liegen
+  lokal; öffentliches Repo, also nur mit Christophs Ja.
+- **Nächster Schritt:** neuer Meilenstein mit `/gsd-new-milestone` (Christoph tippt). Kandidaten aus den offenen
+  Entscheidungen im Block darunter: faulon-ng als zweiter Strukturgenerator (Empfehlung), 13C-Konsolidierung,
+  Teamvergleich fürs Paper.
+- Die offenen Entscheidungen, kleinen Aufgaben und Fallstricke im Block darunter gelten weiter; nur dessen Punkt
+  „Meilenstein abschließen“ ist erledigt.
+
+**Vorher (2026-12-15, nachmittags) — Phase 111 (Repository und Rechner) ABGESCHLOSSEN (Verifikation bestanden 5/5; letzte Phase von v11.0):**
 
 - **Phase 111 abgeschlossen.** Codeprüfung danach: ein echter Fehler im neuen Wächter-Schutz (hielt nach zwei Kontingent-Abbrüchen fälschlich an), Pfadprüfung von `--remote-repo`, Formeldatei-Suche im Paket und eine zu starke Folienzeile, alle behoben und getestet (`111-REVIEW.md`, `111-REVIEW-FIX.md`). Diese Korrekturen liegen wie die Abschluss-Commits lokal; nächster Push nur mit Christophs Ja. Bewusst offen aus der Prüfung: die Formel-Suchschleife in `case.md` (Skill-Text), `scripts/example-terpineol/` schreibt `Molecular-Formula.txt`, keine Prüfung, dass die Skill-Verknüpfungen zum gewählten Checkout passen.
 - **PyPI-Seite geprüft** (Browser): alle Sprungmarken funktionieren (PyPI setzt `user-content-` davor).
@@ -976,6 +1005,16 @@ arms, figshare re-upload, fragment DB — see ROADMAP.md v11.0.
 
 ## Deferred Items
 
+Items acknowledged and deferred at **v11.0 AILSA Rename and Skill Rebuild milestone close on 2026-12-15** (owner decision; carried into the next milestone):
+
+| Category | Item | Status | Note |
+|----------|------|--------|------|
+| todo | 2026-06-25-case4-azulene-regiochemistry-enumeration-gap | carried (from v9.1) | CASE-solver backlog, still open. |
+| todo | 2026-12-10-lsd2sml-seneca-spectrum-types | carried | Spectrum types in the LSD-to-SENECA converter, reported by the faulon-ng lane. |
+| todo | 2026-12-13-lane-map-follow-ups | carried | Follow-ups from the cross-lane map of 2026-12-13. |
+| quick_task | 261006-iob, 261013-knr | complete (audit false positive) | Both have a SUMMARY with `status: complete` and are in the quick-task table; the open-artifact audit reports them as "missing". |
+| verification | Phase 104 PyPI-upload half (104-HUMAN-UAT, 104-VERIFICATION) | resolved 2026-12-15 | Upload done in Phase 111; both files updated. |
+
 Items acknowledged and deferred at **v10.1 JCAMP-DX 2D Ingestion milestone close (PARTIAL) on 2026-07-28**:
 
 | Category | Item | Status | Note |
@@ -1482,6 +1521,8 @@ file on a host where several people have root; a technical account is being cons
 | v9.2 CASE Web-View | 90-92 | 2026-07-07 |
 | v9.3 CASE Web-View Stage 2 | 93-96 | 2026-07-12 |
 | v10.0 Automatic NUS 2D Reconstruction | 97-100 | PARTIAL 2026-07-20 (PORT shipped; VAL blocked, RECON-F1 tracked) |
+| v10.1 JCAMP-DX 2D Ingestion | 101-103 | PARTIAL 2026-07-28 (reader shipped; real-data validation not achieved) |
+| v11.0 AILSA Rename and Skill Rebuild | 104-111 | 2026-12-15 |
 
 ## Performance Metrics
 
