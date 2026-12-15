@@ -905,7 +905,7 @@ Plans:
 
 **Wave 9** *(owner action)*
 
-- [ ] 111-09-PLAN.md — independent push-range scan; one owner message (publish with tags and release page; PyPI, with a paste-ready text for the shiftprediction lane if shiftpred is not yet on PyPI); on yes: push, tags v11.0 + v0.1.0, release page, compute host onto origin/master (inline)
+- [x] 111-09-PLAN.md — independent push-range scan; one owner message (publish with tags and release page; PyPI, with a paste-ready text for the shiftprediction lane if shiftpred is not yet on PyPI); on yes: push, tags v11.0 + v0.1.0, release page, compute host onto origin/master (inline)
 
 **Wave 10** *(owner action)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 8/11 | In Progress|  |
+| 111. Repository and hosts | 9/11 | In Progress|  |
