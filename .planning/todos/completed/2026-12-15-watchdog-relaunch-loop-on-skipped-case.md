@@ -23,3 +23,5 @@ used, but the batch never moved on.
 - `has_dataset` accepts the formula file name case-insensitively (or the dataset preparation step always
   writes the lowercase name). Note: datasets prepared on macOS (case-insensitive) easily carry
   `MolecularFormula.txt` — e.g. the three no-13C reference problems from 2026-12-10.
+
+Closed 2026-12-15: both halves fixed in c10e853f (watchdog, new checkout path and relaunch guard) and 602f94c5 (case-insensitive formula file lookup); the proof run of plan 06 exercises the fix on the compute host.

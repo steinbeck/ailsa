@@ -82,7 +82,7 @@
 - [ ] **REPO-01**: The GitHub repository is `steinbeck/ailsa`; the old URL redirects; the remotes of the local clone and of the compute host's checkout point at the new name.
 - [ ] **REPO-02**: The local working copy lives at `~/Dropbox/develop/ailsa`; the auto-memory directory is moved with it so the next session starts with its memory; every absolute path on the Mac (LaunchAgent, symlinks, scripts) is updated.
 - [ ] **REPO-03**: `.planning/PROJECT.md`, `STATE.md`, `ROADMAP.md`, `MEMORY.md` and the CASE identity/UAT files speak the new name; `.planning/phases/` history, `milestones/`, git history and the compute host's result directories are untouched.
-- [ ] **REPO-04**: A release tag `v11.0` marks the first release under the new name, with a changelog entry explaining the rename.
+- [ ] **REPO-04**: A release tag `v11.0` marks the first release under the new name, with a changelog entry marking it as the first release under the name AILSA (Phase 111 D-08: no outward-facing text explains the old name).
 
 ## Future Requirements
 

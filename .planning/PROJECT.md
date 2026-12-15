@@ -1,10 +1,10 @@
-# lucy-ng
+# AILSA
 
 **AI-agent powered Computer-Assisted Structure Elucidation for organic natural products**
 
 ## What This Is
 
-Lucy-ng is an AI-agent skill for Computer-Assisted Structure Elucidation (CASE) of organic natural products from NMR spectroscopy data. The AI agent is the intelligence layer -- it reasons about spectra, detects problems, and drives the elucidation process. The Python tools are thin wrappers around external libraries (nmrglue, LSD, RDKit) that give the agent access to NMR data and solvers. The skill (CLAUDE.md) encodes domain expertise and workflow strategy.
+AILSA (AI + LSD + Agents) is an AI-agent skill for Computer-Assisted Structure Elucidation (CASE) of organic natural products from NMR spectroscopy data. The AI agent is the intelligence layer -- it reasons about spectra, detects problems, and drives the elucidation process. The Python tools are thin wrappers around external libraries (nmrglue, LSD, RDKit) that give the agent access to NMR data and solvers. The skill (CLAUDE.md) encodes domain expertise and workflow strategy.
 
 ## Core Value
 
@@ -134,9 +134,9 @@ Phase 102 (CLI + Peak-Pick Bridge + QC Reuse, JCLI-01/02) **COMPLETE & verified*
 Phase 101 (JCAMP-DX Reader, JC-01..04) **COMPLETE & verified** 2026-07-23 — pure-Python `readers/jcamp.py` decodes 1D→`Spectrum1D` and 2D NTUPLES DIFDUP pages→`Spectrum2D` (closing nmrglue's `None` gap) via a vendored New-BSD line decoder (`_jcampdx_decode.py`, zero nmrglue-private-API), with verified reversed ppm axes (OFFSET+SF formula) cross-checked against the trusted 1D reference — a check that caught a real F1-anchor bug. CI-runnable committed real fixture; full suite 1408 passed. Next: Phase 103 (End-to-End Validation on `C20H32O2-jcamp`) — driving the real, uncommitted 2048×2048 dataset to a green §8 verdict and CASE convergence is explicitly Phase-103/JVAL work, deliberately not claimed by Phase 102 (D-05).
 
 **What shipped in v9.3 (CASE Web-View Stage 2, phases 93–96):** The read-only dashboard grew into a full spectral-inspection suite — a persistent 4-tab bar (Run Log / 1D / 2D Spectra / Tables) over a markdown-rendered run log (hand-rolled XSS-safe DOM renderer), data tables (¹³C signals, HSQC/HMBC/COSY correlations with HMBC flag colours, LSD constraint inventory), and **real rendered 1D + 2D NMR spectra with the picked peaks overlaid** (reversed ppm axes; HMBC flag-coloured markers; COSY diagonal). New `tables.py` + `spectra.py` routers; `.run_manifest.json` raw-Bruker-path wiring; matplotlib in the `[webview]` extra (OO-API/lazy, WV-08, base CLI dependency-free); 2D block-max decimation + MAD contour levels + mtime PNG cache. Validation-only across CASE1–9 (no new milestone UAT).
-**Codebase:** Python package (`src/lucy_ng/`) + `src/lucy_ng/webview/` (optional `[webview]` extra), test suite **1482 tests** collected (2026-08-25; 1468 at the Phase-103 close, 1174 at v9.2 close)
-**Database:** SQLite with 928K compounds, 7.9M HOSE statistics + fragment library (2.4M SSCs)
-**Agent definitions:** 4-agent CASE team + case.md orchestrator (in `repo/.claude/`, symlinked into `~/.claude`)
+**Codebase:** Python package `src/ailsa/` with the `ailsa` CLI; no web view any more (removed in v11.0)
+**Database:** SQLite with 1,113,527 compounds and 7,971,325 HOSE statistics (see CLAUDE.md, Database Reference)
+**Agent definitions:** the frontier skill in `src/ailsa/skills/ailsa/` (lean variant `src/ailsa/skills/ailsa-lite/`), installed with `ailsa skill install ailsa --target claude --link`; the `/ailsa:case` coordinator plus four specialist agents, and the diagnostic agent on escalation only
 **New CLI (v9.1):** `lucy identify` (structure→identity gate); `lucy pick hsqc` now reports `multiplicity_edited`; `lucy lsd rank` unified onto the shared 13C predictor.
 
 **What shipped in v9.2 (CASE Web-View, phases 90–92):** A read-only web dashboard that makes a CASE run observable live and after the fact — `lucy webview serve/stop/status` (FastAPI, optional `lucy-ng[webview]` extra; core CLI stays dependency-free), four JSON/SVG endpoints with graceful degradation (missing/partial files → HTTP 200, never 500), RDKit SVG depictions, and a single-file vanilla-JS dashboard (3 s polling, no build step). The `case.md` orchestrator auto-launches the dashboard at run-start and reports the URL; the detached server (`start_new_session=True`) outlives the team. Live-validated on a CASE1 run (ibuprofen, Rank 1 MAE 0.25). Stage 2 (formatted log + spectra tabs + data tables) deferred to v9.3.
