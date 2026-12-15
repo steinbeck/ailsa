@@ -45,8 +45,14 @@ dependencies = [
 
 [project.scripts]
 ailsa = "ailsa.cli:cli"
-lucy = "ailsa.cli:lucy_deprecated"
 ailsa-hook = "ailsa.record.hook:main"
+
+[project.urls]
+Homepage = "https://github.com/steinbeck/ailsa"
+Repository = "https://github.com/steinbeck/ailsa"
+Issues = "https://github.com/steinbeck/ailsa/issues"
+Documentation = "https://github.com/steinbeck/ailsa/tree/master/docs"
+Changelog = "https://github.com/steinbeck/ailsa/blob/master/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = [
