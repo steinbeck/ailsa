@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: AILSA Rename
-status: verifying
-last_updated: "2026-12-15T09:54:49.610Z"
+status: ready_to_plan
+last_updated: 2026-12-15T09:55:52.619Z
 last_activity: 2026-12-15
 progress:
   total_phases: 13
@@ -11,6 +11,7 @@ progress:
   total_plans: 165
   completed_plans: 165
   percent: 85
+stopped_at: Phase 110 complete (8/8) — ready to discuss Phase 111
 ---
 
 # lucy-ng State
@@ -20,15 +21,45 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-21)
 
 **Core value:** AI agent autonomously determines compound structures from NMR, with a multi-agent team that uses the intended solver pipeline — not a manual bypass
-**Current focus:** Phase 110 — Comparison run
+**Current focus:** Phase 111 — repository and hosts
 
 ## Current Position
 
-Phase: 110 (Comparison run) — EXECUTING
-Plan: 8 of 8
-Status: Phase complete — ready for verification
+Phase: 111
+Plan: Not started
+Status: Ready to plan
 
-**Hier weitermachen (2026-12-09) — Phase 109 ABGESCHLOSSEN (CASE-Ablauf überarbeitet; Verifikation bestanden, 3/3), gepusht:**
+**Hier weitermachen (2026-12-15) — Phase 110 ABGESCHLOSSEN (Vergleichslauf; Verifikation bestanden 6/6), gepusht:**
+
+- **Ergebnis:** Überarbeiteter Skill 0.3.2, volles System, zweimal über die 25er-Stichprobe (Team-Route, Opus 5.5,
+  3 h je Lauf): 19 und 19 von 25 auf Rang 1 (Top 10 ebenso), alter Benchmark auf derselben Stichprobe 13 (korrigierte
+  Antwortliste; vorher 12). Maßstab ≥ 20 von 50 → 38, klar erreicht. Übereinstimmung der Durchgänge 23/25. Kein
+  Datensatz in beiden Durchgängen verloren, 6 in beiden neu gewonnen. Fehlschläge fast nur große Moleküle; in 3
+  Datensätzen erzeugt LSD die Wahrheit nie. Bericht `110-COMPARISON.md`, öffentlicher Abschnitt in `docs/BENCHMARK.md`,
+  Notiz an die Paper-Lane (`ailsa-paper/.planning/answers-from-lucy-ng-2026-12-15-comparison-run.md`).
+- **Geschlossener Benchmark angeglichen** an die korrigierte Antwortliste (7 Korrekturen, Paper Runde 21): 182/256 Rang 1
+  (71,1 %), 193 Top 10; README und BENCHMARK.md.
+- **Christophs Entscheidungen in der Phase:** Kontingentgrenze schrittweise 50 → 60/70 (Durchgang 1) und 70/85/90/95 %
+  (Durchgang 2); Maßstab trotz Korrektur bei 20 belassen; Wächter als Hintergrundprozess statt herdr-Pane (globale
+  CLAUDE.md-Vorlage geändert, auf vitus und caffeine verteilt, Laptop noch nicht).
+- **Gepusht:** `b73cc8d0..391a2825` (34 Commits, Christophs Ja 2026-12-15). Danach lokal: Plan-08-Summary und
+  Phasenabschluss.
+- **Läuft gerade:** nichts. Arbeitsdaten: Sheldon `/mnt/raid_drive/chris/ailsa-110/` (Durchgänge, je ~10–14 GB),
+  Kopie auf Ponder (Dateizahl und Bytes gleich), private Auswertung `~/Dropbox/develop/data/nmrdata/phase110-comparison/`.
+- **Gruppenmeeting Mi 16.12.:** Live-Demo DEMO1, Generalprobe am 15.12. in 16 min
+  richtig auf Rang 1; Blindkopie auf Sheldon `/mnt/raid_drive/chris/ailsa-demo/data/DEMO1/`; Details
+  `~/Dropbox/develop/data/nmrdata/nmrxiv-demo-2026-12/README.md`. Rückfall: Bericht der Generalprobe, sonst CASE72.
+- **Offen, nach Christophs Entscheidung (Todos):** Vergleich ohne Team fürs Paper (eigene Phase, ~25 Läufe); faulon-ng als
+  zweiter Generator für große Moleküle; 13C-Konsolidierung über drei Lanes (AILSA misst eine Umstellung nur offline);
+  lsd2sml für SENECA; Wächter-Endlosschleife bei übersprungenem Fall und Groß-/Kleinschreibung der Formeldatei;
+  Folien (`docs/infographics/`) zeigen noch 180/256; Phase-109-Reste (ELIM-Warnung, Aromatizität in 34 Fragmenten).
+  Weiter offen: Paketrest `lucy_ng` in Sheldons Checkout-venv (Empfehlung: entfernen, nur mit Ja).
+- **Fallstricke dieser Phase:** Hintergrund-Wächter mit `kill` (SIGTERM) beenden, SIGINT wird von nohup-Jobs ignoriert;
+  Kontingentstand im Snapshot kann von fremden Sitzungen kommen (einmal 34 % statt 52 %); die Formeldatei muss auf
+  Sheldon `molecularformula.txt` heißen; die Bash-Umgebung braucht `~/opt/ailsa-bin` vorn im PATH (sonst alte LSD-Kopie).
+- **Nächster Schritt:** Phase 111 (Repository und Rechner auf „ailsa“, v11.0-Tag, PyPI) mit `/gsd-discuss-phase 111`.
+
+**Vorheriger Stand (2026-12-09) — Phase 109 ABGESCHLOSSEN (CASE-Ablauf überarbeitet; Verifikation bestanden, 3/3), gepusht:**
 
 - **Erreicht:** Skill 0.3.2. Team über benannte Agenten-Aufrufe, zwei direkte Wege (LSD-Ingenieur ↔ Advocatus
   Diaboli, beide → NMR-Chemiker), Koordinator spricht man als `main` an. Drei harte Sperren im CLI (Löser nur nach
@@ -1366,7 +1397,7 @@ file on a host where several people have root; a technical account is being cons
 
 **Velocity:**
 
-- Total plans completed: 349 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
+- Total plans completed: 357 across 13 milestones (11 shipped + 1 abandoned + 1 partial) at v10.0 pause
   - v9.2: 3 phases (90-92), 10 plans, shipped 2026-07-07; tests: 1174 passing at close
   - v9.1: 4 phases (86-89), 9 plans, shipped 2026-06-29; tests: 1131 passing at close
   - v9.3: 4 phases (93-96), 16 plans, shipped 2026-07-12 (~107 commits, +16,988/-287 lines)

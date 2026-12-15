@@ -881,5 +881,5 @@ Plans:
 | 107. Evaluation bench and team-mode spike | 10/10 | Complete    | 2026-11-29 |
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
-| 110. Comparison run | 8/8 | Complete   | 2026-12-15 |
+| 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
 | 111. Repository and hosts | 0/? | Not started | - |
