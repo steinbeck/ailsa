@@ -885,7 +885,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 111-04-PLAN.md — planning documents and local identity/UAT files speak the new name; REPO-04 wording per D-08; quick command extended; todo closed
+- [x] 111-04-PLAN.md — planning documents and local identity/UAT files speak the new name; REPO-04 wording per D-08; quick command extended; todo closed
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 3/11 | In Progress|  |
+| 111. Repository and hosts | 4/11 | In Progress|  |
