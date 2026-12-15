@@ -8,7 +8,7 @@
 
 ### Package and CLI (PKG)
 
-- [ ] **PKG-01**: A user can `pip install ailsa` from PyPI and get the real package (replacing the 0.0.1 name-reservation placeholder), with `pyproject.toml` naming the project `ailsa`. *(pyproject half done in 104-02/05; PyPI upload deferred by user decision 2026-10-03 until after the documentation phase so the PyPI page shows the rewritten README; moved 2026-10-06 to after the repository rename (now Phase 111) so every command and link in the frozen README works (105-CONTEXT.md D-05) — artifacts built and twine-verified in 104-06)*
+- [x] **PKG-01**: A user can `pip install ailsa` from PyPI and get the real package (replacing the 0.0.1 name-reservation placeholder), with `pyproject.toml` naming the project `ailsa`. *(pyproject half done in 104-02/05; PyPI upload deferred by user decision 2026-10-03 until after the documentation phase so the PyPI page shows the rewritten README; moved 2026-10-06 to after the repository rename (now Phase 111) so every command and link in the frozen README works (105-CONTEXT.md D-05) — artifacts built and twine-verified in 104-06; uploaded 2026-12-15 in Phase 111 after shiftpred 1.2.0 reached PyPI)*
 - [x] **PKG-02**: A developer imports everything from the Python module `ailsa`; no `lucy_ng` module or import remains in `src/`, `tests/` or `scripts/`.
 - [x] **PKG-03**: A user runs every subcommand as `ailsa …`; `lucy …` still works for one release and prints a one-line deprecation hint pointing to `ailsa`.
 - [x] **PKG-04**: The full test suite passes on the renamed tree with the same pass count as before (1345 passed / 74 environment failures), and `mypy --strict` and `ruff` report no new findings.
@@ -79,10 +79,10 @@
 
 ### Repository and hosts (REPO)
 
-- [ ] **REPO-01**: The GitHub repository is `steinbeck/ailsa`; the old URL redirects; the remotes of the local clone and of the compute host's checkout point at the new name.
-- [ ] **REPO-02**: The local working copy lives at `~/Dropbox/develop/ailsa`; the auto-memory directory is moved with it so the next session starts with its memory; every absolute path on the Mac (LaunchAgent, symlinks, scripts) is updated.
-- [ ] **REPO-03**: `.planning/PROJECT.md`, `STATE.md`, `ROADMAP.md`, `MEMORY.md` and the CASE identity/UAT files speak the new name; `.planning/phases/` history, `milestones/`, git history and the compute host's result directories are untouched.
-- [ ] **REPO-04**: A release tag `v11.0` marks the first release under the new name, with a changelog entry marking it as the first release under the name AILSA (Phase 111 D-08: no outward-facing text explains the old name).
+- [x] **REPO-01**: The GitHub repository is `steinbeck/ailsa`; the old URL redirects; the remotes of the local clone and of the compute host's checkout point at the new name.
+- [x] **REPO-02**: The local working copy lives at `~/Dropbox/develop/ailsa`; the auto-memory directory is moved with it so the next session starts with its memory; every absolute path on the Mac (LaunchAgent, symlinks, scripts) is updated.
+- [x] **REPO-03**: `.planning/PROJECT.md`, `STATE.md`, `ROADMAP.md`, `MEMORY.md` and the CASE identity/UAT files speak the new name; `.planning/phases/` history, `milestones/`, git history and the compute host's result directories are untouched.
+- [x] **REPO-04**: A release tag `v11.0` marks the first release under the new name, with a changelog entry marking it as the first release under the name AILSA (Phase 111 D-08: no outward-facing text explains the old name).
 
 ## Future Requirements
 
