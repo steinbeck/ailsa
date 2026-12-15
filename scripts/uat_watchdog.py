@@ -48,7 +48,7 @@ SNAPSHOT = Path.home() / ".claude" / "usage-snapshot.json"
 BENCH_HOST = "sheldon"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", BENCH_HOST]
 
-REMOTE_REPO = "/mnt/raid_drive/chris/lucy-ng"
+REMOTE_REPO = "/mnt/raid_drive/chris/ailsa"
 REMOTE_DATA = "/mnt/raid_drive/chris/case-data"
 REMOTE_HARNESS = "tests/case-benchmark/blind_case_batch.py"
 REMOTE_HARNESS_TEAM = "tests/case-benchmark/team_driver.py"
@@ -924,6 +924,25 @@ def halt_on_early_failures(launched: list[str], ended: dict[str, str]) -> None:
         "folder.")
 
 
+# A case this watchdog start already launched this many times and that comes back pending
+# again left no result twice (for example the driver skipped it because a dataset file is
+# missing), so a third launch would repeat the same outcome.
+RELAUNCH_HALT = 2
+
+
+def halt_on_relaunch(launched: list[str], batch: list[str]) -> None:
+    """Halt before the launch when a batch case was already launched RELAUNCH_HALT times."""
+    again = [c for c in batch if launched.count(c) >= RELAUNCH_HALT]
+    if not again:
+        return
+    raise Halt(
+        f"{', '.join(again)} was launched {RELAUNCH_HALT} times by this watchdog and is "
+        "pending again: the earlier launches left no result. Usual causes are a missing or "
+        "misnamed dataset file (such as the formula file) or a driver skip. Read "
+        "<results>/summary.tsv and the chunk log, fix the cause, then restart the watchdog; "
+        "nothing more is launched meanwhile.")
+
+
 def pending_cases(results_dir: str, data_dir: str = REMOTE_DATA,
                   case_glob: str = DEFAULT_CASE_GLOB,
                   ended_out: dict[str, str] | None = None) -> tuple[list[str], dict[str, str]]:
@@ -1048,7 +1067,7 @@ SKILL_PROBE = ('test -r "$HOME/.claude/commands/ailsa/case.md" '
                '&& test -d "$HOME/.claude/ailsa/references"')
 
 
-def preflight(binary: str | None = None) -> None:
+def preflight(binary: str | None = None, remote_repo: str = REMOTE_REPO) -> None:
     """Refuse to launch unless Sheldon can actually run a case.
 
     An unauthenticated `claude` fails in ~1.5 s per attempt, so a chunk
@@ -1076,7 +1095,7 @@ def preflight(binary: str | None = None) -> None:
             "/ailsa:case is not installed on Sheldon (~/.claude/commands/ailsa/case.md or "
             "~/.claude/ailsa/references is missing), so every run would send an unknown "
             "command.\n  Install the skill from the checkout:\n"
-            f"    cd {REMOTE_REPO} && .venv/bin/ailsa skill install ailsa --link"
+            f"    cd {remote_repo} && .venv/bin/ailsa skill install ailsa --link"
         )
     if "Not logged in" in out or "/login" in out:
         raise Halt(
@@ -1093,7 +1112,8 @@ ROUTES = ("headless", "team", "named-helpers")
 def launch(cases: list[str], concurrency: int, dry_run: bool,
            results_dir: str, deadline: int = 0, route: str = "headless",
            agents_file: str | None = None, fence_file: str | None = None,
-           env_map: dict[str, str] | None = None) -> None:
+           env_map: dict[str, str] | None = None,
+           remote_repo: str = REMOTE_REPO) -> None:
     """Start one chunk on Sheldon. Every launch takes stdin from /dev/null."""
     joined = " ".join(shlex.quote(c) for c in cases)
     logfile = f"/tmp/uat_chunk_{int(time.time())}.log"
@@ -1112,7 +1132,7 @@ def launch(cases: list[str], concurrency: int, dry_run: bool,
         env_map["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
     env = " ".join(f"export {k}={shlex.quote(v)};" for k, v in env_map.items())
     cmd = (
-        f"cd {REMOTE_REPO} && source .venv/bin/activate && {env} "
+        f"cd {remote_repo} && source .venv/bin/activate && {env} "
         f"nohup python {harness} {joined} "
         f"-k {concurrency} --mode full --results {shlex.quote(results_dir)} "
         f"< /dev/null > {logfile} 2>&1 &"
@@ -1134,7 +1154,8 @@ def parity_preflight(args, claude_bin: str | None = None) -> Path:
     remote_bin = claude_bin or getattr(args, "claude_bin", None) or REMOTE_ENV["CLAUDE_BIN"]
     local_ailsa = shutil.which("ailsa") or str(Path(sys.executable).parent / "ailsa")
     cmd = [local_ailsa, "parity", "check", "--remote", PARITY_ALIAS,
-           "--remote-ailsa", REMOTE_REPO + "/.venv/bin/ailsa",
+           "--remote-ailsa",
+           (getattr(args, "remote_repo", None) or REMOTE_REPO) + "/.venv/bin/ailsa",
            "--remote-database", REMOTE_DB,
            "--remote-fragments", REMOTE_FRAGMENTS, "--remote-claude-bin", remote_bin,
            "--format", "json"]
@@ -1202,6 +1223,14 @@ def _refuse_options(args) -> str | None:
     return None
 
 
+def _remote_repo(value: str) -> str:
+    """argparse type: an absolute path of safe characters (it is placed in a remote shell)."""
+    if not re.match(r"^/[A-Za-z0-9._/-]+$", value):
+        raise argparse.ArgumentTypeError(
+            f"{value!r} must be an absolute path of letters, digits, . _ - /")
+    return value
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1251,6 +1280,10 @@ def main() -> int:
                                             "check")
     p.add_argument("--local-claude-bin", help="Claude Code binary of this host for the "
                                               "parity check")
+    p.add_argument("--remote-repo", type=_remote_repo, default=REMOTE_REPO, metavar="PATH",
+                   help="compute-host checkout the runs start from; the default is the "
+                        "current checkout; another checkout needs --parity-waive for the "
+                        "fields where it differs")
     p.add_argument("--dry-run", action="store_true",
                    help="report decisions, never launch anything")
     p.add_argument("--once", action="store_true",
@@ -1342,16 +1375,18 @@ def main() -> int:
                 if why:
                     raise Halt(why)
                 batch = pending[: args.chunk]
+                halt_on_relaunch(launched_cases, batch)
                 log(f"clear ({reason}) — {len(pending)} case(s) pending")
                 if not args.dry_run:
-                    preflight(env_map["CLAUDE_BIN"])
+                    preflight(env_map["CLAUDE_BIN"], remote_repo=args.remote_repo)
                     if not parity_done:
                         parity_preflight(args, env_map["CLAUDE_BIN"])
                         parity_done = True
                 else:
                     log("DRY-RUN: parity preflight skipped")
                 launch(batch, args.concurrency, args.dry_run, args.results_dir,
-                       args.deadline, args.route, args.agents_file, args.fence_file, env_map)
+                       args.deadline, args.route, args.agents_file, args.fence_file, env_map,
+                       remote_repo=args.remote_repo)
                 launched += 1
                 launched_cases.extend(batch)
                 if args.dry_run:
