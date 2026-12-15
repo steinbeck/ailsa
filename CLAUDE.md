@@ -15,8 +15,10 @@ pytest                    # run tests
 pytest --cov=ailsa        # with coverage
 mypy src/ailsa            # type checking (strict mode)
 ruff check src tests      # linting
-hatch build               # build package
+uv build                  # build wheel and sdist (hatchling backend)
 ```
+
+The root `CHANGELOG.md` records each package release (Keep a Changelog); add an entry with every release.
 
 ### Local prerequisites
 
@@ -111,7 +113,7 @@ The autonomous CASE workflow lives in `src/ailsa/skills/ailsa/` (the lean varian
 
 - `commands/` — the `/ailsa:*` commands: coordinator `case.md`, plus `dereplicate`/`predict`/`sanitise`/`status`/routing.
 - `agents/` — the five `ailsa-*` agents: the specialists that coordinate with each other (`ailsa-nmr-chemist`, `ailsa-lsd-engineer`, `ailsa-solution-analyst`, `ailsa-devils-advocate`) and `ailsa-diagnostic` (escalation only).
-- `references/` — one-level references, one shared LSD reference; plus `INDEX.md` and `CHANGELOG.md`.
+- `references/` — one-level references, one shared LSD reference; plus `INDEX.md`. The skill's own changelog is `src/ailsa/skills/ailsa/CHANGELOG.md` (skill root, not under `references/`).
 
 Install with `ailsa skill install ailsa --target claude --link` on the maintainer machines. `tests/test_skill_frontier.py` and `tests/test_skill_files_unchanged.py` guard the files (regenerate `tests/skill_files.sha256` in the same commit as a text change).
 

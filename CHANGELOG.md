@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-15
+
+First release under the name AILSA (AI + LSD + Agents). Package version 0.1.0; milestone tag v11.0.
+
+### Added
+
+- The `ailsa` package and command-line interface for computer-assisted structure elucidation of
+  organic natural products from NMR data; the analysis commands support `--format json`.
+- The CASE agent-team skill (frontier skill, version 0.3.2): the `/ailsa:*` commands and five
+  `ailsa-*` agents, installed with `ailsa skill install ailsa`.
+- The lean skill `ailsa-lite` (version 0.3.2) for smaller models.
+- The run record: `ailsa run ...` commands and the `ailsa-hook` entry point write a workspace, an
+  event log and a manifest for every elucidation.
+- `ailsa parity check` compares toolchain and data between two machines.
+- Reconstruction of non-uniformly sampled 2D spectra (`ailsa nus`, NMRPipe with SMILE) and input
+  from JCAMP-DX files (`ailsa jcamp`).
+- `ailsa database download` fetches the pre-built reference database
+  ([DOI 10.6084/m9.figshare.31073554](https://doi.org/10.6084/m9.figshare.31073554)). Sources,
+  licences and credits are in the
+  [README](https://github.com/steinbeck/ailsa/blob/master/README.md#license--citation).
+- 13C shift prediction and candidate ranking with shiftpred 1.2.0.
+- The blind evaluation described in
+  [docs/BENCHMARK.md](https://github.com/steinbeck/ailsa/blob/master/docs/BENCHMARK.md): on 256
+  datasets the correct structure is ranked first in 182 (71.1 %) and within the top 10 in 193
+  (75.4 %); on 101 datasets run on both models, Opus 5 ranks the correct structure first in 69 and
+  Opus 4.8 in 39 (exact McNemar p = 2.3 · 10⁻⁷).
+
+### Requirements
+
+- Python 3.10 or newer.
+- LSD by Jean-Marc Nuzillard, installed separately.
+
+[0.1.0]: https://github.com/steinbeck/ailsa/releases/tag/v0.1.0
