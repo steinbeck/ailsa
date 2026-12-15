@@ -873,7 +873,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 111-01-PLAN.md — watchdog on the new compute-host checkout, `--remote-repo` fallback option, halt instead of relaunching a case a third time (test-first)
+- [x] 111-01-PLAN.md — watchdog on the new compute-host checkout, `--remote-repo` fallback option, halt instead of relaunching a case a third time (test-first)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 0/11 | Planned | - |
+| 111. Repository and hosts | 1/11 | In Progress|  |
