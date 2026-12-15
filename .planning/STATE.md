@@ -49,11 +49,26 @@ Status: Ready to plan
 - **Gruppenmeeting Mi 16.12.:** Live-Demo DEMO1, Generalprobe am 15.12. in 16 min
   richtig auf Rang 1; Blindkopie auf Sheldon `/mnt/raid_drive/chris/ailsa-demo/data/DEMO1/`; Details
   `~/Dropbox/develop/data/nmrdata/nmrxiv-demo-2026-12/README.md`. Rückfall: Bericht der Generalprobe, sonst CASE72.
-- **Offen, nach Christophs Entscheidung (Todos):** Vergleich ohne Team fürs Paper (eigene Phase, ~25 Läufe); faulon-ng als
-  zweiter Generator für große Moleküle; 13C-Konsolidierung über drei Lanes (AILSA misst eine Umstellung nur offline);
-  lsd2sml für SENECA; Wächter-Endlosschleife bei übersprungenem Fall und Groß-/Kleinschreibung der Formeldatei;
-  Folien (`docs/infographics/`) zeigen noch 180/256; Phase-109-Reste (ELIM-Warnung, Aromatizität in 34 Fragmenten).
-  Weiter offen: Paketrest `lucy_ng` in Sheldons Checkout-venv (Empfehlung: entfernen, nur mit Ja).
+- **Offene Entscheidungen bei Christoph (ohne Eile, jede einzeln erklären):**
+  1. *Teamvergleich fürs Paper:* Der alte Benchmark lief ohne Agententeam; ein Gutachter wird fragen, was das Team
+     bringt. Ein Durchgang des neuen Skills ohne Team (Helfer nacheinander) auf derselben Stichprobe beantwortet das,
+     kostet ~25 Läufe ≈ ein Wochenkontingent und zeigt nur Unterschiede ab etwa drei Datensätzen. Empfehlung: erst
+     entscheiden, wenn das Paper sagt, ob es die Zahl braucht.
+  2. *faulon-ng als zweiter Strukturgenerator:* Bei großen Molekülen erzeugt LSD die Wahrheit oft nie (3 der 5
+     Verlust-Datensätze). faulon-ng bietet an, solche Fälle privat auf Draco zu rechnen (Test 10.12.: 6/10 auf Rang 1,
+     je 31 min); wir geben nur Fallnummern. Empfehlung: ja, als eigene kleine Phase nach 111.
+  3. *13C-Konsolidierung über drei Lanes:* Entwurf von faulon-ng (Version 4); AILSA würde nach 111 die
+     Erkennungsstatistik aus einer gemeinsamen Atomtabelle beziehen und den eigenen HOSE-Vorhersager streichen; Messung
+     nur offline (Log-Loss, Vorgabenvergleich), kein neuer Agenten-Benchmark (Christoph 14.12.). Seine Zustimmung zu
+     AILSAs Bedingungen liegt vor; zur Konsolidierung selbst steht die Entscheidung aus.
+  4. *Push der 2 Abschluss-Commits* (Plan-08-Summary, Phasenabschluss): öffentliches Repo, also nur mit Ja; am besten
+     mit der nächsten Arbeit.
+  5. *Paketrest `lucy_ng`* in Sheldons Checkout-venv lässt einen Test scheitern; `uv pip uninstall lucy-ng` dort ist
+     harmlos. Empfehlung: entfernen, nur mit Ja.
+- **Kleine Aufgaben (Todos, nach 110 frei):** lsd2sml für SENECA (Feldliste von faulon-ng in der Todo-Datei);
+  Wächter-Endlosschleife bei übersprungenem Fall und Groß-/Kleinschreibung der Formeldatei; Folien
+  (`docs/infographics/`) zeigen noch 180/256 (beim Meilensteinabschluss); Phase-109-Reste (ELIM-Warnung, Aromatizität in
+  34 Fragmenten); support-Beschreibung und Namensnennung in der nächsten DB-/Zenodo-Version.
 - **Fallstricke dieser Phase:** Hintergrund-Wächter mit `kill` (SIGTERM) beenden, SIGINT wird von nohup-Jobs ignoriert;
   Kontingentstand im Snapshot kann von fremden Sitzungen kommen (einmal 34 % statt 52 %); die Formeldatei muss auf
   Sheldon `molecularformula.txt` heißen; die Bash-Umgebung braucht `~/opt/ailsa-bin` vorn im PATH (sonst alte LSD-Kopie).
