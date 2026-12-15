@@ -242,7 +242,8 @@ identities had been public in this repository by then, so all six count as not b
 ## Results
 
 All figures in this section were measured in the restricted configuration described in
-[How a benchmark run executes](#how-a-benchmark-run-executes).
+[How a benchmark run executes](#how-a-benchmark-run-executes), except the last subsection, which
+measures the reworked skill as a full system.
 
 ### The whole benchmark on the current model
 
@@ -397,6 +398,43 @@ the database, so it is unaffected; the database matters for dereplication and fo
 Dereplication gains six rank-1 answers because seven answers are newly present in version 6 and none that
 was present is lost at rank 1. The HOSE path loses three net rank-1 runs, which is within chance. Details and
 weaknesses: `.planning/phases/108.2-fresh-coconut-export-as-structure-source/108.2-MEASUREMENT.md`.
+
+### The reworked skill on the evaluation sample
+
+**This is not the restricted configuration.** Here the reworked skill runs as a full system: the agent
+team on the interactive team route, skill 0.3.2, model `claude-opus-5-5`, Claude Code 2.1.332, a limit of
+3 hours per run as in the old benchmark. The 25 datasets of the
+[evaluation sample](#evaluation-sample-from-phase-107) were run twice (two passes, each in its own random
+order, one run at a time, 50 runs). The old benchmark's single result on the same 25 datasets (Opus 5, headless
+hub-and-spoke paper skill) is the reference. Grading, rank rule and answer keys are as above; the reference
+uses the answer keys as corrected on 2026-12-14. Runs that ended without a result count as misses.
+
+| | rank 1 | top 10 | paired with old at rank 1 (old only / new only, exact p) |
+|---|---|---|---|
+| old benchmark, same 25 datasets (single run) | 13 (52.0 %, 33.5 to 70.0) | 14 (56.0 %, 37.1 to 73.3) | |
+| pass 1 | 19 (76.0 %, 56.6 to 88.5) | 19 (76.0 %, 56.6 to 88.5) | 0 / 6, p 0.031 |
+| pass 2 | 19 (76.0 %, 56.6 to 88.5) | 19 (76.0 %, 56.6 to 88.5) | 1 / 7, p 0.070 |
+| both passes (50 runs) | 38 (76.0 %, 62.6 to 85.7) | 38 (76.0 %, 62.6 to 85.7) | |
+
+Two runs in pass 1 and four in pass 2 ended without a result. By heavy atoms (up to 20 / 21 to 25 / 26 to 30 /
+31 and more; 4 / 6 / 7 / 8 datasets) rank 1 per pass was 4 / 5 / 6 / 4 against 3 / 4 / 3 / 3 in the old
+benchmark; cells this small are descriptive only. Between the two passes 18 datasets were right in both, 2 in
+exactly one and 5 in neither (agreement 23 of 25); the earlier repeat measurement of the older skill agreed on 11
+of 15. In both passes 21 of 25 runs passed every criterion of the strict mechanics gate; the median run took 42
+and 38 minutes (maximum 172 and 151) and 49 of 50 runs ended by the agents' own declaration, none by the time
+limit. Each pass cost about 25 hours of compute-host time and about 30 percentage points of a 7-day usage quota
+(shared with other work); wall time was about 56 hours per pass, of which about half were quota holds.
+
+The bar fixed before the first run was 20 rank-1 hits out of the 50 runs. It is met with 38. Passing means no
+evidence of being worse by more than about two datasets, not that the new skill is equal or better; with the
+corrected reference the bar lies at the lower edge of the noise range. Read plainly: no evidence of being worse,
+and a clear gain on this sample. **The difference is not the skill's alone:** the model changed (Opus 5 to
+Opus 5.5), the route and skill changed (headless hub-and-spoke paper skill to the team route with the reworked
+skill), Claude Code changed (2.1.205 to 2.1.332), the ranking and reference database changed (shiftpred, version
+6), and the new skill ends runs earlier by its own time budget. The old result is a single run per dataset with
+unknown noise, 12 of the 25 datasets were unsolved in the old benchmark by design of the stratified draw
+(regression toward the mean works in both directions), and n = 25 per pass, so differences of two to three
+datasets are noise. Details: `.planning/phases/110-comparison-run/110-COMPARISON.md`.
 
 ---
 
