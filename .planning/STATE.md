@@ -28,7 +28,65 @@ Phase: 111 (Repository and hosts) — EXECUTING
 Plan: 1 of 11
 Status: Executing Phase 111
 
-**Hier weitermachen (2026-12-15) — Phase 110 ABGESCHLOSSEN (Vergleichslauf; Verifikation bestanden 6/6), gepusht:**
+**Hier weitermachen (2026-12-15, nachmittags) — Phase 111 (Repository und Rechner): Ausführung erledigt; Phasenprüfung, Häkchen in REQUIREMENTS und ROADMAP-Abschluss folgen in derselben Sitzung:**
+
+- **Umgezogen:**
+  - Arbeitskopie jetzt `~/Dropbox/develop/ailsa`; `~/Dropbox/develop/lucy-ng` ist eine Verknüpfung darauf (Brücke für
+    andere Lanes und den Laptop, entfernt nur Christoph).
+  - Auto-Gedächtnis kopiert nach `~/.claude/projects/-Users-steinbeck-Dropbox-develop-ailsa/memory/` (alter Schlüssel
+    bleibt als Sicherung).
+  - Sheldon: neuer Checkout `/mnt/raid_drive/chris/ailsa` (Remote `https://github.com/steinbeck/ailsa.git`, venv als exakte
+    Kopie der alten Paketliste, DB-Verknüpfung auf `/mnt/raid_drive/chris/ailsa-db/`); `~/.local/bin/ailsa` und die
+    Skill-Verknüpfungen zeigen dorthin. Rückweg: `ln -sfn /mnt/raid_drive/chris/lucy-ng/.venv/bin/ailsa
+    ~/.local/bin/ailsa` und `/mnt/raid_drive/chris/lucy-ng/.venv/bin/ailsa skill install ailsa --target claude --link`,
+    Wächter mit `--remote-repo /mnt/raid_drive/chris/lucy-ng --parity-waive code.tree_hash`.
+  - Alter Startdienst `de.doktor-steinbeck.lucyng-uat-watchdog` gelöscht.
+- **Belegt:** volle Testsuite auf Sheldon 3599 bestanden, 0 fehlgeschlagen; ruff 267 wie zuvor; mypy bricht in alter
+  und neuer Umgebung gleich an Typstub-Syntax von numpy/rdkit ab (Umgebung, keine Verschlechterung). Gleichstand
+  vitus–Sheldon ohne Ausnahme. Prüflauf DEMO1 über den Wächter: richtig auf Rang 1 in 19,6 min.
+- **Veröffentlicht (Christophs Ja, 15.12.):** Push `391a2825..7813f59c`; Tags `v11.0` und `v0.1.0` auf `9cb97d39`;
+  Release-Seite https://github.com/steinbeck/ailsa/releases/tag/v0.1.0; `ailsa` 0.1.0 auf PyPI (Wheel und sdist,
+  Prüfsummen = Build, sauber von PyPI installiert); shiftpred 1.2.0 hat die shiftprediction-Lane vorher auf PyPI gestellt.
+  Commits nach dem Push (Zusammenfassungen 09–11, Tracking, dieser Block) liegen lokal und gehen mit dem nächsten
+  Push hinaus (öffentliches Repo: nur mit Ja).
+- **Erste Prüfungen der neu gestarteten Lane:** `pwd` = `/Users/steinbeck/Dropbox/develop/ailsa`; neue Sitzungsdatei
+  unter `~/.claude/projects/-Users-steinbeck-Dropbox-develop-ailsa/`; `readlink ~/.claude/commands/ailsa` zeigt in den
+  neuen Ordner; `~/.venvs/ailsa-pinned/lib/python3.12/site-packages/_editable_impl_ailsa.pth` nennt
+  `/Users/steinbeck/Dropbox/develop/ailsa/src`; `ailsa --version` = 0.1.0.
+- **Offene Entscheidungen bei Christoph (jede für sich):**
+  1. *Alten Sheldon-Checkout löschen:* `/mnt/raid_drive/chris/lucy-ng` ist nur noch Rückfall für die Demo am Mittwoch.
+     Darin liegt aber auch `data/reference/lucy-ng-derep-schema3-2026-07.db` (3,1 GB), die alte Datenbank, mit der
+     der Benchmark womöglich lief; die muss vorher nach `/mnt/raid_drive/chris/ailsa-db/` (und auf Ponder) wandern.
+     Empfehlung: nach der Demo die alte DB umziehen und dann den Ordner löschen; nur mit Ja.
+  2. *Verknüpfung `~/Dropbox/develop/lucy-ng` entfernen:* erst wenn Paper-, faulon-ng- und shiftprediction-Lane
+     umgestellt haben (Nachrichten am 15.12. verschickt; Paper-Lane per Datei). Bis dahin stehen lassen.
+  3. *Alten Gedächtnisordner* `~/.claude/projects/-Users-steinbeck-Dropbox-develop-lucy-ng` (530 MB, meist
+     Sitzungsprotokolle) löschen: frühestens wenn die neue Lane eine Weile sauber läuft; nur mit Ja.
+  4. *Sheldons Systemplatte:* Eine Datei im uv-Zwischenspeicher unter `/home/chris` ist unlesbar (Ein-/Ausgabefehler,
+     defekter Sektor). Wer Sheldon administriert, sollte die SMART-Werte prüfen und die Home-Verzeichnisse sichern;
+     wir haben keine Root-Rechte. Die Demo-Kette (LSD, Claude, Skill) ist vollständig lesbar.
+  5. *Teamvergleich fürs Paper:* ein Durchgang des neuen Skills ohne Team auf derselben Stichprobe (~1
+     Wochenkontingent); erst entscheiden, wenn das Paper die Zahl braucht.
+  6. *faulon-ng als zweiter Strukturgenerator* für große Moleküle, an denen LSD scheitert: Empfehlung ja, als eigene
+     kleine Phase jetzt nach 111.
+  7. *13C-Konsolidierung über drei Lanes:* AILSAs Bedingungen sind angenommen (eigene Phase, Messung nur offline);
+     zur Konsolidierung selbst steht die Entscheidung aus.
+- **Kleine Aufgaben:**
+  - `docs/INSTALLATION.md` sagt, der HOSE-Generator installiere sich unter Python 3.10/3.11 automatisch; er liegt nicht
+    auf PyPI, der Satz ist falsch.
+  - Die Berechtigungsregel `Bash(lucy *)` in Christophs `~/.claude/settings.json` ist überflüssig (Befehl gibt es nicht
+    mehr); seine Datei, nur auf Wunsch.
+  - Ein Blick im Browser, ob die Sprungmarken auf https://pypi.org/project/ailsa/0.1.0/ funktionieren (automatisch
+    nicht prüfbar).
+  - Meilenstein v11.0 abschließen (`/gsd-complete-milestone`): Phase 111 war die letzte; die Folien sind schon aktuell.
+- **Fallstricke:**
+  - Die Lane im echten Ordner starten, nicht über die Verknüpfung, sonst landet das Gedächtnis unter dem alten Schlüssel.
+  - In zsh `"${S}:refs/…"` mit geschweiften Klammern, sonst liest zsh `$S:r` als Pfadmodifikator.
+  - Auf Sheldon den uv-Zwischenspeicher aufs RAID legen (`UV_CACHE_DIR=/mnt/raid_drive/chris/ailsa-111/uv-cache`).
+  - twine 6.2.0 kann Metadaten 2.5 nicht; `uvx --from twine twine …` (7.0) nehmen.
+  - PyPI-Seiten liefern an Skripte nur eine Bot-Abwehr.
+
+**Vorheriger Stand (2026-12-15, vormittags) — Phase 110 ABGESCHLOSSEN (Vergleichslauf; Verifikation bestanden 6/6), gepusht:**
 
 - **Ergebnis:** Überarbeiteter Skill 0.3.2, volles System, zweimal über die 25er-Stichprobe (Team-Route, Opus 5.5,
   3 h je Lauf): 19 und 19 von 25 auf Rang 1 (Top 10 ebenso), alter Benchmark auf derselben Stichprobe 13 (korrigierte
