@@ -893,7 +893,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 111-06-PLAN.md — switch the compute host's run chain with written rollback, parity without waivers, DEMO1 proof run graded on vitus, private demo README updated (inline)
+- [x] 111-06-PLAN.md — switch the compute host's run chain with written rollback, parity without waivers, DEMO1 proof run graded on vitus, private demo README updated (inline)
 
 **Wave 7** *(blocked on Wave 6's last commit)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 5/11 | In Progress|  |
+| 111. Repository and hosts | 6/11 | In Progress|  |
