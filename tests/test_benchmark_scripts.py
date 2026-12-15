@@ -1655,8 +1655,9 @@ def test_relaunch_guard_ignores_cases_a_quota_abort_never_reached(monkeypatch, t
     with pytest.raises(KeyboardInterrupt):
         mod.main()
     assert not [m for m in logged if m.startswith("HALT")]
-    assert launched == [["c1", "c2", "c3", "c4"], ["c2", "c3", "c4", "c5"],
-                        ["c3", "c4", "c5", "c6"]]
+    assert launched[:3] == [["c1", "c2", "c3", "c4"], ["c2", "c3", "c4", "c5"],
+                            ["c3", "c4", "c5", "c6"]]
+    assert len(launched) > 3  # the series keeps going past the second abort
 
 
 def test_relaunch_halt_message_states_only_the_evidence():

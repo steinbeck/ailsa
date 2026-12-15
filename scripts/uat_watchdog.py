@@ -936,11 +936,10 @@ def halt_on_relaunch(launched: list[str], batch: list[str]) -> None:
     if not again:
         return
     raise Halt(
-        f"{', '.join(again)} was launched {RELAUNCH_HALT} times by this watchdog and is "
-        "pending again: the earlier launches left no result. Usual causes are a missing or "
-        "misnamed dataset file (such as the formula file) or a driver skip. Read "
-        "<results>/summary.tsv and the chunk log, fix the cause, then restart the watchdog; "
-        "nothing more is launched meanwhile.")
+        f"{', '.join(again)}: no result after {RELAUNCH_HALT} launches by this watchdog "
+        "(pending again each time). Read <results>/summary.tsv and the chunk log to find "
+        "out why, fix the cause, then restart the watchdog; nothing more is launched "
+        "meanwhile.")
 
 
 def pending_cases(results_dir: str, data_dir: str = REMOTE_DATA,
@@ -1132,7 +1131,7 @@ def launch(cases: list[str], concurrency: int, dry_run: bool,
         env_map["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
     env = " ".join(f"export {k}={shlex.quote(v)};" for k, v in env_map.items())
     cmd = (
-        f"cd {remote_repo} && source .venv/bin/activate && {env} "
+        f"cd {shlex.quote(remote_repo)} && source .venv/bin/activate && {env} "
         f"nohup python {harness} {joined} "
         f"-k {concurrency} --mode full --results {shlex.quote(results_dir)} "
         f"< /dev/null > {logfile} 2>&1 &"
@@ -1225,7 +1224,7 @@ def _refuse_options(args) -> str | None:
 
 def _remote_repo(value: str) -> str:
     """argparse type: an absolute path of safe characters (it is placed in a remote shell)."""
-    if not re.match(r"^/[A-Za-z0-9._/-]+$", value):
+    if not re.fullmatch(r"/[A-Za-z0-9._/-]+", value):
         raise argparse.ArgumentTypeError(
             f"{value!r} must be an absolute path of letters, digits, . _ - /")
     return value
@@ -1318,6 +1317,10 @@ def main() -> int:
     parity_done = False
     launched = 0
     launched_cases: list[str] = []  # in launch order, for the early-failure halt
+    # Launches that gave a case a fair attempt (for the relaunch halt): a chunk cut short
+    # by the quota abort takes its launch back, because its tail never started.
+    attempts: list[str] = []
+    last_batch: list[str] = []
     while True:
         try:
             snapshot = read_snapshot(args.snapshot)
@@ -1339,6 +1342,10 @@ def main() -> int:
                                             data_dir).splitlines():
                         if line.strip():
                             log(f"  abort: {line.strip()}")
+                    for c in last_batch:
+                        if c in attempts:
+                            attempts.remove(c)
+                    last_batch = []
                 else:
                     log(f"chunk still running — waiting ({reason})")
             elif not ok:
@@ -1375,7 +1382,7 @@ def main() -> int:
                 if why:
                     raise Halt(why)
                 batch = pending[: args.chunk]
-                halt_on_relaunch(launched_cases, batch)
+                halt_on_relaunch(attempts, batch)
                 log(f"clear ({reason}) — {len(pending)} case(s) pending")
                 if not args.dry_run:
                     preflight(env_map["CLAUDE_BIN"], remote_repo=args.remote_repo)
@@ -1389,6 +1396,8 @@ def main() -> int:
                        remote_repo=args.remote_repo)
                 launched += 1
                 launched_cases.extend(batch)
+                attempts.extend(batch)
+                last_batch = list(batch)
                 if args.dry_run:
                     return 0
                 if args.limit and launched >= args.limit:
