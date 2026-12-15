@@ -9,7 +9,8 @@ database entry, and dereplication is forbidden. Everything below is measured tha
 > on both. Figures here are regenerated from the run artefacts with the grader in this
 > repository, not transcribed. The regrade applies the rank rule below (only structures
 > with the answer's formula count, tautomers match) and two corrected answer keys; it
-> moved six Opus-5 runs up and nothing else.
+> moved six Opus-5 runs up and nothing else. Five further corrected answer keys followed
+> on 2026-12-14 (seven in total); they moved two more Opus-5 runs up.
 
 ---
 
@@ -52,6 +53,15 @@ edited HSQC; the structure both point to is the run's first candidate. For CASE7
 corrected the record after the benchmark — the run had been handed the record's former
 formula, replaced it, and put the corrected answer, drawn as its enol tautomer, at rank 1.
 Both now count at rank 1. Opus 4.8 and the repeat sample are unchanged by the regrade.
+
+**Five more answer keys were corrected on 2026-12-14** (seven in total), after a check of the keys against
+the raw spectra by a co-author of the paper. In each case the structure deposited at nmrXiv contradicts the
+dataset's own spectra, and the key was replaced by the structure that the spectra support: CASE259 and
+CASE68 (the deposited structure contradicts the DEPT-90 and 1H spectra), and CASE202, CASE214 and CASE61
+(the deposited record contradicts the 13C carbonyl and carbon census). The reports are unchanged. Of the
+five, two runs now count at rank 1; the other three stay as they were. Opus 4.8 and the
+repeat sample are unchanged. The figures on this page were regenerated with the seven corrections:
+182 / 256 at rank 1 and 193 / 256 in the top 10 for Opus 5, the same as the public explorer.
 
 ---
 
@@ -252,8 +262,8 @@ heavy atoms, range 8–39.
 
 | | Of all 256 datasets | Of the 231 runs that produced a report |
 |---|---:|---:|
-| Correct structure ranked **first** | **180 — 70.3 %** | **77.9 %** |
-| Correct structure **within the top 10** | **191 — 74.6 %** | **82.7 %** |
+| Correct structure ranked **first** | **182 — 71.1 %** | **78.8 %** |
+| Correct structure **within the top 10** | **193 — 75.4 %** | **83.5 %** |
 
 The 25 runs without a report all ended at the time limit: each `claude -p` call is capped
 at 3,600 s and no new call starts after 9,000 s, so these runs stopped at 10,800 s, three
@@ -274,8 +284,8 @@ Fourteen of the 256 datasets are **not blind**:
 
 The last seven were found in an audit of the datasets after the benchmark; no run log or
 artefact shows the leaked title, file or folder being used before the solution. Without all fourteen the figures are
-169 / 242 = 69.8 % at rank 1 and 179 / 242 = 74.0 % in the top 10 (77.2 % of the 219 runs with
-a report). They do not move the result. One more dataset whose identity leaked, CASE265, has
+171 / 242 = 70.7 % at rank 1 and 181 / 242 = 74.8 % in the top 10 (78.1 % and 82.6 % of the 219 runs
+with a report). They do not move the result. One more dataset whose identity leaked, CASE265, has
 not been run.
 
 ### By molecule size
@@ -286,14 +296,14 @@ Rank 1 of all runs, timeouts counted as failures:
 |---|---:|---:|---:|
 | ≤ 15 | 40 | **40 — 100 %** | 0 |
 | 16–20 | 32 | **28 — 88 %** | 0 |
-| 21–25 | 70 | **51 — 73 %** | 5 |
+| 21–25 | 70 | **53 — 76 %** | 5 |
 | ≥ 26 | 114 | **61 — 54 %** | 20 |
 
 The decline above 25 heavy atoms is not uniform. The large molecules of the main
 campaign were solved at rank 1 in 77 % of the runs with a report; those of the
 re-run set in 40 %. On the 34 large datasets run on both models, 20 are solved by
-neither. And a failed run almost never had the truth further down its list: 192
-datasets have the true structure somewhere in the report, 191 of them in the top ten.
+neither. And a failed run almost never had the truth further down its list: 194
+datasets have the true structure somewhere in the report, 193 of them in the top ten.
 When the system fails, the right structure is not among the candidates it reports at
 all; ranking is not what limits it.
 
@@ -306,12 +316,12 @@ which molecules happened to land in which arm:
 
 | | Opus 4.8 | Opus 5 |
 |---|---:|---:|
-| Rank 1 | 39 / 101 (38.6 %) | **68 / 101 (67.3 %)** |
-| Won only by this model | 3 | **32** |
+| Rank 1 | 39 / 101 (38.6 %) | **69 / 101 (68.3 %)** |
+| Won only by this model | 3 | **33** |
 
-Exact two-sided McNemar over the 35 discordant pairs: **p = 4.2 · 10⁻⁷**. Runs without
+Exact two-sided McNemar over the 36 discordant pairs: **p = 2.3 · 10⁻⁷**. Runs without
 a report count as failures; restricted to the 92 datasets where both runs produced a
-report, it is 32 : 1, p = 7.9 · 10⁻⁹.
+report, it is 33 : 1, p = 4.1 · 10⁻⁹.
 
 ### The arms
 
@@ -320,8 +330,8 @@ arm separately (rank 1 and top 10 relative to the runs that produced a report):
 
 | Arm | Datasets | With report | Rank 1 | Top 10 |
 |---|---:|---:|---:|---:|
-| Opus 5 — main campaign | 154 | 138 | 111 (80.4 %) | 120 (87.0 %) |
-| Opus 5 — re-run of the 4.8 datasets | 102 | 93 | 69 (74.2 %) | 71 (76.3 %) |
+| Opus 5 — main campaign | 154 | 138 | 112 (81.2 %) | 121 (87.7 %) |
+| Opus 5 — re-run of the 4.8 datasets | 102 | 93 | 70 (75.3 %) | 72 (77.4 %) |
 | Opus 5 — earlier repeat sample | 15 | 12 | 8 (66.7 %) | 10 (83.3 %) |
 | Opus 4.8 — historical arm | 102 | 102 | 40 (39.2 %) | 44 (43.1 %) |
 
@@ -357,7 +367,7 @@ page was graded with the corrected code.
 
 ### Re-ranking the same candidate sets with shiftpred (tool-level comparison)
 
-This section is a separate measurement and is **not** comparable with the 180/256 above. The stored LSD
+This section is a separate measurement and is **not** comparable with the 182/256 above. The stored LSD
 solution sets of the 256 runs were ranked again by the tool alone (no agent judgement, no choice of final
 answer), once with the previous HOSE-statistics ranking and once with the licence-clean shiftpred shifts, and
 graded with the benchmark rule (formula filter, tautomer match, corrected answer keys). 202 runs yield a
@@ -468,7 +478,7 @@ python scripts/build_benchmark_table.py \
   --out /dev/stdout --fragment
 ```
 
-_Opus 5: 256 datasets run · 180 at rank 1 · 11 elsewhere in the top 10 · 1 found below rank 10 · 39 missed · 25 no report._
+_Opus 5: 256 datasets run · 182 at rank 1 · 11 elsewhere in the top 10 · 1 found below rank 10 · 37 missed · 25 no report._
 
 _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 found below rank 10 · 58 missed · 1 no report._
 
@@ -535,7 +545,7 @@ _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 fo
 | CASE65 | C24H31NO3 | 28 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY | missed | missed |
 | CASE66 | C22H25NO2 | 25 | 1H, 13C, HSQC(ED), HMBC, COSY, NOESY, DEPT | no result | missed |
 | CASE67 | C22H27NO2 | 25 | 1H, 13C, HSQC(ED), HMBC, COSY, NOESY | no result | missed |
-| CASE68 | C18H24O3 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY | missed | missed |
+| CASE68 | C18H24O3 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY | **rank 1** | missed |
 | CASE69 | C9H12O2 | 11 | 13C, 1H, COSY, HMBC, HSQC(ED) | **rank 1** | missed |
 | CASE70 | C22H34O4 | 26 | 13C, 1H, DEPT, COSY, HMBC, HSQC(ED), NOESY | **rank 1** | missed |
 | CASE71 | C10H14O | 11 | 13C, 1H, COSY, HMBC, HSQC(ED) | **rank 1** | **rank 1** |
@@ -726,7 +736,7 @@ _Opus 4.8: 103 datasets run · 40 at rank 1 · 4 elsewhere in the top 10 · 0 fo
 | CASE256 | C19H28O3 | 22 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY, TOCSY | **rank 1** | — |
 | CASE257 | C24H36O4 | 28 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY | missed | — |
 | CASE258 | C19H30O3 | 22 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY, TOCSY | top 10 (rank 2) | — |
-| CASE259 | C19H30O3 | 22 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY, TOCSY | missed | — |
+| CASE259 | C19H30O3 | 22 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY, TOCSY | **rank 1** | — |
 | CASE260 | C19H26O2 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY, TOCSY | **rank 1** | — |
 | CASE261 | C19H26O3 | 22 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY, TOCSY | top 10 (rank 3) | — |
 | CASE262 | C19H26O2 | 21 | 1H, 13C, DEPT, HSQC(ED), HMBC, COSY, NOESY | missed | — |

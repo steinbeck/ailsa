@@ -233,7 +233,7 @@ candidate's InChIKey with RDKit — a run's own claim about its result is never 
 rank counts only reported structures that have the answer's molecular formula, so an
 alternative scaffold or the free cation of a salt listed first does not push the answer
 down; a structure drawn as another tautomer of the answer (keto/enol) counts as the
-answer. Two answer keys found wrong after the benchmark have been corrected (see
+answer. Seven answer keys found wrong after the benchmark have been corrected (see
 docs/BENCHMARK.md).
 
 On all **256 runnable datasets from [nmrXiv](https://nmrxiv.org)** (8–39 heavy atoms,
@@ -241,11 +241,11 @@ median 24), every one run on the current model:
 
 | | |
 |---|---|
-| Correct structure ranked **first** | **180 / 256 — 70.3 %** |
-| Correct structure **within the top 10** | **191 / 256 — 74.6 %** |
+| Correct structure ranked **first** | **182 / 256 — 71.1 %** |
+| Correct structure **within the top 10** | **193 / 256 — 75.4 %** |
 
 Runs that hit the time limit of about three hours without a report (25) count as failures here; of the
-231 runs that did report, 77.9 % have the correct structure first and 82.7 % in the top
+231 runs that did report, 78.8 % have the correct structure first and 83.5 % in the top
 10. Molecules up to 15 heavy atoms were all solved; above 25 heavy atoms it is about half.
 
 These figures were measured in a restricted configuration: without the agent team,
