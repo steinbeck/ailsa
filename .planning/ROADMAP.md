@@ -909,7 +909,7 @@ Plans:
 
 **Wave 10** *(owner action)*
 
-- [ ] 111-10-PLAN.md — PyPI upload behind a precondition gate (shiftpred 1.2.0 on PyPI, PyPI-only install), or a recorded deferral (inline)
+- [x] 111-10-PLAN.md — PyPI upload behind a precondition gate (shiftpred 1.2.0 on PyPI, PyPI-only install), or a recorded deferral (inline)
 
 **Wave 11** *(final: the lane moves itself)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 9/11 | In Progress|  |
+| 111. Repository and hosts | 10/11 | In Progress|  |
