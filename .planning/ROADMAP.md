@@ -897,7 +897,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6's last commit)*
 
-- [ ] 111-07-PLAN.md — deck to the corrected figures and the current test count; root CHANGELOG.md, release-page text, CLAUDE.md build/changelog paths
+- [x] 111-07-PLAN.md — deck to the corrected figures and the current test count; root CHANGELOG.md, release-page text, CLAUDE.md build/changelog paths
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
@@ -927,4 +927,4 @@ Plans:
 | 108. Foundation | 11/11 | Complete    | 2026-12-01 |
 | 109. Rework the CASE workflow | 35/35 | Complete    | 2026-12-09 |
 | 110. Comparison run | 8/8 | Complete    | 2026-12-15 |
-| 111. Repository and hosts | 6/11 | In Progress|  |
+| 111. Repository and hosts | 7/11 | In Progress|  |
