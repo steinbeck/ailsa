@@ -48,6 +48,7 @@ src/ailsa/
 ├── cli/             # ailsa Click CLI (all subcommands; --format json on all but setup commands and visualize)
 └── …                # database, visualization, nmrxiv, solvers, data
 tests/               # pytest suite
+tools/run-viewer/    # run viewer: builds a self-contained web page from a run record (`ailsa-view`); see its README
 data/                # local test NMR datasets (Bruker format)
 .planning/           # GSD planning files (PROJECT.md, ROADMAP.md, STATE.md, phases/)
 docs/                # human docs (ARCHITECTURE, USER_GUIDE, …); docs/infographics/ = editable project slide deck (regenerate via build.py — see its README)

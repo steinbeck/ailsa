@@ -1,0 +1,13 @@
+#!/bin/sh
+# Build and open the run viewer for the newest AILSA run in the workspace.
+# Usage: ailsa-view [NAME-PART] [extra options for build_record.py]
+#   ailsa-view MYDATA     newest run whose folder name contains "MYDATA"
+#   ailsa-view            newest run of all
+# The page goes to ~/Dropbox/develop/data/ailsa/views/<run-id>/index.html (or $AILSA_VIEWS)
+# and opens in the browser. Works through a symlink (e.g. ~/.local/bin/ailsa-view).
+SELF=$(readlink -f "$0" 2>/dev/null || echo "$0")
+HERE=$(cd "$(dirname "$SELF")" && pwd)
+PY="${AILSA_PYTHON:-$HOME/.venvs/ailsa-pinned/bin/python}"
+L="${1:-}"
+[ $# -gt 0 ] && shift
+exec "$PY" "$HERE/build_record.py" --latest "$L" --open "$@"

@@ -87,3 +87,8 @@ scratchpad/
 # Build/verification scratch dir (e.g. probe `uv build` artifacts) — never tracked.
 /SCRATCH/
 
+
+# Run viewer: built pages and their data carry run data and never belong in the repository.
+tools/run-viewer/**/index.html
+tools/run-viewer/**/data.json
+tools/run-viewer/**/artifact/

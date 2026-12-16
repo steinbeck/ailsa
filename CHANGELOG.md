@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- `tools/run-viewer/`: the run viewer. `ailsa-view` builds one self-contained web page from a
+  finished run record (chemist and expert views, all spectra, team messages, solver runs,
+  candidates, replay) and opens it in the browser. Not part of the installed package yet.
+
 ### Fixed
 
 - `ailsa case scan` and `ailsa run start` now find the molecular-formula sidecar file under any

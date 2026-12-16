@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>AILSA Run Viewer</title>
+<style>
+/*FONTS*/
+/*CSS*/
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5C4.5 10.5 10 4.5 19.5 4.5c0 9.5-6 15-15 15z"/><path d="M4.5 19.5l9.5-9.5"/><path d="M9.5 14.5h3.5M12 12V8.8"/></svg>AILSA</div>
+    <div class="runline" id="runline"></div>
+    <div class="viewswitch" role="group" aria-label="View">
+      <button type="button" data-view="chemist" aria-pressed="true">Chemist</button>
+      <button type="button" data-view="expert" aria-pressed="false">Expert</button>
+    </div>
+  </div>
+</header>
+<div class="protostrip">
+  <div class="protostrip-inner">
+    <span><strong>Run viewer.</strong> <span id="strip-text"></span></span>
+    <span class="controls">
+      <button type="button" class="btn small" id="replay-toggle" aria-pressed="false">Replay the run</button>
+      <button type="button" class="btn small" id="theme"></button>
+    </span>
+  </div>
+</div>
+<div class="replaybar" id="replaybar" hidden></div>
+<main>
+  <div id="view-chemist" class="view chem"></div>
+  <div id="view-expert" class="view" hidden></div>
+</main>
+<script type="application/json" id="run-data">/*DATA*/</script>
+<script>
+/*JS*/
+</script>
+</body>
+</html>
