@@ -2,26 +2,26 @@
 name: AILSA run viewer
 description: A run of the structure-elucidation agents, laid out as a herbarium specimen sheet with determination slips.
 colors:
-  pressed-leaf-olive: "oklch(42% 0.072 128)"
-  olive-deep: "oklch(32% 0.055 131)"
-  olive-line: "oklch(46% 0.085 130)"
-  olive-tint: "oklch(92.5% 0.035 125)"
-  olive-ink: "oklch(97% 0.016 115)"
-  olive-ink-2: "oklch(86% 0.04 120)"
+  cobalt: "oklch(45% 0.14 262)"
+  cobalt-deep: "oklch(29% 0.085 264)"
+  cobalt-line: "oklch(50% 0.16 262)"
+  cobalt-tint: "oklch(94% 0.028 262)"
+  cobalt-ink: "oklch(98% 0.008 260)"
+  cobalt-ink-2: "oklch(86% 0.045 262)"
   stamp-red: "oklch(49% 0.17 28)"
   stamp-tint: "oklch(94% 0.03 28)"
   iron-ochre: "oklch(48% 0.1 68)"
   ochre-tint: "oklch(94% 0.035 80)"
-  rag-paper: "oklch(97.6% 0.005 155)"
-  paper-sunk: "oklch(94.4% 0.009 150)"
-  slip: "oklch(99.4% 0.003 150)"
-  archival-ink: "oklch(24% 0.035 258)"
-  ink-2: "oklch(41% 0.03 255)"
-  ink-3: "oklch(54% 0.025 250)"
-  sepia-rule: "oklch(84% 0.025 78)"
-  sepia-rule-strong: "oklch(66% 0.04 72)"
-  contour-positive: "oklch(30% 0.035 258)"
-  contour-negative: "oklch(55% 0.07 62)"
+  paper: "oklch(98.2% 0.004 250)"
+  paper-sunk: "oklch(95.6% 0.007 252)"
+  slip: "oklch(99.7% 0.002 250)"
+  archival-ink: "oklch(24% 0.03 262)"
+  ink-2: "oklch(42% 0.025 258)"
+  ink-3: "oklch(56% 0.02 255)"
+  rule: "oklch(88.5% 0.01 255)"
+  rule-strong: "oklch(70% 0.016 255)"
+  contour-positive: "oklch(33% 0.012 260)"
+  contour-negative: "oklch(58% 0.09 55)"
   neutral-mark: "oklch(60% 0.01 250)"
 typography:
   display:
@@ -103,17 +103,17 @@ components:
     padding: "7px 14px"
     height: "38px"
   button-hover:
-    backgroundColor: "{colors.olive-tint}"
+    backgroundColor: "{colors.cobalt-tint}"
   button-primary:
-    backgroundColor: "{colors.pressed-leaf-olive}"
-    textColor: "{colors.olive-ink}"
+    backgroundColor: "{colors.cobalt}"
+    textColor: "{colors.cobalt-ink}"
     rounded: "{rounded.control}"
     padding: "7px 14px"
     height: "38px"
   button-primary-hover:
-    backgroundColor: "{colors.olive-deep}"
+    backgroundColor: "{colors.cobalt-deep}"
   chip-ok:
-    textColor: "{colors.olive-line}"
+    textColor: "{colors.cobalt-line}"
     rounded: "{rounded.sheet}"
     padding: "2px 8px"
     typography: "{typography.small}"
@@ -140,23 +140,23 @@ components:
     padding: "7px 14px"
     typography: "{typography.small}"
   topbar:
-    backgroundColor: "{colors.pressed-leaf-olive}"
-    textColor: "{colors.olive-ink}"
+    backgroundColor: "{colors.cobalt}"
+    textColor: "{colors.cobalt-ink}"
     padding: "10px 32px"
   view-switch-active:
-    backgroundColor: "{colors.olive-ink}"
-    textColor: "{colors.olive-deep}"
+    backgroundColor: "{colors.cobalt-ink}"
+    textColor: "{colors.cobalt-deep}"
     rounded: "{rounded.field}"
     padding: "6px 14px"
     height: "34px"
   rail:
-    backgroundColor: "{colors.olive-deep}"
-    textColor: "{colors.olive-ink-2}"
+    backgroundColor: "{colors.cobalt-deep}"
+    textColor: "{colors.cobalt-ink-2}"
     rounded: "{rounded.sheet}"
     width: "220px"
   rail-item-current:
-    backgroundColor: "{colors.olive-ink}"
-    textColor: "{colors.olive-deep}"
+    backgroundColor: "{colors.cobalt-ink}"
+    textColor: "{colors.cobalt-deep}"
     rounded: "{rounded.field}"
     padding: "9px 12px"
     height: "40px"
@@ -166,10 +166,10 @@ components:
     typography: "{typography.label}"
     padding: "7px 10px"
   register-row-selected:
-    backgroundColor: "{colors.olive-tint}"
+    backgroundColor: "{colors.cobalt-tint}"
   segmented-active:
-    backgroundColor: "{colors.pressed-leaf-olive}"
-    textColor: "{colors.olive-ink}"
+    backgroundColor: "{colors.cobalt}"
+    textColor: "{colors.cobalt-ink}"
     padding: "6px 12px"
     height: "34px"
   field:
@@ -188,25 +188,25 @@ components:
 
 A run is a specimen sheet. The structure drawing lies in a double-ruled paper field like a pressed specimen; the declared result is a determination slip pinned beside it; run facts sit on a typed accession label. Nothing is ever erased. A rejected peak or a removed constraint stays on the sheet, struck through and readable, and a later confirmation arrives as a new slip on top, never mixed into the evidence. The system refuses the category default of a dark spectrum dashboard with tiles, gauges and neon traces.
 
-The ground is cool rag paper, never cream; text and drawings are archival blue-black ink; hairlines are iron-gall sepia. Pressed-leaf olive is the one committed colour and carries the chrome (top bar, expert rail), selection and "used" evidence. Stamp red is reserved for critical verdicts. The night theme is a specimen cabinet: green-black ground, bone ink, the same roles. Density is that of a working document, Operate mode: one grotesque at a 1.2 scale, tabular figures everywhere, monospace only for attribution and identifiers.
+The ground is cool neutral paper, never cream; text and drawings are archival blue-black ink; hairlines are a cool grey. Cobalt is the one committed colour and carries the chrome (top bar, expert rail), selection and "used" evidence. Stamp red is reserved for critical verdicts. The night theme is a specimen cabinet: blue-black ground, pale ink, the same roles. (Recoloured 2026-12-16 at the owner's request: cobalt replaced the earlier pressed-leaf cobalt, sepia rules and greenish paper.) Density is that of a working document, Operate mode: one grotesque at a 1.2 scale, tabular figures everywhere, monospace only for attribution and identifiers.
 
 State is carried by line form, not hue. Every encoding of "used, held back, removed, decisive" reads correctly in greyscale, in forced colours and on paper.
 
 Provenance: concept roll `seed:46e6919c6c91e8b3` (herbarium specimen sheet with determination slips).
 
 **Key Characteristics:**
-- Flat paper surfaces separated by sepia hairlines; one shadow in the whole system, on popovers.
-- One committed colour (olive); red is a stamp, used on critical chips only.
+- Flat paper surfaces separated by cool grey hairlines; one shadow in the whole system, on popovers.
+- One committed colour (cobalt); red is a stamp, used on critical chips only.
 - Line form grammar: solid used, dashed held back or open, struck removed, doubled decisive.
 - Small-caps tracked field labels, only beside or inside the field they name.
 - Two views, never shown together: a plain chemist view and a complete expert view.
 
 ## Colors
 
-A near-monochrome archive palette, ink on paper, with a single pressed-leaf green and a red kept for the stamp.
+A near-monochrome archive palette, ink on paper, with a single cobalt blue and a red kept for the stamp.
 
 ### Primary
-- **Pressed-Leaf Olive** (`pressed-leaf-olive`): top bar, primary button, active segment, checkbox and range accents. **Olive Deep** fills the expert rail and the top bar's lower edge. **Olive Line** is the stroke form: links of the "why?" kind, used correlations, curated peak markers, focus rings, selected atoms, the final number of the narrowing sequence. **Olive Tint** is the fill form: selected register rows, the current spectrum, text selection, hover on buttons, work bars in the timeline. **Olive Ink** and **Olive Ink 2** are the text colours on olive grounds.
+- **Cobalt** (`cobalt`): top bar, primary button, active segment, checkbox and range accents. **Cobalt Deep** fills the expert rail and the top bar's lower edge. **Cobalt Line** is the stroke form: links of the "why?" kind, used correlations, curated peak markers, focus rings, selected atoms, the final number of the narrowing sequence. **Cobalt Tint** is the fill form: selected register rows, the current spectrum, text selection, hover on buttons, work bars in the timeline. **Cobalt Ink** and **Cobalt Ink 2** are the text colours on cobalt grounds. In the stylesheet these roles still carry their old names (`--olive`, `--olive-deep`, `--olive-line`, `--olive-tint`, `--olive-ink`, `--olive-ink-2`), so the code did not need to change.
 
 ### Secondary
 - **Stamp Red** (`stamp-red`, with `stamp-tint`): the outline and text of a critical verdict chip. Nothing else.
@@ -215,19 +215,20 @@ A near-monochrome archive palette, ink on paper, with a single pressed-leaf gree
 - **Iron Ochre** (`iron-ochre`, with `ochre-tint`): caution without alarm. Warning chips, the dashed rings that mark undetermined stereocentres, excluded 1D lines, the picker threshold line, the "illustrative" marker.
 
 ### Neutral
-- **Rag Paper** (`rag-paper`): page ground and the specimen field.
+- **Paper** (`paper`): page ground and the specimen field; a cool neutral, not green and not cream.
 - **Paper Sunk** (`paper-sunk`): register headers, the result bar, agent notes, row hover.
 - **Slip** (`slip`): the brightest surface; determination slip, registers, inputs, canvases, popovers.
 - **Archival Ink** (`archival-ink`): text, structure drawings, long-range correlation arrows. **Ink 2** for secondary text, labels and anything removed or struck. **Ink 3** for disabled controls, unrecorded values and the arrows between numbers.
-- **Sepia Rule** (`sepia-rule`): every hairline divider. **Sepia Rule Strong**: control borders, slip and accession borders, register top and bottom rules, underline colour of links at rest.
-- **Contour Positive** (`contour-positive`): positive 2D contours, an ink tone. **Contour Negative** (`contour-negative`): negative 2D contours, sepia, drawn dotted. **Neutral Mark**: impurity and solvent crosses in 2D spectra.
+- **Rule** (`rule`): every hairline divider, cool grey. **Rule Strong**: control borders, slip and accession borders, register top and bottom rules, underline colour of links at rest.
+- **Contour Positive** (`contour-positive`): positive 2D contours, a graphite tone with almost no hue, so the cobalt peak markers stand out against it. **Contour Negative** (`contour-negative`): negative 2D contours, amber, drawn dotted. **Neutral Mark**: impurity and solvent crosses in 2D spectra.
+- The data-source strip under the top bar uses Paper Sunk (it used ochre while it marked a prototype).
 
 The night theme ("specimen cabinet") redefines every token under `[data-theme="dark"]` and under `prefers-color-scheme: dark` guarded by `:root:not([data-theme="light"])`; values are in the sidecar. Roles do not change between themes.
 
 ### Named Rules
 **The Stamp Rule.** Stamp red appears only on critical verdict chips. Removed or struck items use Ink 2; long-range (four bonds or more) correlations use ink plus a "4J" tag. If red shows anywhere else, it is a defect.
 
-**The One Leaf Rule.** Olive is the only committed colour. Ochre means caution, red means critical, everything else is ink on paper.
+**The One Colour Rule.** Cobalt is the only committed colour. Ochre means caution, red means critical, everything else is ink on paper. No gradients, no glow in the night theme.
 
 **The Greyscale Test.** Print the page in greyscale: every state must still read, because line form carries it and hue only reinforces it.
 
@@ -259,9 +260,9 @@ The night theme ("specimen cabinet") redefines every token under `[data-theme="d
 
 ## Layout
 
-Content sits in a 1440px column with a fluid gutter (16 to 32px). The chemist view is a two-column sheet, three fifths specimen field and two fifths slip (minimum 340px), with the accession label under the specimen; below 920px of container width it stacks specimen, slip, facts. Below it the reasons form a three-column ruled register with sepia rules top and bottom, stacking under 920px.
+Content sits in a 1440px column with a fluid gutter (16 to 32px). The chemist view is a two-column sheet, three fifths specimen field and two fifths slip (minimum 340px), with the accession label under the specimen; below 920px of container width it stacks specimen, slip, facts. Below it the reasons form a three-column ruled register with grey rules top and bottom, stacking under 920px.
 
-The expert view is a 220px olive rail beside a work area that opens on a sunk result bar. Below 760px the rail becomes a horizontal sticky strip that bleeds to the screen edges and scrolls sideways; its note is hidden. Below 900px the spectrum list likewise becomes a compact horizontal strip so the viewer comes first. Two-column blocks fall to one column under 860px. Layout responds to container queries wherever a component lives inside a view.
+The expert view is a 220px cobalt rail beside a work area that opens on a sunk result bar. Below 760px the rail becomes a horizontal sticky strip that bleeds to the screen edges and scrolls sideways; its note is hidden. Below 900px the spectrum list likewise becomes a compact horizontal strip so the viewer comes first. Two-column blocks fall to one column under 860px. Layout responds to container queries wherever a component lives inside a view.
 
 Rhythm is tight and document-like: 6 to 14px inside components, 18 to 24px between fields, 28 to 44px between sections. Registers scroll inside their own frame (max 70vh) with sticky headers and a sticky first column.
 
@@ -270,7 +271,7 @@ Rhythm is tight and document-like: 6 to 14px inside components, 18 to 24px betwe
 
 ## Elevation & Depth
 
-Flat. Depth comes from paper tones (sunk, paper, slip) and hairlines, not shadows. The specimen field has a double rule: a sepia border plus an inset outline 7px inside it. The only shadow is the popover's two-layer ambient shadow; the toast inverts ink and paper instead of lifting.
+Flat. Depth comes from paper tones (sunk, paper, slip) and hairlines, not shadows. The specimen field has a double rule: a grey border plus an inset outline 7px inside it. The only shadow is the popover's two-layer ambient shadow; the toast inverts ink and paper instead of lifting.
 
 ### Shadow Vocabulary
 - **Popover** (`box-shadow: 0 2px 4px var(--shadow), 0 12px 30px -12px var(--shadow)`): glossary popovers only.
@@ -285,62 +286,62 @@ Nearly square. Sheets, chips and registers take a 3px corner; buttons and segmen
 ## Components
 
 ### Buttons
-Quiet and paper-like; olive is earned by the primary action.
+Quiet and paper-like; cobalt is earned by the primary action.
 - **Shape:** gently squared (5px), min height 38px; small variant 30px.
-- **Default:** slip background, ink text, Sepia Rule Strong border, 600 weight.
-- **Primary:** olive fill, olive-ink text; hover darkens to Olive Deep.
-- **Hover / Focus:** default hover takes olive tint and an olive-line border (160ms ease-out); focus is a 2px olive-line outline offset 2px.
+- **Default:** slip background, ink text, Rule Strong border, 600 weight.
+- **Primary:** cobalt fill, cobalt-ink text; hover darkens to Cobalt Deep.
+- **Hover / Focus:** default hover takes cobalt tint and an cobalt-line border (160ms ease-out); focus is a 2px cobalt-line outline offset 2px.
 - **Disabled:** Ink 3 text and a dashed border, so the state is line form too.
-- **"Why?" link:** small, 600, olive-line, underlined in Sepia Rule Strong, the underline darkening on hover.
+- **"Why?" link:** small, 600, cobalt-line, underlined in Rule Strong, the underline darkening on hover.
 
 ### Chips
 - **Style:** outline only, 3px corner, small 600 text, colour shared by text and border.
-- **State:** ok olive-line solid; warn ochre solid; critical stamp red solid; not applicable Ink 2 dashed; unrecorded Ink 3 dotted italic.
+- **State:** ok cobalt-line solid; warn ochre solid; critical stamp red solid; not applicable Ink 2 dashed; unrecorded Ink 3 dotted italic.
 
 ### Cards / Containers
-- **Determination slip:** slip background, Sepia Rule Strong border, 3px corner; fields separated by sepia hairlines; a caveat foot in small Ink 2. A dashed "ghost" slip above it announces where later confirmations will appear.
+- **Determination slip:** slip background, Rule Strong border, 3px corner; fields separated by grey hairlines; a caveat foot in small Ink 2. A dashed "ghost" slip above it announces where later confirmations will appear.
 - **Accession label:** a ruled two-column key-value table, labels in small caps; one column under 560px.
 - **Agent note:** paper-sunk box with a "who" line, so agent judgement is visibly attributed.
 - **Internal padding:** 22 to 24px on slips, 7 to 14px in ruled rows.
 
 ### Inputs / Fields
-- **Style:** slip background, Sepia Rule Strong border, 4px corner, min height 32px; checkboxes and ranges take the olive accent.
-- **Focus:** the global olive-line outline.
+- **Style:** slip background, Rule Strong border, 4px corner, min height 32px; checkboxes and ranges take the cobalt accent.
+- **Focus:** the global cobalt-line outline.
 
 ### Navigation
-- **Top bar:** olive, sticky (static below 560px), brand mark in tracked small caps, run line in olive-ink-2, the Chemist/Expert switch on the right with the active option inverted to olive-ink on olive.
-- **Expert rail:** Olive Deep panel, items 40px high; the current item inverts to olive-ink with Olive Deep text. Horizontal sticky strip at phone width.
-- **Segmented control:** ruled segments on slip; the pressed one is olive.
+- **Top bar:** cobalt, sticky (static below 560px), brand mark in tracked small caps, run line in cobalt-ink-2, the Chemist/Expert switch on the right with the active option inverted to cobalt-ink on cobalt.
+- **Expert rail:** Cobalt Deep panel, items 40px high; the current item inverts to cobalt-ink with Cobalt Deep text. Horizontal sticky strip at phone width.
+- **Segmented control:** ruled segments on slip; the pressed one is cobalt.
 
 ### Registers (signature)
-Tables are ledgers. Small text, sepia row rules, sticky small-caps headers on paper-sunk, numbers right-aligned and tabular. Selected rows take olive tint. Removed rows are struck through in Ink 2 but stay fully readable; the status cell is never struck.
+Tables are ledgers. Small text, grey row rules, sticky small-caps headers on paper-sunk, numbers right-aligned and tabular. Selected rows take cobalt tint. Removed rows are struck through in Ink 2 but stay fully readable; the status cell is never struck.
 
 ### Line-form glyph (signature)
 A 26 by 10 inline glyph before a state word, drawn in currentColor at 1.6 stroke: a solid line (used), a dashed line (held back), a line with a cross (removed), a doubled line (decisive). The same grammar runs through the whole system:
-- **Correlation arrows on the structure:** solid olive used, dashed held back, doubled (olive outer with a paper core) decisive, ink with a "4J" tag for long range; every arrow has a paper underlay.
-- **2D markers:** HMBC used filled olive, held back a dashed open ink circle, decisive a ring around the mark, removed an Ink 2 cross; HSQC curated circles for CH/CH₃ and squares for CH₂, olive with a paper halo.
+- **Correlation arrows on the structure:** solid cobalt used, dashed held back, doubled (cobalt outer with a paper core) decisive, ink with a "4J" tag for long range; every arrow has a paper underlay.
+- **2D markers:** HMBC used filled cobalt, held back a dashed open ink circle, decisive a ring around the mark, removed an Ink 2 cross; HSQC curated circles for CH/CH₃ and squares for CH₂, cobalt with a paper halo.
 - **Error bands:** plain within tolerance, underlined above it, double-underlined plus bold far above it.
-- **Timeline:** work bars filled olive tint, review bars open outlines, bars over an hour print their duration; segments drawn to exact duration.
+- **Timeline:** work bars filled cobalt tint, review bars open outlines, bars over an hour print their duration; segments drawn to exact duration.
 
 ### Structure figure (signature)
-The structure drawing sits above its interactive overlay, so atom numbers stay legible over arrows; clicks fall through to the overlay. Atom numbers carry a paper stroke halo (3.5px). Undetermined stereocentres are ringed in dashed ochre; selected atoms take an olive-line ring.
+The structure drawing sits above its interactive overlay, so atom numbers stay legible over arrows; clicks fall through to the overlay. Atom numbers carry a paper stroke halo (3.5px). Undetermined stereocentres are ringed in dashed ochre; selected atoms take an cobalt-line ring.
 
 ### Spectrum viewers (signature)
-Canvas viewers on a slip ground inside a hairline frame, crosshair cursor, a mono readout below. 2D contours: positive in the ink contour token, negative in the sepia token drawn dotted. Every canvas has an equivalent register.
+Canvas viewers on a slip ground inside a hairline frame, crosshair cursor, a mono readout below. 2D contours: positive in the graphite contour token, negative in the amber token drawn dotted. Every canvas has an equivalent register.
 
 ### Chemist-view furniture
-- **First-visit note:** one line of small Ink 2 text between two solid sepia hairlines, actions on the right.
-- **Narrowing sequence:** a plain row of numbers in title-small weight joined by thin Ink 3 arrows, the last number olive. No solver notation.
+- **First-visit note:** one line of small Ink 2 text between two solid grey hairlines, actions on the right.
+- **Narrowing sequence:** a plain row of numbers in title-small weight joined by thin Ink 3 arrows, the last number cobalt. No solver notation.
 - **Team curtain call:** after the run, five compact cast cards (glyph, name, one sentence of contribution) and a "Replay the run" button.
 
 ### Live and replay (signature)
 One time control serves both cases: during a live run it sits on "now", for a finished run it replays. Both views then show the state at that moment.
-- **Replay bar:** a paper-sunk strip under the top bar (sticky on desktop, static on phones): play/pause, previous and next event, a range track with event ticks (taller olive ticks for solver results, doubled ticks for decisive findings), the time and round, a speed choice, "Jump to the end" and "Close replay".
-- **Team strip:** the five agents, each with an outline glyph (hub, spectrum, hexagon, magnifier, balance), name and one line of current activity. A working agent gets a solid olive-line frame on slip; an idle one has no frame and Ink 3 text. While the run works, the strip takes the specimen's place in the chemist view.
+- **Replay bar:** a paper-sunk strip under the top bar (sticky on desktop, static on phones): play/pause, previous and next event, a range track with event ticks (taller cobalt ticks for solver results, doubled ticks for decisive findings), the time and round, a speed choice, "Jump to the end" and "Close replay".
+- **Team strip:** the five agents, each with an outline glyph (hub, spectrum, hexagon, magnifier, balance), name and one line of current activity. A working agent gets a solid cobalt-line frame on slip; an idle one has no frame and Ink 3 text. While the run works, the strip takes the specimen's place in the chemist view.
 - **Diary (chemist view):** time plus one plain sentence per step, newest first, five shown and the rest behind a disclosure; a decisive step carries the doubled glyph and bold text. No interim structure ever appears in the chemist view.
 - **Interim standings (expert view):** dashed-frame cards (dashed: held back, not a result) with the drawing, the owner and time in the "Det." line, the lead and its caveat.
-- **Message score (expert Team section):** one row per message: time, five lane columns (a filled bar means that agent was working), an arrow from sender to receiver (solid; doubled olive for a decisive finding; a diamond for a decision, a filled square for start and end), then the sender, receiver, verdict chip and the condensed message. Gaps over ten minutes become a row naming what was going on.
-- **Cast cards:** glyph, name, role, then stacked small-caps fields (model, worked, messages, now or key part) without an inner frame; a working agent's card takes the olive-line border.
+- **Message score (expert Team section):** one row per message: time, five lane columns (a filled bar means that agent was working), an arrow from sender to receiver (solid; doubled cobalt for a decisive finding; a diamond for a decision, a filled square for start and end), then the sender, receiver, verdict chip and the condensed message. Gaps over ten minutes become a row naming what was going on.
+- **Cast cards:** glyph, name, role, then stacked small-caps fields (model, worked, messages, now or key part) without an inner frame; a working agent's card takes the cobalt-line border.
 
 ## Do's and Don'ts
 
@@ -348,7 +349,7 @@ One time control serves both cases: during a live run it sits on "now", for a fi
 - **Do** carry every state by line form first: solid used, dashed held back or open, struck removed, doubled decisive.
 - **Do** keep struck items readable in Ink 2; nothing disappears, it cancels.
 - **Do** keep stamp red (`stamp-red`) on critical verdict chips only.
-- **Do** draw positive 2D contours in `contour-positive` and negative ones dotted in `contour-negative`; mark curated peaks in olive-line with a paper halo.
+- **Do** draw positive 2D contours in `contour-positive` and negative ones dotted in `contour-negative`; mark curated peaks in cobalt-line with a paper halo.
 - **Do** make the slip heading the determination itself, with the monospace "Det." line below it.
 - **Do** give atom numbers and correlation arrows a paper halo or underlay so they read over each other.
 - **Do** pair every canvas with a table and every colour with a shape, line form or word.

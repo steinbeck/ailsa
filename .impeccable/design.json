@@ -4,12 +4,12 @@
   "title": "Design System: AILSA run viewer",
   "extensions": {
     "colorMeta": {
-      "pressed-leaf-olive": {
+      "cobalt": {
         "role": "primary",
-        "displayName": "Pressed-Leaf Olive",
-        "canonical": "oklch(42% 0.072 128)",
-        "cssVar": "--olive",
-        "dark": "oklch(35% 0.06 130)",
+        "displayName": "Cobalt",
+        "canonical": "oklch(45% 0.14 262)",
+        "cssVar": "--cobalt",
+        "dark": "oklch(40% 0.11 262)",
         "tonalRamp": [
           "oklch(15% 0.041 128)",
           "oklch(25% 0.048 128)",
@@ -21,12 +21,12 @@
           "oklch(95% 0.041 128)"
         ]
       },
-      "olive-deep": {
+      "cobalt-deep": {
         "role": "primary",
-        "displayName": "Olive Deep",
-        "canonical": "oklch(32% 0.055 131)",
-        "cssVar": "--olive-deep",
-        "dark": "oklch(25% 0.04 135)",
+        "displayName": "Cobalt Deep",
+        "canonical": "oklch(29% 0.085 264)",
+        "cssVar": "--cobalt-deep",
+        "dark": "oklch(23.5% 0.06 264)",
         "tonalRamp": [
           "oklch(15% 0.031 131)",
           "oklch(25% 0.037 131)",
@@ -38,12 +38,12 @@
           "oklch(95% 0.031 131)"
         ]
       },
-      "olive-line": {
+      "cobalt-line": {
         "role": "primary",
-        "displayName": "Olive Line",
-        "canonical": "oklch(46% 0.085 130)",
-        "cssVar": "--olive-line",
-        "dark": "oklch(76% 0.11 128)",
+        "displayName": "Cobalt Line",
+        "canonical": "oklch(50% 0.16 262)",
+        "cssVar": "--cobalt-line",
+        "dark": "oklch(74% 0.13 258)",
         "tonalRamp": [
           "oklch(15% 0.048 130)",
           "oklch(25% 0.057 130)",
@@ -55,12 +55,12 @@
           "oklch(95% 0.048 130)"
         ]
       },
-      "olive-tint": {
+      "cobalt-tint": {
         "role": "primary",
-        "displayName": "Olive Tint",
-        "canonical": "oklch(92.5% 0.035 125)",
-        "cssVar": "--olive-tint",
-        "dark": "oklch(31% 0.05 128)",
+        "displayName": "Cobalt Tint",
+        "canonical": "oklch(94% 0.028 262)",
+        "cssVar": "--cobalt-tint",
+        "dark": "oklch(30% 0.07 262)",
         "tonalRamp": [
           "oklch(15% 0.02 125)",
           "oklch(25% 0.024 125)",
@@ -72,12 +72,12 @@
           "oklch(95% 0.02 125)"
         ]
       },
-      "olive-ink": {
+      "cobalt-ink": {
         "role": "primary",
-        "displayName": "Olive Ink",
-        "canonical": "oklch(97% 0.016 115)",
-        "cssVar": "--olive-ink",
-        "dark": "oklch(95% 0.02 110)",
+        "displayName": "Cobalt Ink",
+        "canonical": "oklch(98% 0.008 260)",
+        "cssVar": "--cobalt-ink",
+        "dark": "oklch(97% 0.01 260)",
         "tonalRamp": [
           "oklch(15% 0.009 115)",
           "oklch(25% 0.011 115)",
@@ -89,12 +89,12 @@
           "oklch(95% 0.009 115)"
         ]
       },
-      "olive-ink-2": {
+      "cobalt-ink-2": {
         "role": "primary",
-        "displayName": "Olive Ink 2",
-        "canonical": "oklch(86% 0.04 120)",
-        "cssVar": "--olive-ink-2",
-        "dark": "oklch(82% 0.045 118)",
+        "displayName": "Cobalt Ink 2",
+        "canonical": "oklch(86% 0.045 262)",
+        "cssVar": "--cobalt-ink-2",
+        "dark": "oklch(84% 0.05 262)",
         "tonalRamp": [
           "oklch(15% 0.023 120)",
           "oklch(25% 0.027 120)",
@@ -174,12 +174,12 @@
           "oklch(95% 0.02 80)"
         ]
       },
-      "rag-paper": {
+      "paper": {
         "role": "neutral",
-        "displayName": "Rag Paper",
-        "canonical": "oklch(97.6% 0.005 155)",
+        "displayName": "Paper",
+        "canonical": "oklch(98.2% 0.004 250)",
         "cssVar": "--paper",
-        "dark": "oklch(18.5% 0.014 155)",
+        "dark": "oklch(17% 0.012 262)",
         "tonalRamp": [
           "oklch(15% 0.003 155)",
           "oklch(25% 0.003 155)",
@@ -194,9 +194,9 @@
       "paper-sunk": {
         "role": "neutral",
         "displayName": "Paper Sunk",
-        "canonical": "oklch(94.4% 0.009 150)",
+        "canonical": "oklch(95.6% 0.007 252)",
         "cssVar": "--paper-sunk",
-        "dark": "oklch(22% 0.016 152)",
+        "dark": "oklch(20.5% 0.015 262)",
         "tonalRamp": [
           "oklch(15% 0.005 150)",
           "oklch(25% 0.006 150)",
@@ -211,9 +211,9 @@
       "slip": {
         "role": "neutral",
         "displayName": "Slip",
-        "canonical": "oklch(99.4% 0.003 150)",
+        "canonical": "oklch(99.7% 0.002 250)",
         "cssVar": "--slip",
-        "dark": "oklch(24.5% 0.018 150)",
+        "dark": "oklch(23.5% 0.018 262)",
         "tonalRamp": [
           "oklch(15% 0.002 150)",
           "oklch(25% 0.002 150)",
@@ -228,9 +228,9 @@
       "archival-ink": {
         "role": "neutral",
         "displayName": "Archival Ink",
-        "canonical": "oklch(24% 0.035 258)",
+        "canonical": "oklch(24% 0.03 262)",
         "cssVar": "--ink",
-        "dark": "oklch(93% 0.014 100)",
+        "dark": "oklch(94% 0.008 255)",
         "tonalRamp": [
           "oklch(15% 0.02 258)",
           "oklch(25% 0.024 258)",
@@ -245,9 +245,9 @@
       "ink-2": {
         "role": "neutral",
         "displayName": "Ink 2",
-        "canonical": "oklch(41% 0.03 255)",
+        "canonical": "oklch(42% 0.025 258)",
         "cssVar": "--ink-2",
-        "dark": "oklch(81% 0.018 105)",
+        "dark": "oklch(80% 0.012 255)",
         "tonalRamp": [
           "oklch(15% 0.017 255)",
           "oklch(25% 0.02 255)",
@@ -262,9 +262,9 @@
       "ink-3": {
         "role": "neutral",
         "displayName": "Ink 3",
-        "canonical": "oklch(54% 0.025 250)",
+        "canonical": "oklch(56% 0.02 255)",
         "cssVar": "--ink-3",
-        "dark": "oklch(68% 0.02 110)",
+        "dark": "oklch(66% 0.015 255)",
         "tonalRamp": [
           "oklch(15% 0.014 250)",
           "oklch(25% 0.017 250)",
@@ -276,12 +276,12 @@
           "oklch(95% 0.014 250)"
         ]
       },
-      "sepia-rule": {
+      "rule": {
         "role": "neutral",
-        "displayName": "Sepia Rule",
-        "canonical": "oklch(84% 0.025 78)",
+        "displayName": "Rule",
+        "canonical": "oklch(88.5% 0.01 255)",
         "cssVar": "--rule",
-        "dark": "oklch(36% 0.025 95)",
+        "dark": "oklch(34% 0.02 262)",
         "tonalRamp": [
           "oklch(15% 0.014 78)",
           "oklch(25% 0.017 78)",
@@ -293,12 +293,12 @@
           "oklch(95% 0.014 78)"
         ]
       },
-      "sepia-rule-strong": {
+      "rule-strong": {
         "role": "neutral",
-        "displayName": "Sepia Rule Strong",
-        "canonical": "oklch(66% 0.04 72)",
+        "displayName": "Rule Strong",
+        "canonical": "oklch(70% 0.016 255)",
         "cssVar": "--rule-strong",
-        "dark": "oklch(52% 0.035 88)",
+        "dark": "oklch(50% 0.025 262)",
         "tonalRamp": [
           "oklch(15% 0.023 72)",
           "oklch(25% 0.027 72)",
@@ -313,9 +313,9 @@
       "contour-positive": {
         "role": "neutral",
         "displayName": "Contour Positive",
-        "canonical": "oklch(30% 0.035 258)",
+        "canonical": "oklch(33% 0.012 260)",
         "cssVar": "--pos",
-        "dark": "oklch(88% 0.016 100)",
+        "dark": "oklch(88% 0.01 255)",
         "tonalRamp": [
           "oklch(15% 0.02 258)",
           "oklch(25% 0.024 258)",
@@ -330,15 +330,15 @@
       "contour-negative": {
         "role": "neutral",
         "displayName": "Contour Negative",
-        "canonical": "oklch(55% 0.07 62)",
+        "canonical": "oklch(58% 0.09 55)",
         "cssVar": "--neg",
-        "dark": "oklch(70% 0.065 72)",
+        "dark": "oklch(72% 0.08 60)",
         "tonalRamp": [
           "oklch(15% 0.039 62)",
           "oklch(25% 0.047 62)",
           "oklch(35% 0.055 62)",
           "oklch(45% 0.062 62)",
-          "oklch(55% 0.07 62)",
+          "oklch(58% 0.09 55)",
           "oklch(65% 0.062 62)",
           "oklch(80% 0.051 62)",
           "oklch(95% 0.039 62)"
@@ -349,7 +349,7 @@
         "displayName": "Neutral Mark",
         "canonical": "oklch(60% 0.01 250)",
         "cssVar": "--neutral-mark",
-        "dark": "oklch(62% 0.012 110)",
+        "dark": "oklch(62% 0.012 255)",
         "tonalRamp": [
           "oklch(15% 0.006 250)",
           "oklch(25% 0.007 250)",
@@ -475,7 +475,7 @@
         "double-underlined plus bold"
       ],
       "timeline": {
-        "work": "filled olive tint",
+        "work": "filled cobalt tint",
         "review": "open outline",
         "overOneHour": "prints its duration"
       },
@@ -495,17 +495,17 @@
       "name": "Button",
       "kind": "button",
       "refersTo": "button",
-      "description": "Default action: paper slip with a sepia border; olive tint on hover, dashed when disabled.",
+      "description": "Default action: paper slip with a sepia border; cobalt tint on hover, dashed when disabled.",
       "html": "<button class=\"ds-btn\">Export record</button> <button class=\"ds-btn\" disabled>Not available</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 14px;border-radius:5px;border:1px solid var(--rule-strong);background:var(--slip);color:var(--ink);font:600 0.9375rem var(--font-ui);cursor:pointer;transition:background-color 160ms ease-out,border-color 160ms ease-out}.ds-btn:hover:not(:disabled){border-color:var(--olive-line);background:var(--olive-tint)}.ds-btn:focus-visible{outline:2px solid var(--olive-line);outline-offset:2px}.ds-btn:disabled{color:var(--ink-3);border-style:dashed;cursor:not-allowed}"
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 14px;border-radius:5px;border:1px solid var(--rule-strong);background:var(--slip);color:var(--ink);font:600 0.9375rem var(--font-ui);cursor:pointer;transition:background-color 160ms ease-out,border-color 160ms ease-out}.ds-btn:hover:not(:disabled){border-color:var(--cobalt-line);background:var(--cobalt-tint)}.ds-btn:focus-visible{outline:2px solid var(--cobalt-line);outline-offset:2px}.ds-btn:disabled{color:var(--ink-3);border-style:dashed;cursor:not-allowed}"
     },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one committed action on a surface, in pressed-leaf olive.",
+      "description": "The one committed action on a surface, in pressed-leaf cobalt.",
       "html": "<button class=\"ds-btn-primary\">Open the expert view</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;min-height:38px;padding:7px 14px;border-radius:5px;border:1px solid var(--olive);background:var(--olive);color:var(--olive-ink);font:600 0.9375rem var(--font-ui);cursor:pointer;transition:background-color 160ms ease-out}.ds-btn-primary:hover{background:var(--olive-deep)}.ds-btn-primary:focus-visible{outline:2px solid var(--olive-line);outline-offset:2px}"
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;min-height:38px;padding:7px 14px;border-radius:5px;border:1px solid var(--cobalt);background:var(--cobalt);color:var(--cobalt-ink);font:600 0.9375rem var(--font-ui);cursor:pointer;transition:background-color 160ms ease-out}.ds-btn-primary:hover{background:var(--cobalt-deep)}.ds-btn-primary:focus-visible{outline:2px solid var(--cobalt-line);outline-offset:2px}"
     },
     {
       "name": "Verdict Chips",
@@ -513,7 +513,7 @@
       "refersTo": "chip-ok",
       "description": "Outline chips; state is carried by border form as well as colour. Red only on critical.",
       "html": "<span class=\"ds-chip ok\">passed</span> <span class=\"ds-chip warn\">caution</span> <span class=\"ds-chip crit\">critical</span> <span class=\"ds-chip na\">not applicable</span> <span class=\"ds-chip unrec\">not recorded</span>",
-      "css": ".ds-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:3px;border:1px solid var(--rule-strong);font:600 0.8125rem var(--font-ui);white-space:nowrap}.ds-chip.ok{color:var(--olive-line);border-color:var(--olive-line)}.ds-chip.warn{color:var(--ochre);border-color:var(--ochre)}.ds-chip.crit{color:var(--stamp);border-color:var(--stamp)}.ds-chip.na{color:var(--ink-2);border-style:dashed}.ds-chip.unrec{color:var(--ink-3);border-style:dotted;font-style:italic}"
+      "css": ".ds-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:3px;border:1px solid var(--rule-strong);font:600 0.8125rem var(--font-ui);white-space:nowrap}.ds-chip.ok{color:var(--cobalt-line);border-color:var(--cobalt-line)}.ds-chip.warn{color:var(--ochre);border-color:var(--ochre)}.ds-chip.crit{color:var(--stamp);border-color:var(--stamp)}.ds-chip.na{color:var(--ink-2);border-style:dashed}.ds-chip.unrec{color:var(--ink-3);border-style:dotted;font-style:italic}"
     },
     {
       "name": "Line-form glyphs",
@@ -529,7 +529,7 @@
       "refersTo": "determination-slip",
       "description": "The signature: heading is the result, a mono Det. line below, fields on sepia hairlines.",
       "html": "<article class=\"ds-slip\"><h1>A plain-words determination</h1><p class=\"ds-det\"><span>Det. AILSA agents</span><span>constitution only</span></p><p class=\"ds-lede\">One sentence on what the spectra point to.</p><section class=\"ds-field\"><h2>How sure <a class=\"ds-why\" href=\"#\">why?</a></h2><p>The agents' own rating, attributed as theirs.</p></section></article>",
-      "css": ".ds-slip{background:var(--slip);border:1px solid var(--rule-strong);border-radius:3px;padding:22px 24px 18px;display:grid;gap:18px;color:var(--ink);font:0.9375rem/1.5 var(--font-ui);max-width:460px}.ds-slip h1{margin:0;font-size:1.95rem;font-weight:650;line-height:1.15;letter-spacing:-0.02em}.ds-det{margin:0;font:500 0.8125rem/1.45 var(--font-mono);color:var(--ink-2);display:flex;flex-wrap:wrap;gap:2px 12px}.ds-lede{margin:0;font-size:1.125rem;line-height:1.45}.ds-field{border-top:1px solid var(--rule);padding-top:12px}.ds-field h2{margin:0 0 6px;font-size:0.9375rem;font-weight:650;display:flex;justify-content:space-between}.ds-field p{margin:0}.ds-why{font-size:0.8125rem;font-weight:600;color:var(--olive-line);text-decoration-color:var(--rule-strong);text-underline-offset:0.2em}.ds-why:hover{text-decoration-color:currentColor}"
+      "css": ".ds-slip{background:var(--slip);border:1px solid var(--rule-strong);border-radius:3px;padding:22px 24px 18px;display:grid;gap:18px;color:var(--ink);font:0.9375rem/1.5 var(--font-ui);max-width:460px}.ds-slip h1{margin:0;font-size:1.95rem;font-weight:650;line-height:1.15;letter-spacing:-0.02em}.ds-det{margin:0;font:500 0.8125rem/1.45 var(--font-mono);color:var(--ink-2);display:flex;flex-wrap:wrap;gap:2px 12px}.ds-lede{margin:0;font-size:1.125rem;line-height:1.45}.ds-field{border-top:1px solid var(--rule);padding-top:12px}.ds-field h2{margin:0 0 6px;font-size:0.9375rem;font-weight:650;display:flex;justify-content:space-between}.ds-field p{margin:0}.ds-why{font-size:0.8125rem;font-weight:600;color:var(--cobalt-line);text-decoration-color:var(--rule-strong);text-underline-offset:0.2em}.ds-why:hover{text-decoration-color:currentColor}"
     },
     {
       "name": "Accession label",
@@ -543,17 +543,17 @@
       "name": "Register",
       "kind": "custom",
       "refersTo": "register-head",
-      "description": "Ledger table: sticky small-caps head, tabular numbers, selected rows olive tint, removed rows struck in Ink 2.",
+      "description": "Ledger table: sticky small-caps head, tabular numbers, selected rows cobalt tint, removed rows struck in Ink 2.",
       "html": "<table class=\"ds-reg\"><thead><tr><th>Atom</th><th class=\"num\">Shift</th><th>Status</th></tr></thead><tbody><tr class=\"sel\"><th>C1</th><td class=\"num\">00.0</td><td>used</td></tr><tr class=\"struck\"><th>C2</th><td class=\"num\">00.0</td><td class=\"status\">removed</td></tr></tbody></table>",
-      "css": ".ds-reg{border-collapse:collapse;font:0.8125rem var(--font-ui);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--slip);border:1px solid var(--rule)}.ds-reg th,.ds-reg td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:left}.ds-reg thead th{background:var(--paper-sunk);font-variant-caps:all-small-caps;letter-spacing:0.06em;font-weight:650;color:var(--ink-2)}.ds-reg .num{text-align:right}.ds-reg tr.sel>*{background:var(--olive-tint)}.ds-reg tr.struck>*:not(.status){text-decoration:line-through;text-decoration-color:var(--ink-2);color:var(--ink-2)}"
+      "css": ".ds-reg{border-collapse:collapse;font:0.8125rem var(--font-ui);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--slip);border:1px solid var(--rule)}.ds-reg th,.ds-reg td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:left}.ds-reg thead th{background:var(--paper-sunk);font-variant-caps:all-small-caps;letter-spacing:0.06em;font-weight:650;color:var(--ink-2)}.ds-reg .num{text-align:right}.ds-reg tr.sel>*{background:var(--cobalt-tint)}.ds-reg tr.struck>*:not(.status){text-decoration:line-through;text-decoration-color:var(--ink-2);color:var(--ink-2)}"
     },
     {
       "name": "Expert rail",
       "kind": "nav",
       "refersTo": "rail",
-      "description": "Olive-deep section rail; the current item inverts. Becomes a horizontal sticky strip at phone width.",
+      "description": "Cobalt-deep section rail; the current item inverts. Becomes a horizontal sticky strip at phone width.",
       "html": "<nav class=\"ds-rail\"><button aria-current=\"true\">Result</button><button>Spectra</button><button>Constraints</button></nav>",
-      "css": ".ds-rail{display:grid;gap:2px;width:220px;background:var(--olive-deep);border-radius:3px;padding:14px 8px}.ds-rail button{display:flex;align-items:center;text-align:left;border:0;background:transparent;color:var(--olive-ink-2);padding:9px 12px;border-radius:4px;min-height:40px;font:550 0.9375rem var(--font-ui);cursor:pointer}.ds-rail button:hover{background:oklch(100% 0 0 / 0.08);color:var(--olive-ink)}.ds-rail button:focus-visible{outline:2px solid var(--olive-line);outline-offset:2px}.ds-rail button[aria-current=true]{background:var(--olive-ink);color:var(--olive-deep);font-weight:650}"
+      "css": ".ds-rail{display:grid;gap:2px;width:220px;background:var(--cobalt-deep);border-radius:3px;padding:14px 8px}.ds-rail button{display:flex;align-items:center;text-align:left;border:0;background:transparent;color:var(--cobalt-ink-2);padding:9px 12px;border-radius:4px;min-height:40px;font:550 0.9375rem var(--font-ui);cursor:pointer}.ds-rail button:hover{background:oklch(100% 0 0 / 0.08);color:var(--cobalt-ink)}.ds-rail button:focus-visible{outline:2px solid var(--cobalt-line);outline-offset:2px}.ds-rail button[aria-current=true]{background:var(--cobalt-ink);color:var(--cobalt-deep);font-weight:650}"
     },
     {
       "name": "Field",
@@ -561,15 +561,15 @@
       "refersTo": "field",
       "description": "Number or search input on slip with a sepia border.",
       "html": "<input class=\"ds-field-in\" type=\"search\" placeholder=\"Filter atoms\">",
-      "css": ".ds-field-in{font:0.9375rem var(--font-ui);color:var(--ink);background:var(--slip);border:1px solid var(--rule-strong);border-radius:4px;padding:5px 8px;min-height:32px}.ds-field-in:focus-visible{outline:2px solid var(--olive-line);outline-offset:2px}"
+      "css": ".ds-field-in{font:0.9375rem var(--font-ui);color:var(--ink);background:var(--slip);border:1px solid var(--rule-strong);border-radius:4px;padding:5px 8px;min-height:32px}.ds-field-in:focus-visible{outline:2px solid var(--cobalt-line);outline-offset:2px}"
     }
   ],
   "narrative": {
     "northStar": "The Herbarium Specimen Sheet",
-    "overview": "A run is a specimen sheet. The structure drawing lies in a double-ruled paper field like a pressed specimen; the declared result is a determination slip pinned beside it; run facts sit on a typed accession label. Nothing is ever erased. A rejected peak or a removed constraint stays on the sheet, struck through and readable, and a later confirmation arrives as a new slip on top, never mixed into the evidence. The system refuses the category default of a dark spectrum dashboard with tiles, gauges and neon traces.\n\nThe ground is cool rag paper, never cream; text and drawings are archival blue-black ink; hairlines are iron-gall sepia. Pressed-leaf olive is the one committed colour and carries the chrome (top bar, expert rail), selection and \"used\" evidence. Stamp red is reserved for critical verdicts. The night theme is a specimen cabinet: green-black ground, bone ink, the same roles. Density is that of a working document, Operate mode: one grotesque at a 1.2 scale, tabular figures everywhere, monospace only for attribution and identifiers.\n\nState is carried by line form, not hue. Every encoding of \"used, held back, removed, decisive\" reads correctly in greyscale, in forced colours and on paper.",
+    "overview": "A run is a specimen sheet. The structure drawing lies in a double-ruled paper field like a pressed specimen; the declared result is a determination slip pinned beside it; run facts sit on a typed accession label. Nothing is ever erased. A rejected peak or a removed constraint stays on the sheet, struck through and readable, and a later confirmation arrives as a new slip on top, never mixed into the evidence. The system refuses the category default of a dark spectrum dashboard with tiles, gauges and neon traces.\n\nThe ground is cool rag paper, never cream; text and drawings are archival blue-black ink; hairlines are iron-gall sepia. Pressed-leaf cobalt is the one committed colour and carries the chrome (top bar, expert rail), selection and \"used\" evidence. Stamp red is reserved for critical verdicts. The night theme is a specimen cabinet: green-black ground, bone ink, the same roles. Density is that of a working document, Operate mode: one grotesque at a 1.2 scale, tabular figures everywhere, monospace only for attribution and identifiers.\n\nState is carried by line form, not hue. Every encoding of \"used, held back, removed, decisive\" reads correctly in greyscale, in forced colours and on paper.",
     "keyCharacteristics": [
       "Flat paper surfaces separated by sepia hairlines; one shadow in the whole system, on popovers.",
-      "One committed colour (olive); red is a stamp, used on critical chips only.",
+      "One committed colour (cobalt); red is a stamp, used on critical chips only.",
       "Line form grammar: solid used, dashed held back or open, struck removed, doubled decisive.",
       "Small-caps tracked field labels, only beside or inside the field they name.",
       "Two views, never shown together: a plain chemist view and a complete expert view."
@@ -582,7 +582,7 @@
       },
       {
         "name": "The One Leaf Rule",
-        "body": "Olive is the only committed colour. Ochre means caution, red means critical, everything else is ink on paper.",
+        "body": "Cobalt is the only committed colour. Ochre means caution, red means critical, everything else is ink on paper.",
         "section": "colors"
       },
       {
@@ -620,7 +620,7 @@
       "Do carry every state by line form first: solid used, dashed held back or open, struck removed, doubled decisive.",
       "Do keep struck items readable in Ink 2; nothing disappears, it cancels.",
       "Do keep stamp red (stamp-red) on critical verdict chips only.",
-      "Do draw positive 2D contours in contour-positive and negative ones dotted in contour-negative; mark curated peaks in olive-line with a paper halo.",
+      "Do draw positive 2D contours in contour-positive and negative ones dotted in contour-negative; mark curated peaks in cobalt-line with a paper halo.",
       "Do make the slip heading the determination itself, with the monospace \"Det.\" line below it.",
       "Do give atom numbers and correlation arrows a paper halo or underlay so they read over each other.",
       "Do pair every canvas with a table and every colour with a shape, line form or word.",
