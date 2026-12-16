@@ -18,7 +18,9 @@
 - **Measured, not assumed:** a fixed 25-dataset evaluation sample with Mac/compute-host parity check (107); the reworked full system solved 19 of 25 at rank 1 in each of two passes against 13 of 25 for the old configuration, clearing the pre-registered bar (38 of 50 against 20) (110).
 - **Lean skill for small open-weight models (105.1), concluded with a negative result:** `ailsa-lite` 0.2.1 and the `ailsa case` commands shipped with a partner guide, but Qwen3.8-27B solved 2 of 40 blind datasets (v0.1) and 0 of 3 agentic runs (0.2.1); the paper reports this.
 
-**Known deferred items at close:** 3 (see STATE.md Deferred Items).
+**Not delivered — the web interface.** One reason for the rebuild was a new web interface (owner decision 2026-11-23 to rebuild it from scratch; specification draft 2.3 with all 22 owner answers and two clickable prototypes in the local `.planning/research/webview-redesign/`). v11.0 built only its foundation, release R0a (the run record every run now writes), and removed the old web view (106.2). The specification puts the interface itself (R0b record detail, R1 finished-run viewer, R2 live, R3 spectra and peak evidence, R4 verification and publication) into its own milestone, but that milestone was never put on the roadmap, and the close on 2026-12-15 missed it. Corrected on 2026-12-16 after the owner pointed it out.
+
+**Known deferred items at close:** 3 (see STATE.md Deferred Items), plus the web interface above.
 
 ---
 

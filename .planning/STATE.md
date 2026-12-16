@@ -52,9 +52,13 @@ Status: Milestone v11.0 archived 2026-12-15
   shiftprediction-Lane laufen noch in Shells vom 30.11. (alter PATH).
 - **Push:** alle Commits seit dem Push vom 15.12. (Abschluss Phase 111, Prüfkorrekturen, dieser Abschluss) liegen
   lokal; öffentliches Repo, also nur mit Christophs Ja.
-- **Nächster Schritt:** neuer Meilenstein mit `/gsd-new-milestone` (Christoph tippt). Kandidaten aus den offenen
-  Entscheidungen im Block darunter: faulon-ng als zweiter Strukturgenerator (Empfehlung), 13C-Konsolidierung,
-  Teamvergleich fürs Paper.
+- **Nicht geliefert: die Weboberfläche (Korrektur 16.12., Christoph hat es bemerkt).** Sie war ein Grund für den
+  Umbau. v11.0 hat nur ihr Fundament gebaut (das Laufprotokoll, Stufe R0a der Spezifikation) und die alte Oberfläche
+  entfernt; die neue (R0b, R1 Betrachter für fertige Läufe, R2 live, R3, R4) sollte laut Spezifikation ein eigener
+  Meilenstein werden, kam aber nie auf den Plan, und beim Abschluss am 15.12. habe ich sie übersehen. Spezifikation
+  2.3, Prototypen und Christophs 22 Antworten: `.planning/research/webview-redesign/` (lokal, nicht im Repo).
+- **Nächster Schritt:** neuer Meilenstein mit `/gsd-new-milestone` (Christoph tippt). Kandidaten: die Weboberfläche
+  (ausstehend aus v11.0), faulon-ng als zweiter Strukturgenerator, 13C-Konsolidierung, Teamvergleich fürs Paper.
 - Die offenen Entscheidungen, kleinen Aufgaben und Fallstricke im Block darunter gelten weiter; nur dessen Punkt
   „Meilenstein abschließen“ ist erledigt.
 

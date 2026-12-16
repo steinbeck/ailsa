@@ -213,7 +213,10 @@ as a coordinating agent team, every run writes a structured record, and the refe
 to licence-clean shiftpred 13C shifts over the COCONUT 2.0 December 2026 structures. Measured on
 a fixed 25-dataset sample, the reworked full system solved 19 of 25 at rank 1 in each of two
 passes against 13 of 25 for the old configuration. 44 of 45 requirements met (MEAS-02 ablation
-arms not chosen). Full archive: [`milestones/v11.0-ROADMAP.md`](milestones/v11.0-ROADMAP.md);
+arms not chosen). **Not delivered:** the new web interface — v11.0 built only its foundation (the
+run record, specification release R0a) and removed the old view; the interface itself (R0b, R1
+finished-run viewer, R2 live, R3, R4) is owed as its own milestone and was missed at the close
+(corrected 2026-12-16). Full archive: [`milestones/v11.0-ROADMAP.md`](milestones/v11.0-ROADMAP.md);
 summary in `MILESTONES.md`.
 
 ---
