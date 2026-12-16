@@ -10,6 +10,11 @@ All notable changes to this project are documented in this file. The format foll
 
 - `ailsa case scan` and `ailsa run start` now find the molecular-formula sidecar file under any
   capitalisation of its name (for example `Molecular-Formula.txt`) on case-sensitive file systems.
+- `ailsa lsd run` no longer loses all solutions when the LSD input contains a `#`, for example in
+  a comment such as "rank #1". LSD copies the input into the `.sol` file, and `outlsd` took any
+  `#` in that copy for the end marker ("This is not a file for OUTLSD"); the run was then
+  reported as failed with missing ring-filter files as the supposed cause. The copy handed to
+  `outlsd` now has `#` removed from the copied input; the `.sol` file itself is unchanged.
 
 ## [0.1.0] - 2026-12-15
 

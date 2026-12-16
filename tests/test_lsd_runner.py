@@ -602,3 +602,49 @@ def test_time_stop_matches_real_lsd_wording():
 
     assert _TIME_STOP.search("Aborted by user (time limit) after 34 solutions.")
     assert not _TIME_STOP.search("Aborted by user (too many solutions) after 5 solutions.")
+
+
+@pytest.mark.skipif(
+    shutil.which("lsd") is None,  # matches LSDRunner._find_lsd() which uses "lsd" (lowercase)
+    reason="LSD binary not installed",
+)
+def test_hash_in_lsd_comment_still_converts(tmp_path: Path) -> None:
+    """A '#' anywhere in the LSD input must not stop outlsd from converting the solutions.
+
+    LSD copies the input, comments included, into the .sol file and closes that copy with a
+    line '#'. outlsd takes any '#' in the copied input for that marker and answers "This is not
+    a file for OUTLSD" (found 2026-12-16 on a laptop CASE run: comment "rank #1 contains ...").
+    """
+    assert shutil.which("outlsd") is not None, "outlsd binary not found on PATH"
+    text = (FIXTURE_DIR / "arm_a_ring_excl.lsd").read_text()
+    lsd = tmp_path / "compound.lsd"
+    lsd.write_text("; rank #1 contains P and S, absent from the formula\n" + text)
+    result = LSDRunner().run_file(lsd, output_dir=tmp_path, timeout=120)
+    smiles_file = tmp_path / "solutions.smi"
+    assert smiles_file.exists(), f"no solutions.smi; stderr {result.stderr!r}"
+    assert len([ln for ln in smiles_file.read_text().splitlines() if ln.strip()]) == 2
+    assert result.success is True
+    sol_text = (tmp_path / "compound.sol").read_text()
+    assert "#1" in sol_text, "the .sol file itself must stay untouched"
+
+
+def test_sol_for_outlsd_removes_hash_from_echo_only(tmp_path: Path) -> None:
+    """The copy handed to outlsd keeps the header, the closing '#' and the solutions."""
+    from ailsa.lsd.runner import _sol_for_outlsd
+
+    sol = tmp_path / "compound.sol"
+    sol.write_text(
+        "# From file: compound.lsd.\n; rank #1 note\nMULT 1 C 3 3 ; x # y\n"
+        "#\nOUTLSD\n1 1\n 1 C 4 0\n0\n"
+    )
+    feed, temp = _sol_for_outlsd(sol)
+    assert temp is True and feed != sol
+    lines = feed.read_text().splitlines()
+    assert lines[0] == "# From file: compound.lsd."
+    assert "#" not in "".join(lines[1:3])
+    assert lines[3:] == ["#", "OUTLSD", "1 1", " 1 C 4 0", "0"]
+    feed.unlink()
+
+    clean = tmp_path / "clean.sol"
+    clean.write_text("# From file: compound.lsd.\n; no hash here\n#\nOUTLSD\n0\n")
+    assert _sol_for_outlsd(clean) == (clean, False)

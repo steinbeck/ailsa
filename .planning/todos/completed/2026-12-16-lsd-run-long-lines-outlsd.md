@@ -29,3 +29,15 @@ line reproduces the failure first.
 ## When
 
 After the owner's AILSA talk on 2026-12-16 (no change to the live-demo chain on the talk day).
+
+## Resolved 2026-12-16
+
+The root cause was not line length. outlsd rejects the `.sol` file when the copy of the LSD
+input inside it contains a `#` anywhere (here the comment "rank #1 contains P and S ..."):
+LSD closes that copy with a line `#`, and outlsd takes any `#` for that marker. A 300-character
+comment line passes; "; rank #1" alone fails. Shortening the comments only helped because the
+line with the `#` went away. Fix in `src/ailsa/lsd/runner.py` (`_sol_for_outlsd`): outlsd gets a
+temporary copy with `#` removed from the copied input; the `.sol` file stays byte-identical.
+The misleading ring-filter message is corrected. Tests: `test_hash_in_lsd_comment_still_converts`
+(real LSD + outlsd) and `test_sol_for_outlsd_removes_hash_from_echo_only`. The real `.sol` from
+the laptop run now converts to the same 40 SMILES the engineer's workaround produced.

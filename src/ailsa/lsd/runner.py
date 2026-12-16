@@ -12,6 +12,32 @@ from ailsa.lsd.generator import LSDInputGenerator
 from ailsa.lsd.models import LSDProblem
 
 
+def _sol_for_outlsd(sol_file: Path) -> "tuple[Path, bool]":
+    """The .sol file to feed outlsd, and whether it is a temporary copy.
+
+    LSD copies its input, comments included, into the .sol file between the header line
+    ``# From file: ...`` and a closing line ``#`` that precedes ``OUTLSD``. outlsd takes any
+    ``#`` inside that copy for the closing marker and answers "This is not a file for OUTLSD"
+    (a comment such as "rank #1 ..." was enough). The copied input carries no information
+    outlsd needs, so a temporary copy with ``#`` removed from it is handed over instead; the
+    .sol file itself stays untouched. Line length does not matter (300-character lines pass).
+    """
+    lines = sol_file.read_text(errors="replace").splitlines(keepends=True)
+    marker = next((i for i, ln in enumerate(lines) if ln.strip() == "OUTLSD"), None)
+    if marker is None:
+        return sol_file, False
+    end = marker - 1 if marker >= 1 and lines[marker - 1].strip() == "#" else marker
+    echo = range(1, end)
+    if not any("#" in lines[i] for i in echo):
+        return sol_file, False
+    for i in echo:
+        lines[i] = lines[i].replace("#", "no.")
+    fd, name = tempfile.mkstemp(prefix="outlsd-", suffix=".sol")
+    with open(fd, "w") as fh:
+        fh.writelines(lines)
+    return Path(name), True
+
+
 def _invoke_outlsd(
     outlsd_path: Path, sol_file: Path, output_dir: Path
 ) -> "Path | None":
@@ -31,8 +57,10 @@ def _invoke_outlsd(
         Path to solutions.smi if conversion succeeded, else None.
     """
     smiles_file = output_dir / "solutions.smi"
+    feed, temporary = sol_file, False
     try:
-        with sol_file.open("r") as fh:
+        feed, temporary = _sol_for_outlsd(sol_file)
+        with feed.open("r") as fh:
             proc = subprocess.run(
                 [str(outlsd_path), "5"],  # "5" = SMILES mode (required)
                 stdin=fh,                  # .sol file (NOT the .lsd file)
@@ -51,9 +79,10 @@ def _invoke_outlsd(
         if "This is not a file for OUTLSD" in stdout:
             raise RuntimeError(
                 f"outlsd rejected .sol file: {stdout[:200]!r}. "
-                "Likely cause: ring3/ring4 filter files missing from output_dir, "
-                "causing LSD to produce a partial .sol (input echo only). "
-                "Fix: ensure _execute_lsd copies filter files (FIX-01A)."
+                "The .sol file probably holds only the copy of the LSD input and no "
+                "solution block (LSD stopped early, e.g. ring3/ring4 filter files missing "
+                "from output_dir). A '#' in the LSD input is not the cause: it is removed "
+                "from the copy handed to outlsd."
             )
         if stdout.startswith("outlsd:"):
             raise RuntimeError(f"outlsd error: {stdout[:200]!r}")
@@ -86,6 +115,9 @@ def _invoke_outlsd(
         ) from exc
     except Exception:
         pass
+    finally:
+        if temporary:
+            feed.unlink(missing_ok=True)
     return None
 
 
