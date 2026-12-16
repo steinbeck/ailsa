@@ -15,7 +15,7 @@ truncation side lobes 1.3 to 1.5 ppm beside strong peaks are negative. All real 
 positive, including the certain CH2 at 61.17 ppm. The NMR chemist caught it; a less careful run
 would have set CH2 multiplicities from the side lobes.
 
-Evidence: run copy on vitus `~/ailsa-transfer/2026-12-16T0950Z_DEMO1-vortrag_yj6t/`
+Evidence: run copy `~/Dropbox/develop/data/ailsa/runs-archive/2026-12-16T0950Z_DEMO1-vortrag_yj6t/`
 (`renderings/CASE-PROGRESS.md`, `agent/`); dataset `~/Dropbox/ailsa-demo/DEMO1-vortrag/13`.
 
 ## Suggested direction
