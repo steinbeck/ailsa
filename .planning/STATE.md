@@ -29,7 +29,49 @@ Phase: none (between milestones)
 Plan: none
 Status: Milestone v11.0 archived 2026-12-15
 
-**Hier weitermachen (2026-12-15, abends) — Meilenstein v11.0 ABGESCHLOSSEN und archiviert:**
+**Hier weitermachen (2026-12-17) — nach dem AILSA-Vortrag (16.12.): Run-Viewer im Repo, outlsd-Fehler behoben:**
+
+- **Erreicht 16./17.12. (alles gepusht bis `ab9beaff`):**
+  - *Run-Viewer* `tools/run-viewer/` (Commit `ec322982`): `ailsa-view [NAMENSTEIL]` nimmt den neuesten Lauf im
+    Arbeitsbereich, baut eine eigenständige Seite (Chemiker- und Expertenansicht, alle Spektren, Team, Wiedergabe)
+    nach `~/Dropbox/develop/data/ailsa/views/<run-id>/` und öffnet sie. Kann: APT signiert, NOESY/ROESY, Rohdaten über
+    `ailsa.case.rawproc`, Zeitlimit-Läufe als „timeout“, Wiederholungsläufe einmal gezählt, Prüfung auf frühere Läufe
+    (Provenance). Kobalt-Farben statt Oliv (`ce3c3104`, DESIGN.md + `.impeccable/design.json`). Alter Prototyp-Pfad
+    `.planning/research/webview-redesign/prototype/viewer/` leitet weiter; alte Arbeitskopie dort als `viewer.old-2026-12-16`.
+    Privater Link zum DEMO1-Probelauf: https://claude.ai/artifact/4TmcNrgcZU2PSfaYYfFDuA
+  - *outlsd-Fehler* (`98b9be0c`): Ursache war jedes `#` in der LSD-Eingabe (nicht die Zeilenlänge); outlsd bekommt
+    jetzt eine bereinigte Kopie der `.sol`. Zwei Tests, alle LSD-Tests grün; Sheldon-Checkout per `git pull` nachgezogen.
+  - *DEMO2* (sanitisierte Blindkopie eines Benchmark-Datensatzes, C15H22O5): `~/Dropbox/ailsa-demo/DEMO2` und auf Sheldon
+    `/mnt/raid_drive/chris/ailsa-demo/data/DEMO2`; Notiz `~/Dropbox/develop/data/ailsa/demo2/README.md` (ohne Namen). Christoph
+    hat DEMO2 selbst auf dem Laptop gerechnet (45 min); mein Probelauf wurde auf seinen Wunsch gestoppt.
+  - *Laufarchiv:* `~/Dropbox/develop/data/ailsa/runs-archive/` (Laptop-Läufe DEMO1 0811Z und DEMO1-vortrag 0950Z).
+  - *MiMo-Test im Rechenzentrum:* Open WebUI 0.13.3 unter `https://openwebui.test.hs-itz.de` (nur Uni-Netz; von Sheldon
+    erreichbar). Die Oberfläche startet nicht, weil der Server gleichzeitige Anfragen mit HTTP 500 beantwortet (gemessen:
+    bei 4/10/40 parallelen Abrufen scheitern 11/14/62 von 83 Dateien). Fehlermeldung an `service.urz@uni-jena.de` liegt
+    als Entwurf in Christophs Uni-Postfach (Drafts); senden tut er.
+- **Läuft gerade:** nichts.
+- **Offene Entscheidungen bei Christoph:**
+  1. *Nächster Meilenstein.* Die Weboberfläche ist jetzt zur Hälfte da: der Betrachter für fertige Läufe als Werkzeug.
+     Es fehlen die Live-Ansicht laufender Läufe und die Übernahme ins Paket (`ailsa run view`). Alternative: faulon-ng
+     als zweiter Strukturgenerator für große Moleküle, an denen LSD scheitert. Empfehlung: zuerst die Weboberfläche
+     fertig machen (Live-Ansicht), weil sie gut vorbereitet ist und im Vortrag ankam; faulon-ng danach.
+  2. *AILSA-Ordner aus dem Home.* Christoph will keine `ailsa-*`-Ordner im Home; Ziel `~/Dropbox/develop/data/ailsa/`.
+     Offen: (a) Arbeitsbereich der Läufe nach `…/data/ailsa/runs` auf beiden Macs (Konfiguration) und die Dropbox-Warnung
+     in `src/ailsa/record/workspace.py` für Ein-Rechner-Läufe abschwächen (sonst sehen die Agenten sie beim Start);
+     (b) Datenbanken: in Dropbox (5,3 GB Sync, beide Macs gleich) oder unsichtbar unter `~/Library/Application Support/ailsa`
+     (kein Sync). Empfehlung Dropbox; alte DB-Fassungen (v5, Zwischenfassung, 8,7 GB) und `~/ailsa-backup` (5,5 GB) nach
+     Ponder archivieren, dann löschen, nur mit Ja.
+  3. *MiMo:* wartet auf Antwort des Rechenzentrums oder auf Ivan (Oberfläche, API-Schlüssel, direkter Modellzugang).
+     Mit Schlüssel: Modellliste, Werkzeugaufrufe, Tempo prüfen, dann ailsa-lite über OpenCode auf Sheldon.
+- **Nächste kleine Schritte:** volle Testsuite auf Sheldon nach der outlsd-Korrektur; Aufgabe „pick hsqc erkennt
+  nicht editiertes HSQC als editiert“ (`.planning/todos/pending/2026-12-16-pick-hsqc-false-edited.md`); interaktive Läufe
+  sollen bei einem früheren Lauf auf denselben Daten deutlich warnen (heute nur Vermerk); 23 Minuten Stillstand im
+  Laptop-Lauf vom 16.12. (Meldungen des LSD-Ingenieurs kamen spät beim Koordinator an) untersuchen.
+- **Fallstricke:** `gsd-sdk query milestone.complete` kürzt STATE.md und füllt MILESTONES.md mit Müll (danach diffen);
+  herdr-Shells behalten ihren alten PATH (`command -v LSD` nach jedem Lane-Start); in zsh nie eine Variable `path`
+  nennen; die Claude-Erweiterung ist nur im Chrome auf vitus verbunden, nicht auf dem Laptop.
+
+**Vorher (2026-12-15, abends) — Meilenstein v11.0 ABGESCHLOSSEN und archiviert:**
 
 - **Draco `/work` geräumt (17.12.):** Draco `/work` lief am 16.12. voll (Rundmail des URZ). Auf Christophs Freigabe sind
   `ailsa-1081`, `csp5-coconut`, `nmrnetpp`, `faulon-ng` und `shiftpred` dort gelöscht; was sich lohnte, liegt auf Sheldon
