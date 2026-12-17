@@ -31,6 +31,14 @@ Status: Milestone v11.0 archived 2026-12-15
 
 **Hier weitermachen (2026-12-15, abends) — Meilenstein v11.0 ABGESCHLOSSEN und archiviert:**
 
+- **Draco `/work` geräumt (17.12.):** Draco `/work` lief am 16.12. voll (Rundmail des URZ). Auf Christophs Freigabe sind
+  `ailsa-1081`, `csp5-coconut`, `nmrnetpp`, `faulon-ng` und `shiftpred` dort gelöscht; was sich lohnte, liegt auf Sheldon
+  unter `/mnt/raid_drive/chris/draco-work-2026-12/<ordner>/` (README dort, Prüfsummen gegen Draco verglichen). Die
+  Datenbank v5 liegt auf vitus (`~/ailsa-db/ailsa-derep-v5.db`) und bei figshare (Version 5), der shiftpred-Export für
+  COCONUT auf Sheldon unter `/mnt/raid_drive/chris/ailsa-1081/shiftpred/`. Alle Draco-Pfade weiter unten und in den
+  Phasen 108.1/108.2 sind damit historisch. Die Batch-Skripte `scripts/draco_*.sbatch` nehmen ihr Verzeichnis aus
+  `$AILSA_SP_DIR` und brauchen keine Änderung.
+
 - **Archiviert:** `milestones/v11.0-ROADMAP.md` und `milestones/v11.0-REQUIREMENTS.md`, Eintrag oben in
   `MILESTONES.md`; ROADMAP.md auf eine aufklappbare Liste plus Ergebnis gekürzt; REQUIREMENTS.md entfernt (der
   nächste Meilenstein legt eine neue an). 44 von 45 Anforderungen erfüllt, MEAS-02 bewusst nicht gewählt.
