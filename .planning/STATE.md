@@ -82,7 +82,11 @@ Status: Milestone v11.0 archived 2026-12-15
   `~/.venvs/ailsa-pinned/bin/python -I ~/case-eval/qwen-blind/grade_mimo40.py`; Protokollprüfung mit
   `audit_mimo.py`/`first_truth.py` (Transkripte nach `results-mimo/transcripts/` holen). Erwartete Dauer 10–20 h.
 - **Offene Entscheidungen bei Christoph:**
-  0. *MiMo-Benchmark* (läuft, Christoph hat am 17.12. zugestimmt). Dieselben 40 blinden Benchmark-Datensätze wie Qwen (2/40) mit MiMo rechnen, 3 parallel, etwa
+  0. *MiMo-Benchmark:* ENTSCHIEDEN 17.12. abends: Christoph lässt es bei den 15 regulär fertigen Läufen
+     („Minimalstatistik reicht“), kein Nachrechnen. Zahlen: 5/15 (95-%-KI 15–58 %; schwer 2/7, leicht 3/8), Qwen auf
+     denselben 15: 2/15; paarweise 4 vs. 1, exakter McNemar p = 0,38 (kein gesicherter Unterschied). Fürs Paper nur
+     beschreibend: offenes Modell löste 5 von 15 blinden Datensätzen, alle über LSD, nicht aus Vorwissen.
+     Einschränkung: Qwen lief mit der ersten Fassung der schlanken Skill, MiMo mit 0.3.2. Dieselben 40 blinden Benchmark-Datensätze wie Qwen (2/40) mit MiMo rechnen, 3 parallel, etwa
      10–20 h auf dem Testdienst; vorher Werkzeugschwächen 1, 2, 4 beheben und `dereplicate` getrennt auswerten.
      Empfehlung: ja, weil nur nicht erratbare Substanzen zeigen, ob das Verfahren mit MiMo trägt.
   1. *Nächster Meilenstein.* Die Weboberfläche ist jetzt zur Hälfte da: der Betrachter für fertige Läufe als Werkzeug.
