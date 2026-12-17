@@ -69,7 +69,13 @@ Status: Milestone v11.0 archived 2026-12-15
   - *Werkzeugschwächen 1–4 behoben (`f59b9394`, 17.12.):* Ordnerbindung unter OpenCode, `run index` nur der aktive
     Lauf, `case` aus der Hilfe, Beispielsubstanz aus Hilfetexten. Volle Testsuite auf Sheldon 3617/0. Auf Sheldon per
     direktem `git push` übertragen (Checkout 2 Commits vor origin); öffentlicher Push wartet auf Christophs Ja.
-- **Läuft gerade (seit 17.12. 16:07):** MiMo-Benchmark auf Sheldon, `~/llm/blind-mimo40/`: 40 blinde Datensätze
+- **MiMo-Benchmark ABGEBROCHEN (17.12. 19:48 MEZ):** das Rechenzentrum hat MiMo aus dem Angebot genommen („Model
+  not found“); neu sind `stable-agentic` und `stable-vlm` (Betreiber „gpustack“, Identität unbekannt; `stable-agentic`
+  verhält sich anders als MiMo: ~2700 statt 46 Denk-Tokens, ~65 statt 106 Tokens/s). Regulär fertig 15 von 40:
+  schwer 2/7 (B01, B07), leicht 3/8 (C02, C06, C08), alle Treffer auf Rang 1, ohne Datenbanksuche, die Struktur kam
+  jedes Mal zuerst aus LSD. In allen Fehlschlägen fehlt die Wahrheit in den Rankings (Erzeugung, nicht Ranking).
+  B06, B10, B11 mitten im Lauf abgebrochen, 22 nicht gerechnet. Qwen auf denselben 15: nur C01 und C06.
+- **Nicht mehr laufend (war seit 17.12. 16:07):** MiMo-Benchmark auf Sheldon, `~/llm/blind-mimo40/`: 40 blinde Datensätze
   (B01–B20 schwer, C01–C20 leicht, dieselben wie im Qwen-Test), drei Worker (`worker-{0,1,2}.pid`, Listen
   `list-{0,1,2}.tsv`), je Lauf 2 h, eigener Arbeitsbereich `runs/<label>/ailsa-runs`. Stand:
   `ssh sheldon 'cat ~/llm/blind-mimo40/progress.log'`; Bewertung nur auf vitus:
