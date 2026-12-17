@@ -62,7 +62,10 @@ FORMAT = click.option(
 
 @click.group()
 def case() -> None:
-    """Guided structure elucidation, one step per command.
+    """Retired: guided structure elucidation, one step per command.
+
+    Neither skill uses these commands any more (the lean skill dropped them in version 0.2);
+    they stay for old scripts and are not listed in `ailsa --help`.
 
     \b
     Order:

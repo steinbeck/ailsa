@@ -1406,9 +1406,9 @@ def lsd_rank(
 
     Examples:
 
-      ailsa lsd rank outlsd.out --spectrum data/Ibuprofen/2
+      ailsa lsd rank outlsd.out --spectrum DATASET/2
 
-      ailsa lsd rank solutions.smi --shifts "180.5,140.8,137.0,129.4"
+      ailsa lsd rank solutions.smi --shifts "172.0,131.5,62.3,14.1"
 
     Atom-by-atom mode (--assigned): LSD numbers the atoms of every solution as in
     its input, so each carbon's predicted shift is compared with the observed

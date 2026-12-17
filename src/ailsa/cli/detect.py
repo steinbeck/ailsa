@@ -229,7 +229,7 @@ def aromatic_cosy_command(
     for use in LSD problem construction.
 
     Algorithm verified by arm_a.lsd reference: produces COSY 4 7 + COSY 5 6
-    for ibuprofen para-disubstituted benzene (2/2 aromatic solutions).
+    for a para-disubstituted benzene ring (2/2 aromatic solutions).
 
     Examples:
 

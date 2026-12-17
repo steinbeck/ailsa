@@ -23,6 +23,15 @@ All notable changes to this project are documented in this file. The format foll
   `outlsd` now has `#` removed from the copied input; the `.sol` file itself is unchanged.
   The end marker itself stays, also when it follows the last input line directly (`EXIT#`,
   an input without a final newline); the first version of this fix removed it there.
+- Under OpenCode (`OPENCODE=1`, or `AILSA_BIND_FOLDER=1` for other harnesses without a session
+  id) `ailsa run init` binds the run to the working folder, so later commands record into it and
+  a repeated `run init` on the same data no longer creates another run record. The binding is
+  kept in the workspace; nothing is written into the project or dataset folder. The run record
+  names OpenCode as the harness.
+- Inside an active run `ailsa run index` lists only that run (other runs' names and states
+  stayed visible to a blind agent before).
+- `ailsa --help` no longer lists the retired `ailsa case` commands, which neither skill uses
+  (they still run). Help texts no longer use the example compound's name or shifts.
 
 ## [0.1.0] - 2026-12-15
 

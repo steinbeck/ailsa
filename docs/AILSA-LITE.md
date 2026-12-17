@@ -110,7 +110,14 @@ For a benchmark the model must see nothing but the spectra and the formula:
 - Keep `webfetch` and `websearch` denied (see the configuration above).
 - Keep earlier runs on the same data out of the run workspace (`AILSA_WORKSPACE`, see
   [RUN-RECORD.md](RUN-RECORD.md)): the agent can read it. `ailsa run init --blind` refuses to
-  start when it finds such runs, but this guards against accident only.
+  start when it finds such runs, but this guards against accident only. Simplest: give each run
+  its own workspace inside its working folder (`export AILSA_WORKSPACE=$PWD/ailsa-runs` before
+  starting OpenCode). The agent then sees no other run, and its work folder lies inside the
+  project, so `external_directory` can stay `deny`.
+- Under OpenCode (`OPENCODE=1`) `ailsa run init` binds the run to the folder it was called from:
+  every later `ailsa` command from that folder, or a folder below it, records into the same run,
+  and a second `run init` on the same data returns the same run. Inside a run,
+  `ailsa run index` lists only that run.
 - Grade from the run folder, not from the dataset: the rendered `renderings/final_results.md`
   (the declared candidate with its SMILES and the top-10 table) or the ranking files in
   `rankings/` (one `rkNN.json` per ranking; the declaration names the one it used).

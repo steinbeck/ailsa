@@ -269,6 +269,10 @@ def detect_harness(env: Mapping[str, str] | None = None) -> str:
     named = env_map.get("AILSA_HARNESS")
     if named in ("claude-code", "opencode", "other"):
         return named
+    # OpenCode first: started from inside a Claude Code session it inherits CLAUDECODE=1 and is
+    # still the harness the tool call comes from.
+    if env_map.get("OPENCODE") == "1":
+        return "opencode"
     if env_map.get("CLAUDECODE") == "1":
         return "claude-code"
     return "other"

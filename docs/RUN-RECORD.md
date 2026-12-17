@@ -488,3 +488,10 @@ require them yet: their burden on a small model is measured first.
   their working folder; whether every teammate's tool steps reach the record there has not been
   observed. A tool that finds no run stays silent unless a run was expected (for example
   `AILSA_REQUIRE_RUN=1`), so a missed step need not show up as a warning.
+- **Harnesses without a session id bind the run to a folder.** OpenCode passes no session id and
+  starts every shell command afresh in the project folder. Under OpenCode (`OPENCODE=1`), or with
+  `AILSA_BIND_FOLDER=1`, `ailsa run init` binds the run to the folder it was called from; the
+  pointer is kept in the workspace (`.sessions/folder-…`), not in that folder. Tools called from
+  the folder or below it find the run after the session pointer, and a repeated `run init` on
+  the same data returns the same run (another dataset or a finished run gets a new one). Inside
+  an active run `ailsa run index` lists only that run.

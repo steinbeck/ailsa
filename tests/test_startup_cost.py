@@ -134,3 +134,37 @@ def test_help_lists_new_groups() -> None:
     assert "Computer-Assisted Structure Elucidation" in result.output
     for word in ("run", "spectra", "peaks", "model"):
         assert word in result.output
+
+
+def test_help_hides_retired_case_group() -> None:
+    """Neither skill uses `ailsa case` any more; an agent reading `ailsa --help` must not be led to
+    it (found 2026-12-17: an OpenCode run took the old pipeline as a shortcut). It still runs."""
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+
+    top = CliRunner().invoke(cli, ["--help"])
+    assert top.exit_code == 0
+    assert not any(line.split()[:1] == ["case"] for line in top.output.splitlines())
+    sub = CliRunner().invoke(cli, ["case", "--help"])
+    assert sub.exit_code == 0
+    assert "Retired" in sub.output
+
+
+def test_no_help_text_names_the_example_compound() -> None:
+    """Help texts are read by agents during blind runs: the shipped example dataset (a benchmark
+    molecule too) must not appear there as an example (found 2026-12-17 in two help texts)."""
+    from ailsa.cli import cli
+
+    def walk(cmd: click.Command, ctx: click.Context) -> list[str]:
+        out = [cmd.get_help(ctx)]
+        if isinstance(cmd, click.Group):
+            for name in cmd.commands:
+                sub = cmd.get_command(ctx, name)
+                if sub is not None:
+                    out += walk(sub, click.Context(sub, info_name=name, parent=ctx))
+        return out
+
+    texts = walk(cli, click.Context(cli, info_name="ailsa"))
+    assert len(texts) > 50
+    assert not [t for t in texts if "ibuprofen" in t.lower()]

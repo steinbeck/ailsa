@@ -36,6 +36,9 @@ _COMMANDS: dict[str, str] = {
     "check": "ailsa.cli.check:check",
 }
 
+# Callable but not listed in `ailsa --help`: retired commands an agent should not be led to.
+_HIDDEN: frozenset[str] = frozenset({"case"})
+
 
 class LazyGroup(click.Group):
     """Click group that imports a command module only when it is used."""
@@ -73,7 +76,7 @@ class LazyGroup(click.Group):
         return cmd  # type: ignore[no-any-return]
 
     def list_commands(self, ctx: click.Context) -> list[str]:
-        return sorted(set(_COMMANDS) | set(self._loaded))
+        return sorted((set(_COMMANDS) | set(self._loaded)) - _HIDDEN)
 
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         return self._load(cmd_name)
@@ -96,7 +99,6 @@ def cli() -> None:
     Commands:
 
     \b
-      case        Guided structure elucidation, one step per command
       read        Read NMR spectra (1D, 2D)
       pick        Peak picking from spectra
       analyze     Analysis tools (symmetry detection)

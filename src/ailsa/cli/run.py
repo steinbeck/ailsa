@@ -910,16 +910,28 @@ def hooks_uninstall(settings_path: Path | None) -> None:
 @click.option("--rebuild", is_flag=True, help="Rescan the workspace first.")
 @_format_option
 def index_cmd(rebuild: bool, fmt: str) -> None:
-    """List the runs of the workspace."""
+    """List the runs of the workspace (inside an active run: only that run)."""
+    from ailsa.record.events import FINISHED
+    from ailsa.record.resolve import find_active_run
     from ailsa.record.runinit import read_index, rebuild_index
     from ailsa.record.workspace import workspace_root
 
     root = workspace_root(create=True)
     runs = rebuild_index(root) if rebuild else read_index(root)
+    payload: dict[str, Any] = {"workspace": str(root), "runs": runs}
+    # An agent inside a run must not learn other runs' names or results from the listing
+    # (found 2026-12-17: a blind OpenCode run listed every earlier run of the shared workspace).
+    active = find_active_run()
+    if active is not None and not (active.run_dir / FINISHED).exists():
+        mine = [r for r in runs if r.get("run_id") == active.run_id]
+        payload = {"workspace": str(root), "runs": mine, "hidden_runs": len(runs) - len(mine)}
     lines = [
-        f"{r.get('run_id')}  {r.get('state')}  {'blind' if r.get('blind') else '-'}" for r in runs
+        f"{r.get('run_id')}  {r.get('state')}  {'blind' if r.get('blind') else '-'}"
+        for r in payload["runs"]
     ]
-    _emit({"workspace": str(root), "runs": runs}, fmt, lines)
+    if payload.get("hidden_runs"):
+        lines.append(f"({payload['hidden_runs']} other runs hidden while this run is active)")
+    _emit(payload, fmt, lines)
 
 
 _POST_FILES = ("driver.json", "postcheck.json")

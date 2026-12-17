@@ -330,12 +330,15 @@ def init_run(
     views: bool = True,
     env: Mapping[str, str] | None = None,
     now: datetime | None = None,
+    cwd: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
     from ailsa.record.resolve import (
         RUN_DIR_ENV,
         SESSION_ENV,
+        bind_folder,
         bind_session,
         find_active_run,
+        folder_binding,
         session_pointer_path,
     )
 
@@ -380,6 +383,21 @@ def init_run(
                 f"this session is bound to run {ref.run_id} on another dataset; "
                 "finish that run or start a new session",
             )
+
+    # 3b. Folder reuse (harnesses without a session id, e.g. OpenCode): a run this folder is bound
+    # to is reused for the same dataset; another dataset or a finished run gets a new run, and the
+    # folder is bound to that one (step 6).
+    by_folder = pointer is None and folder_binding(environ)
+    here = Path(cwd if cwd is not None else Path.cwd()).resolve()
+    if by_folder:
+        ref = find_active_run(session_id="", cwd=here, env=environ)
+        if (
+            ref is not None
+            and ref.via == "folder"
+            and not (ref.run_dir / FINISHED).exists()
+            and _run_fingerprint(ref.run_dir) == fingerprint
+        ):
+            return _result(ref.run_id, ref.run_dir, False, [], None)
 
     warnings = list(workspace_warnings(root))
     run_label = sanitize_label(ds.name if blind else (label or ds.name))
@@ -531,6 +549,19 @@ def init_run(
                     "session_id": sid,
                     "harness": harness or detect_harness(dict(environ)),
                     "via": "init",
+                },
+                actor=_TOOL,
+            )
+        elif by_folder:
+            bind_folder(root, here, run_dir)
+            append_event(
+                run_dir,
+                "run.bound",
+                {
+                    "session_id": None,
+                    "harness": harness or detect_harness(dict(environ)),
+                    "via": "folder",
+                    "folder": home_relative(here),
                 },
                 actor=_TOOL,
             )

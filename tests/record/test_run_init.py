@@ -428,3 +428,104 @@ def test_close_after_finalize_keeps_the_result_and_frees_the_session(
     assert rebuild_manifest(Path(first["run_dir"]))["status"]["state"] == "result_declared"
     again = _init(ds)
     assert again["created"] is True and again["run_id"] != first["run_id"]
+
+
+# --- Folder binding for harnesses without a session id (OpenCode), found 2026-12-17 -----------
+# OpenCode starts every shell command afresh in the project folder and passes no session id, so
+# each `ailsa` call lost the active run and every `run init` created another run record.
+
+
+def _opencode(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    proj = tmp_path / "project"
+    (proj / "sub").mkdir(parents=True)
+    monkeypatch.setenv("OPENCODE", "1")
+    monkeypatch.chdir(proj)
+    return proj
+
+
+def test_opencode_folder_binding_reuses_the_run(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ailsa.record.resolve import find_active_run
+
+    proj = _opencode(monkeypatch, tmp_path)
+    ds = _dataset(tmp_path)
+    first = _init(ds)
+    again = _init(ds)
+    assert again["created"] is False and again["run_id"] == first["run_id"]
+    assert len([p for p in workspace.iterdir() if p.name.startswith("20")]) == 1
+    ref = find_active_run(cwd=proj / "sub")
+    assert ref is not None and ref.run_id == first["run_id"] and ref.via == "folder"
+    bound = [e for e in read_events(first["run_dir"])["events"] if e["type"] == "run.bound"]
+    assert bound and bound[0]["payload"]["via"] == "folder"
+    assert bound[0]["payload"]["harness"] == "opencode"
+    assert not list(proj.glob(".*")), "nothing is written into the project folder"
+
+
+def test_folder_binding_moves_to_a_new_dataset(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ailsa.record.resolve import find_active_run
+
+    proj = _opencode(monkeypatch, tmp_path)
+    first = _init(_dataset(tmp_path, "one"))
+    other = tmp_path / "two"
+    make_1d(other, "1")
+    (other / "1" / "extra").write_text("different content\n")
+    second = _init(other)
+    assert second["created"] is True and second["run_id"] != first["run_id"]
+    ref = find_active_run(cwd=proj)
+    assert ref is not None and ref.run_id == second["run_id"]
+
+
+def test_folder_binding_skips_a_finished_run(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ailsa.record.events import FINISHED
+
+    _opencode(monkeypatch, tmp_path)
+    ds = _dataset(tmp_path)
+    first = _init(ds)
+    (Path(first["run_dir"]) / FINISHED).write_text("{}\n")
+    second = _init(ds)
+    assert second["created"] is True and second["run_id"] != first["run_id"]
+
+
+def test_no_folder_binding_outside_opencode(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ailsa.record.resolve import find_active_run
+
+    proj = tmp_path / "project"
+    proj.mkdir()
+    monkeypatch.delenv("OPENCODE", raising=False)
+    monkeypatch.delenv("AILSA_BIND_FOLDER", raising=False)
+    monkeypatch.chdir(proj)
+    ds = _dataset(tmp_path)
+    first = _init(ds)
+    second = _init(ds)
+    assert second["run_id"] != first["run_id"]
+    assert find_active_run(cwd=proj) is None
+
+
+def test_run_index_shows_only_the_active_run(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from click.testing import CliRunner
+
+    from ailsa.cli import cli
+
+    other = _init(_dataset(tmp_path, "earlier-named-dataset"), label="earlier-named-dataset")
+    _opencode(monkeypatch, tmp_path)
+    mine = _init(_dataset(tmp_path, "mine"))
+    res = CliRunner().invoke(cli, ["run", "index", "--format", "json"])
+    assert res.exit_code == 0, res.output
+    data = json.loads(res.output)
+    assert [r["run_id"] for r in data["runs"]] == [mine["run_id"]]
+    assert other["run_id"] not in res.output and "earlier-named-dataset" not in res.output
+    assert data.get("hidden_runs") == 1
+
+    monkeypatch.delenv("OPENCODE")
+    res = CliRunner().invoke(cli, ["run", "index", "--format", "json"])
+    listed = {r["run_id"] for r in json.loads(res.output)["runs"]}
+    assert listed == {other["run_id"], mine["run_id"]}
