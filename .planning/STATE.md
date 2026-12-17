@@ -66,9 +66,17 @@ Status: Milestone v11.0 archived 2026-12-15
     `lsd rank` und `detect` nennen eine Benchmark-Substanz als Beispiel; (4) unter OpenCode findet AILSA den aktiven
     Lauf nicht über Shells hinweg (mehrere Laufberichte je Lauf, Arbeitsordner außerhalb des OpenCode-Projekts);
     (5) `run finalize` prüft nicht, ob der Kandidat zur gemeldeten Struktur passt.
-- **Läuft gerade:** nichts.
+  - *Werkzeugschwächen 1–4 behoben (`f59b9394`, 17.12.):* Ordnerbindung unter OpenCode, `run index` nur der aktive
+    Lauf, `case` aus der Hilfe, Beispielsubstanz aus Hilfetexten. Volle Testsuite auf Sheldon 3617/0. Auf Sheldon per
+    direktem `git push` übertragen (Checkout 2 Commits vor origin); öffentlicher Push wartet auf Christophs Ja.
+- **Läuft gerade (seit 17.12. 16:07):** MiMo-Benchmark auf Sheldon, `~/llm/blind-mimo40/`: 40 blinde Datensätze
+  (B01–B20 schwer, C01–C20 leicht, dieselben wie im Qwen-Test), drei Worker (`worker-{0,1,2}.pid`, Listen
+  `list-{0,1,2}.tsv`), je Lauf 2 h, eigener Arbeitsbereich `runs/<label>/ailsa-runs`. Stand:
+  `ssh sheldon 'cat ~/llm/blind-mimo40/progress.log'`; Bewertung nur auf vitus:
+  `~/.venvs/ailsa-pinned/bin/python -I ~/case-eval/qwen-blind/grade_mimo40.py`; Protokollprüfung mit
+  `audit_mimo.py`/`first_truth.py` (Transkripte nach `results-mimo/transcripts/` holen). Erwartete Dauer 10–20 h.
 - **Offene Entscheidungen bei Christoph:**
-  0. *MiMo-Benchmark.* Dieselben 40 blinden Benchmark-Datensätze wie Qwen (2/40) mit MiMo rechnen, 3 parallel, etwa
+  0. *MiMo-Benchmark* (läuft, Christoph hat am 17.12. zugestimmt). Dieselben 40 blinden Benchmark-Datensätze wie Qwen (2/40) mit MiMo rechnen, 3 parallel, etwa
      10–20 h auf dem Testdienst; vorher Werkzeugschwächen 1, 2, 4 beheben und `dereplicate` getrennt auswerten.
      Empfehlung: ja, weil nur nicht erratbare Substanzen zeigen, ob das Verfahren mit MiMo trägt.
   1. *Nächster Meilenstein.* Die Weboberfläche ist jetzt zur Hälfte da: der Betrachter für fertige Läufe als Werkzeug.
