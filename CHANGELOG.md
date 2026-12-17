@@ -21,6 +21,8 @@ All notable changes to this project are documented in this file. The format foll
   `#` in that copy for the end marker ("This is not a file for OUTLSD"); the run was then
   reported as failed with missing ring-filter files as the supposed cause. The copy handed to
   `outlsd` now has `#` removed from the copied input; the `.sol` file itself is unchanged.
+  The end marker itself stays, also when it follows the last input line directly (`EXIT#`,
+  an input without a final newline); the first version of this fix removed it there.
 
 ## [0.1.0] - 2026-12-15
 

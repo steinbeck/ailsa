@@ -21,17 +21,26 @@ def _sol_for_outlsd(sol_file: Path) -> "tuple[Path, bool]":
     (a comment such as "rank #1 ..." was enough). The copied input carries no information
     outlsd needs, so a temporary copy with ``#`` removed from it is handed over instead; the
     .sol file itself stays untouched. Line length does not matter (300-character lines pass).
+
+    The closing marker is the last character of the line before ``OUTLSD``: a line of its own
+    when the input ends with a newline, glued to the last input line ("EXIT#") when it does
+    not. Either way that one '#' stays; a .sol file without it is handed over unchanged.
     """
     lines = sol_file.read_text(errors="replace").splitlines(keepends=True)
     marker = next((i for i, ln in enumerate(lines) if ln.strip() == "OUTLSD"), None)
-    if marker is None:
+    if marker is None or marker < 2:
         return sol_file, False
-    end = marker - 1 if marker >= 1 and lines[marker - 1].strip() == "#" else marker
-    echo = range(1, end)
-    if not any("#" in lines[i] for i in echo):
+    close = marker - 1
+    body = lines[close].rstrip("\r\n")
+    if not body.endswith("#"):
         return sol_file, False
-    for i in echo:
+    newline = lines[close][len(body):]
+    last_echo = body[:-1]
+    if "#" not in last_echo and not any("#" in lines[i] for i in range(1, close)):
+        return sol_file, False
+    for i in range(1, close):
         lines[i] = lines[i].replace("#", "no.")
+    lines[close] = last_echo.replace("#", "no.") + "#" + newline
     fd, name = tempfile.mkstemp(prefix="outlsd-", suffix=".sol")
     with open(fd, "w") as fh:
         fh.writelines(lines)

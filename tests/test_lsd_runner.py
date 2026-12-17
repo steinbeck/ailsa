@@ -648,3 +648,40 @@ def test_sol_for_outlsd_removes_hash_from_echo_only(tmp_path: Path) -> None:
     clean = tmp_path / "clean.sol"
     clean.write_text("# From file: compound.lsd.\n; no hash here\n#\nOUTLSD\n0\n")
     assert _sol_for_outlsd(clean) == (clean, False)
+
+
+def test_sol_for_outlsd_keeps_closing_hash_glued_to_last_line(tmp_path: Path) -> None:
+    """An input without a final newline makes LSD write 'EXIT#': that '#' is the closing marker.
+
+    Found 2026-12-17: the generator writes no newline after EXIT, so the echo ended in 'EXIT#'
+    and the first version of the helper removed that marker too; outlsd then failed on every
+    such file (four end-to-end tests).
+    """
+    from ailsa.lsd.runner import _sol_for_outlsd
+
+    glued = tmp_path / "glued.sol"
+    glued.write_text("# From file: e.lsd.\nMULT 1 C 3 3\nEXIT#\nOUTLSD\n2 1\n0\n")
+    assert _sol_for_outlsd(glued) == (glued, False)
+
+    hashed = tmp_path / "hashed.sol"
+    hashed.write_text("# From file: e.lsd.\n; rank #1\nEXIT ; see #2#\nOUTLSD\n2 1\n0\n")
+    feed, temp = _sol_for_outlsd(hashed)
+    assert temp is True
+    lines = feed.read_text().splitlines()
+    assert lines[1:] == ["; rank no.1", "EXIT ; see no.2#", "OUTLSD", "2 1", "0"]
+    feed.unlink()
+
+
+def test_lsd_input_without_final_newline_converts(tmp_path: Path) -> None:
+    """Real LSD + outlsd: an input ending in 'EXIT' without newline, with and without a '#'."""
+    assert shutil.which("outlsd") is not None, "outlsd binary not found on PATH"
+    for name, comment in (("plain", ""), ("hashed", "; rank #1 note\n")):
+        work = tmp_path / name
+        work.mkdir()
+        lsd = work / "e.lsd"
+        lsd.write_text(comment + "MULT 1 C 3 3\nMULT 2 C 3 3\nHSQC 1 1\nHSQC 2 2\nEXIT")
+        result = LSDRunner().run_file(lsd, output_dir=work, timeout=60)
+        smiles = (work / "solutions.smi")
+        assert smiles.exists(), f"{name}: no solutions.smi; stderr {result.stderr!r}"
+        assert smiles.read_text().split()[0] == "CC", name
+        assert result.success is True, name
