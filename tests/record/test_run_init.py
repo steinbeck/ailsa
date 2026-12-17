@@ -529,3 +529,35 @@ def test_run_index_shows_only_the_active_run(
     res = CliRunner().invoke(cli, ["run", "index", "--format", "json"])
     listed = {r["run_id"] for r in json.loads(res.output)["runs"]}
     assert listed == {other["run_id"], mine["run_id"]}
+
+
+_CONCURRENT_FOLDER = """
+import sys
+import ailsa.record.env as e
+e.resolve_database_path = lambda: None
+from ailsa.record.runinit import init_run
+res = init_run(sys.argv[1], views=False)
+print(res["run_id"], res["created"])
+"""
+
+
+def test_concurrent_opencode_inits_share_one_run(workspace: Path, tmp_path: Path) -> None:
+    """OpenCode may run two tool calls of one step at once; two parallel `run init` calls from the
+    same folder must end in one run (found 2026-12-17: two run records within one second)."""
+    ds = _dataset(tmp_path)
+    proj = tmp_path / "project"
+    proj.mkdir()
+    env = {**os.environ, "AILSA_WORKSPACE": str(workspace), "XDG_CACHE_HOME": str(tmp_path / "c"),
+           "OPENCODE": "1"}
+    env.pop("CLAUDE_CODE_SESSION_ID", None)
+    env.pop("AILSA_RUN_DIR", None)
+    procs = [
+        subprocess.Popen([sys.executable, "-c", _CONCURRENT_FOLDER, str(ds)],
+                         stdout=subprocess.PIPE, text=True, env=env, cwd=proj)
+        for _ in range(4)
+    ]
+    outs = [p.communicate(timeout=60)[0].split() for p in procs]
+    assert len({o[0] for o in outs}) == 1, outs
+    assert sorted(o[1] for o in outs) == ["False", "False", "False", "True"]
+    runs = [p for p in workspace.iterdir() if p.is_dir() and (p / ".ailsa-run").exists()]
+    assert len(runs) == 1

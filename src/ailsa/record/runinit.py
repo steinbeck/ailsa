@@ -384,12 +384,14 @@ def init_run(
                 "finish that run or start a new session",
             )
 
-    # 3b. Folder reuse (harnesses without a session id, e.g. OpenCode): a run this folder is bound
-    # to is reused for the same dataset; another dataset or a finished run gets a new run, and the
-    # folder is bound to that one (step 6).
+    # 3b. Folder binding (harnesses without a session id, e.g. OpenCode): a run this folder is
+    # bound to is reused for the same dataset; another dataset or a finished run gets a new run,
+    # and the folder is bound to that one. Check and bind happen under the workspace lock (step
+    # 4): OpenCode can run two tool calls of one step at once.
     by_folder = pointer is None and folder_binding(environ)
     here = Path(cwd if cwd is not None else Path.cwd()).resolve()
-    if by_folder:
+
+    def folder_run() -> Any:
         ref = find_active_run(session_id="", cwd=here, env=environ)
         if (
             ref is not None
@@ -397,7 +399,8 @@ def init_run(
             and not (ref.run_dir / FINISHED).exists()
             and _run_fingerprint(ref.run_dir) == fingerprint
         ):
-            return _result(ref.run_id, ref.run_dir, False, [], None)
+            return ref
+        return None
 
     warnings = list(workspace_warnings(root))
     run_label = sanitize_label(ds.name if blind else (label or ds.name))
@@ -413,6 +416,9 @@ def init_run(
 
     # 4. Check and create under the workspace lock.
     with workspace_lock(root):
+        reuse = folder_run() if by_folder else None
+        if reuse is not None:
+            return _result(reuse.run_id, reuse.run_dir, False, [], None)
         prior = find_prior_runs(root, fingerprint)
         legacy = legacy_results(ds)
         readable = bool(prior or legacy)
@@ -487,6 +493,8 @@ def init_run(
             )
         except Exception as exc:  # noqa: BLE001
             warnings.append(f"index update failed: {exc}")
+        if by_folder:
+            bind_folder(root, here, run_dir)
 
     # 5. Environment (outside the lock).
     effective_web = web_tools
@@ -552,8 +560,7 @@ def init_run(
                 },
                 actor=_TOOL,
             )
-        elif by_folder:
-            bind_folder(root, here, run_dir)
+        elif by_folder:  # the pointer itself was written under the lock (step 4)
             append_event(
                 run_dir,
                 "run.bound",
