@@ -49,8 +49,28 @@ Status: Milestone v11.0 archived 2026-12-15
     erreichbar). Die Oberfläche startet nicht, weil der Server gleichzeitige Anfragen mit HTTP 500 beantwortet (gemessen:
     bei 4/10/40 parallelen Abrufen scheitern 11/14/62 von 83 Dateien). Fehlermeldung an `service.urz@uni-jena.de` liegt
     als Entwurf in Christophs Uni-Postfach (Drafts); senden tut er.
+  - *outlsd-Korrektur nachgebessert (17.12., `0e7e7a12`, gepusht):* die erste Fassung entfernte auch die Endmarke,
+    wenn sie an der letzten Eingabezeile klebt (`EXIT#`, Eingabe ohne Schlusszeilenumbruch); vier Ende-zu-Ende-Tests
+    fielen auf Sheldon. Jetzt volle Testsuite auf Sheldon 3610 bestanden, 0 fehlgeschlagen.
+  - *MiMo (Rechenzentrum) mit ailsa-lite 0.3.2 über OpenCode (17.12.):* Schlüssel auf Sheldon
+    `~/.config/urz-openwebui/api-key` (nur Christoph lesbar), Basis-URL `https://openwebui.test.hs-itz.de/api`, Modelle
+    `mimo-v2.6-pro-mopd`, `qwen3.8-27b-nvfp4`, `qwen3.8-flash-next-nvfp4`. Kontext 950 000 Tokens, ~106 Tokens/s,
+    Werkzeugaufrufe auch gestreamt in Ordnung; die HTTP-500-Störung vom 16.12. ist weg. Läufe auf CASE1–3 (dieselben
+    blinden Kopien wie im Qwen-Test, `~/llm/blind-mimo/` auf Sheldon, Skript `run_mimo.sh`): zwei richtig nach Skill
+    (24–35 min), einer formal falsch (LSD schloss die Wahrheit aus; das Modell nannte die richtige Substanz aus eigenem
+    Wissen plus `dereplicate`, trug aber einen falschen LSD-Kandidaten ein). Qwen: 0/3 in je 6 h. Prüfung der
+    Protokolle (privat auf vitus, `~/case-eval/qwen-blind/audit_mimo.py`, `first_truth.py`, `grade_mimo.py`): in den
+    zwei richtigen Läufen kam die Struktur zuerst aus LSD, nicht vom Modell. CASE1–3 sind erratbare Lehrbuchsubstanzen.
+  - *Werkzeugschwächen aus dem MiMo-Test:* (1) `ailsa --help` bietet die ausgemusterten `ailsa case`-Befehle an;
+    (2) `ailsa run index` zeigt Laufnamen aller Läufe im Arbeitsbereich (Blindheitslücke); (3) Hilfetexte von
+    `lsd rank` und `detect` nennen eine Benchmark-Substanz als Beispiel; (4) unter OpenCode findet AILSA den aktiven
+    Lauf nicht über Shells hinweg (mehrere Laufberichte je Lauf, Arbeitsordner außerhalb des OpenCode-Projekts);
+    (5) `run finalize` prüft nicht, ob der Kandidat zur gemeldeten Struktur passt.
 - **Läuft gerade:** nichts.
 - **Offene Entscheidungen bei Christoph:**
+  0. *MiMo-Benchmark.* Dieselben 40 blinden Benchmark-Datensätze wie Qwen (2/40) mit MiMo rechnen, 3 parallel, etwa
+     10–20 h auf dem Testdienst; vorher Werkzeugschwächen 1, 2, 4 beheben und `dereplicate` getrennt auswerten.
+     Empfehlung: ja, weil nur nicht erratbare Substanzen zeigen, ob das Verfahren mit MiMo trägt.
   1. *Nächster Meilenstein.* Die Weboberfläche ist jetzt zur Hälfte da: der Betrachter für fertige Läufe als Werkzeug.
      Es fehlen die Live-Ansicht laufender Läufe und die Übernahme ins Paket (`ailsa run view`). Alternative: faulon-ng
      als zweiter Strukturgenerator für große Moleküle, an denen LSD scheitert. Empfehlung: zuerst die Weboberfläche
