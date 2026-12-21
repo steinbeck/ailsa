@@ -727,3 +727,23 @@ def test_lsd_counts_ranged_hmbc_against_elim_per_atom_pair(tmp_path: Path) -> No
         counter = work / "solncounter"
         counts[name] = int(counter.read_text().split()[0]) if counter.exists() else 0
     assert counts == {"e1": 0, "e2": 1}
+
+
+def test_lsd_never_drops_a_cosy_line(tmp_path: Path) -> None:
+    """ELIM drops HMBC lines, never COSY lines: LSD stores a COSY as a fixed bond (LSD 3.5.3).
+
+    Pentane without fixed bonds: 'COSY 1 5' would close a ring the formula does not allow, and
+    LSD stops even with ELIM 3 0; 'HMBC 1 5' with ELIM 1 0 is dropped and the chain is found.
+    """
+    assert shutil.which("LSD") is not None, "LSD binary not found on PATH"
+    base = ("MULT 1 C 3 3\nMULT 2 C 3 2\nMULT 3 C 3 2\nMULT 4 C 3 2\nMULT 5 C 3 3\n"
+            "HSQC 1 1\nHSQC 2 2\nHSQC 3 3\nHSQC 4 4\nHSQC 5 5\n")
+    counts = {}
+    for name, extra in (("cosy", "COSY 1 5\nELIM 3 0\n"), ("hmbc", "HMBC 1 5\nELIM 1 0\n")):
+        work = tmp_path / name
+        work.mkdir()
+        (work / "p.lsd").write_text(base + extra)
+        subprocess.run(["LSD", "p.lsd"], cwd=work, capture_output=True, timeout=60)
+        counter = work / "solncounter"
+        counts[name] = int(counter.read_text().split()[0]) if counter.exists() else 0
+    assert counts == {"cosy": 0, "hmbc": 1}

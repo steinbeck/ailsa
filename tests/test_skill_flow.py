@@ -455,9 +455,11 @@ def test_case_engineer_spawn_prompt_names_budget() -> None:
 
 
 def test_index_version_and_changelog_budget() -> None:
-    assert 'version: "0.3.4"' in _read("INDEX.md")
+    assert 'version: "0.3.5"' in _read("INDEX.md")
     changelog = _read("CHANGELOG.md")
-    current = changelog.split("## 0.3.4", 1)[1].split("\n## ", 1)[0]
-    assert "elim-budget" in current and "per atom pair" in current
+    current = changelog.split("## 0.3.5", 1)[1].split("\n## ", 1)[0]
+    assert "COSY" in current and "fixed bond" in current
+    previous = changelog.split("## 0.3.4", 1)[1].split("\n## ", 1)[0]
+    assert "elim-budget" in previous and "per atom pair" in previous
     entry = changelog.split("## 0.3.2", 1)[1].split("\n## ", 1)[0]
     assert "time budget" in entry

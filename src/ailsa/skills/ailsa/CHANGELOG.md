@@ -3,6 +3,18 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.5
+
+Applies to: ailsa (frontier skill).
+
+- ELIM never drops a COSY line: LSD stores a COSY without a longer range as a fixed bond between
+  the two carbons (`COSY X Y` and `COSY X Y 3 3` alike). The LSD reference no longer says ELIM drops
+  "HMBC or COSY" correlations, and the gate G-ELIM-4 (a plain equivalence COSY could be dropped)
+  and its `elim-usage` sub-check are removed; `COSY X Y 3 3` stays the convention for equivalence
+  pairs. Basis: LSD 3.5.3 on a pentane with `COSY 1 5`, plain or `3 3`, with `ELIM 1 0` or
+  `ELIM 3 0`: error 420 every time, while `HMBC 1 5` with `ELIM 1 0` is dropped and solved
+  (2026-12-21; the weblucy lane found it in LSD's source, `corr.c`).
+
 ## 0.3.4
 
 Applies to: ailsa (frontier skill).

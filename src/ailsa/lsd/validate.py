@@ -577,12 +577,6 @@ def _check_elim(f: LSDFile, it: int | None) -> CheckResult:
             "HMBC with explicit bond range is immune to ELIM; use plain HMBC X Y so ELIM can act"
         )
         lines += ranged
-    plain = [c.line for c in f.cosy if c.equiv and c.plain]
-    if plain:
-        problems.append(
-            "plain COSY X Y equiv-pair is ELIM-droppable; write COSY X Y 3 3 to protect it"
-        )
-        lines += plain
     note = ""
     if it is None:
         note = " (iteration unknown: the iteration-1 sub-check was not evaluated)"

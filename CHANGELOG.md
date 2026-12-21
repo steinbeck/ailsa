@@ -18,7 +18,9 @@ All notable changes to this project are documented in this file. The format foll
   (WARNING) counts HMBC ranges allowed beyond 3 bonds and COSY lines allowed beyond 4 bonds
   against the ELIM exceptions, since LSD uses one exception per atom pair met that way. Measured
   with LSD 3.5.3; real-LSD tests guard both behaviours. Both skills give this reason in their
-  rule against bond ranges (ailsa 0.3.4, ailsa-lite 0.3.3).
+  rule against bond ranges (ailsa 0.3.4, ailsa-lite 0.3.3). Both skills (ailsa 0.3.5, ailsa-lite
+  0.3.4) and `elim-usage` no longer claim that ELIM can drop a COSY line: LSD stores a COSY as a
+  fixed bond.
 
 ### Changed
 

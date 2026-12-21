@@ -206,8 +206,8 @@ If either fails: flag `WARNING` ("atom-by-atom ranking prerequisites missing"). 
 ### ELIM usage (`WARNING`)
 
 Prevents: ELIM hides a wrong line instead of exposing it, and some line forms are immune to it.
-Reported as `elim-usage`, which also covers the explicit-bond-range HMBC and plain equivalence
-COSY sub-checks of the inventory validation.
+Reported as `elim-usage`, which also covers the explicit-bond-range HMBC sub-check of the
+inventory validation.
 
 - ELIM is expected after all HMBC lines are added and 0 plausible solutions remain.
 - ELIM present in iteration 1 before all HMBC lines are added: flag `WARNING` ("ELIM should only

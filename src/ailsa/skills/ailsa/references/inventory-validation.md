@@ -105,7 +105,7 @@ DEFF F1/F2/FEXP lines are present verbatim.
 ### Check 4: ELIM usage
 
 Read `elim_budget` from the constraint inventory (0 if absent). Reported as `elim-usage`; the
-three gates below are `WARNING` and flag procedural deviations without blocking the solver run.
+two gates below are `WARNING` and flag procedural deviations without blocking the solver run.
 No run or measurement singles out a fixed ceiling for the ELIM value, so the DA judges it from
 the run's own history of attempts and gives the reason in the verdict.
 
@@ -121,11 +121,6 @@ range met beyond 3 bonds uses one exception per atom pair (`elim-budget`; see
 hides a wrong line instead of exposing it. If ELIM is present in iteration 1 (inventory
 `iteration == 1`) and `elim_budget > 0`: `WARNING` -- ELIM belongs after all HMBC are included and
 0 plausible solutions remain.
-
-**G-ELIM-4: plain COSY equivalence pairs can be dropped by ELIM.** Prevents: ELIM drops an
-aromatic equivalence pair. If any aromatic COSY equivalence pair (tagged `; equiv-pair`) is
-written as plain `COSY X Y` (only 2 numeric arguments) and ELIM is present: `WARNING` -- write
-`COSY X Y 3 3` to protect the pair (LSD manual line 521).
 
 ### Check 5: failure-mode gate
 

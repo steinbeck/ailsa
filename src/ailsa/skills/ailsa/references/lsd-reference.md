@@ -232,11 +232,10 @@ COSY b b' 3 3   ; aromatic CH pair equivalence  ; equiv-pair  (illustrative)
   pressure that SYME was meant to, natively.
 - Tag every equivalence-derived COSY line with the comment `; equiv-pair`. The DA uses it to tell
   equivalence COSY from peak-data COSY: `grep -c "^COSY.*; equiv-pair" compound.lsd`.
-- Write every equivalence COSY with the explicit 3-bond range, `COSY X Y 3 3`, not plain
-  `COSY X Y`. With `ELIM N 0` (no bond-distance limit) a plain `COSY X Y` is a candidate for
-  elimination and may be dropped. The LSD manual (line 521) says a correlation with an explicit
-  bond range is never eliminated, so `COSY 4 7 3 3` locks the pair and keeps the aromatic ring
-  emerging.
+- Write every equivalence COSY as `COSY X Y 3 3`, the convention for these lines. LSD reads it
+  the same as plain `COSY X Y`: a COSY line without a longer range is a fixed bond between the
+  two carbons, and ELIM never drops it (measured with LSD 3.5.3; LSD stops with an error
+  instead).
 
 Derive the cross-ring pairs with the CLI tool; do not hand-derive the atom indices:
 
@@ -274,8 +273,8 @@ atoms, heteroatoms included, before running. If the count is odd, adjust one ato
 bond distance (0 = no limit). P2 stays 0, because a bond-distance limit would bring back the
 explicit range that ELIM cannot act on.
 
-ELIM is the native 4J tolerance mechanism. `ELIM N 0` lets the solver drop up to N HMBC or COSY
-correlations internally: it tries every subset of at most N dropped correlations and accepts a
+ELIM is the native 4J tolerance mechanism. `ELIM N 0` lets the solver drop up to N HMBC
+correlations internally (a COSY line is a fixed bond and is never dropped): it tries every subset of at most N dropped correlations and accepts a
 solution if any such subset leaves the remaining constraints satisfied. No pre-classification of
 4J candidates is needed. ELIM deliberately widens the solution set; the plausibility check and
 shiftpred's posterior ranking discriminate.
@@ -313,8 +312,6 @@ When this fails. Each of these is a `WARNING`:
 - ELIM in iteration 1, before all HMBC lines are added.
 - ELIM present while an HMBC line has an explicit bond range (4 numeric fields): that line is
   immune to ELIM.
-- ELIM present while equivalence COSY pairs lack the explicit `3 3` range: ELIM may drop aromatic
-  ring pairs.
 
 ## Filter block: ring exclusion and the single FEXP line
 

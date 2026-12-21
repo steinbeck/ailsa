@@ -102,8 +102,8 @@ COSY 4 7 3 3 ; equiv-pair
 ```
 
 Both numbers are proton numbers. A COSY peak from the spectrum is written plainly, like the
-first line. Equivalence pairs (section 4) carry the range `3 3` and the comment `; equiv-pair`;
-the explicit range keeps ELIM from dropping them.
+first line. Equivalence pairs (section 4) carry the range `3 3` and the comment `; equiv-pair`.
+LSD reads a COSY line as a fixed bond and never drops it, with or without the range.
 
 ### BOND, LIST, ELEM, PROP
 
@@ -124,7 +124,7 @@ PROP L1 1 L2    ; each atom of L1 has exactly 1 neighbour in L2
 ### ELIM: let LSD ignore a few correlations
 
 ```
-ELIM 1 0        ; LSD may drop up to 1 HMBC or COSY correlation
+ELIM 1 0        ; LSD may drop up to 1 HMBC correlation (never a COSY line)
 ```
 
 Only the form `ELIM N 0`, never in the first run, N at most 3. Section 10 says when.

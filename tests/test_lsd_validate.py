@@ -215,8 +215,9 @@ def test_elim_usage() -> None:
     assert by_id(run(BASE + "ELIM 4 2\n", iteration=2), "elim-usage").status == "fail"
     ranged = BASE + "HMBC 1 4 2 4\nELIM 1 2\n"
     assert by_id(run(ranged, iteration=2), "elim-usage").status == "fail"
+    # LSD never drops a COSY line (a fixed bond), so a plain equivalence COSY is no ELIM risk
     plain = BASE + "COSY 3 4 ; equiv-pair\nELIM 1 2\n"
-    assert by_id(run(plain, iteration=2), "elim-usage").status == "fail"
+    assert by_id(run(plain, iteration=2), "elim-usage").status == "pass"
     protected = BASE + "COSY 3 4 3 3 ; equiv-pair\nELIM 1 2\n"
     assert by_id(run(protected, iteration=2), "elim-usage").status == "pass"
     unknown = by_id(run(BASE + "ELIM 1 2\n"), "elim-usage")

@@ -3,6 +3,14 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.4
+
+Applies to: ailsa-lite.
+
+- ELIM never drops a COSY line (LSD stores it as a fixed bond), so the LSD-input reference no
+  longer says that ELIM may drop a COSY correlation or that the `3 3` range protects equivalence
+  pairs from it. Basis: see the ailsa changelog, 0.3.5.
+
 ## 0.3.3
 
 Applies to: ailsa-lite.
