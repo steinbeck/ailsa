@@ -223,6 +223,48 @@ def test_elim_usage() -> None:
     assert "not evaluated" in unknown.message
 
 
+
+# Path lengths as LSD 3.5.3 reads them (measured 2026-12-21 on a fixed butane chain where
+# C1 and H4 are always four bonds apart; found by the weblucy lane):
+# - a range above 3 bonds (or open, upper bound 0) counts only up to 3 bonds unless an ELIM
+#   with at least one exception is present; ELIM 0 x counts as no ELIM;
+# - an exact path length of 4 or more without such an ELIM stops LSD (error 293);
+# - an upper bound or exact length above the ELIM bond limit stops LSD (error 257);
+# - a COSY realised beyond 4 bonds uses up one ELIM exception (not in the manual).
+
+
+def test_path_lengths_hmbc_range_without_elim() -> None:
+    assert by_id(run(BASE), "path-lengths").status == "pass"
+    assert by_id(run(BASE + "HMBC 1 4 2 3\n"), "path-lengths").status == "pass"
+    for extra in ("HMBC 1 4 2 4\n", "HMBC 1 4 2 0\n", "HMBC (1 2) 4 2 4\n"):
+        c = by_id(run(BASE + extra), "path-lengths")
+        assert c.status == "fail" and c.severity == "CRITICAL", extra
+        assert "3 bonds" in c.message and c.lines, extra
+    zero = by_id(run(BASE + "HMBC 1 4 2 4\nELIM 0 4\n"), "path-lengths")
+    assert zero.status == "fail" and "0 exceptions" in zero.message
+    for ok in ("HMBC 1 4 2 4\nELIM 1 4\n", "HMBC 1 4 2 4\nELIM 1 0\n",
+               "HMBC 1 4 2 0\nELIM 1 4\n", "HMBC 1 4 4\nELIM 1 0\n"):
+        assert by_id(run(BASE + ok), "path-lengths").status == "pass", ok
+
+
+def test_path_lengths_cases_that_stop_lsd() -> None:
+    exact = by_id(run(BASE + "HMBC 1 4 4\n"), "path-lengths")
+    assert exact.status == "fail" and "293" in exact.message
+    for extra in ("HMBC 1 4 5\nELIM 1 4\n", "HMBC 1 4 2 5\nELIM 1 4\n"):
+        c = by_id(run(BASE + extra), "path-lengths")
+        assert c.status == "fail" and "257" in c.message, extra
+
+
+def test_cosy_beyond_four_bonds_uses_elim_exceptions() -> None:
+    assert by_id(run(BASE + "COSY 3 4 3 4\n"), "cosy-long-range").status == "pass"
+    one = by_id(run(BASE + "COSY 3 4 3 5\n"), "cosy-long-range")
+    assert one.status == "fail" and one.severity == "WARNING"
+    two = BASE + "COSY 3 4 3 5\nCOSY 2 3 3 5\n"
+    c = by_id(run(two + "ELIM 1 5\n", iteration=2), "cosy-long-range")
+    assert c.status == "fail" and "2" in c.message and len(c.lines) == 2
+    assert by_id(run(two + "ELIM 2 5\n", iteration=2), "cosy-long-range").status == "pass"
+
+
 def test_inventory_present() -> None:
     assert by_id(run(BASE), "inventory-present").status == "fail"
     assert by_id(run(BASE), "inventory-present").severity == "WARNING"

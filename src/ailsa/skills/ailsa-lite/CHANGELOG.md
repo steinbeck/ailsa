@@ -3,6 +3,16 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.3
+
+Applies to: ailsa-lite.
+
+- The rule against HMBC bond ranges gives its second reason: without an ELIM exception LSD
+  counts a range above 3 bonds only up to 3 bonds, so the 4J it is meant to allow is refused.
+  The correlation check in `checks-and-diagnosis.md` now also flags a range on a grouped line
+  (`HMBC (1 2) 4 2 4`). Basis: minimal LSD 3.5.3 examples (see the ailsa changelog, 0.3.3); 4 of
+  524 LSD files of the MiMo benchmark (2026-12-17) still had a range without ELIM.
+
 ## 0.3.2
 
 Applies to: ailsa-lite.

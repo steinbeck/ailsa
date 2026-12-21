@@ -90,7 +90,9 @@ HMBC (4 5) 9      ; carbon 4 or carbon 5 sees H-9
 - A proton on an equivalent pair: use the first copy's number for all its peaks.
 - Never `HMBC 5 5` (a carbon with its own proton: error 252). A peak at an HSQC position
   (13C within 1.5 ppm, 1H within 0.3 ppm) is one-bond leak-through: leave it out.
-- Never give a bond range (`HMBC 1 3 2 4`): ELIM can never drop such a line.
+- Never give a bond range (`HMBC 1 3 2 4`): ELIM can never drop such a line, and without an
+  ELIM exception LSD counts it only up to 3 bonds, so the 4J it is meant to allow is refused.
+  Write `HMBC 1 3`; ELIM escalation handles real 4J correlations.
 
 ### COSY: two protons three bonds apart
 

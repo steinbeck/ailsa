@@ -11,6 +11,13 @@ All notable changes to this project are documented in this file. The format foll
 - `tools/run-viewer/`: the run viewer. `ailsa-view` builds one self-contained web page from a
   finished run record (chemist and expert views, all spectra, team messages, solver runs,
   candidates, replay) and opens it in the browser. Not part of the installed package yet.
+- `ailsa lsd validate` checks explicit path lengths the way LSD reads them: `path-lengths`
+  (CRITICAL) flags an HMBC range above 3 bonds without an ELIM exception, which LSD silently
+  limits to 3 bonds so the 4J it is meant to allow is refused, as well as an exact length of 4 or
+  more without ELIM and a length above the ELIM bond limit (both stop LSD); `cosy-long-range`
+  (WARNING) counts COSY lines allowed beyond 4 bonds against the ELIM exceptions, since each one
+  met that way uses one up. Measured with LSD 3.5.3; a real-LSD test guards the behaviour. Both
+  skills (0.3.3) give this reason in their rule against bond ranges.
 
 ### Changed
 

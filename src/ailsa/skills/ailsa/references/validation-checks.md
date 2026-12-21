@@ -39,6 +39,7 @@ run may proceed with a justification, `INFO` is logged. Each check states the fa
 - Badlist completeness
 - Ranking prerequisites
 - ELIM usage
+- Path lengths
 - Fragment file existence
 - Single filter expression
 - Aromatic ring expectation
@@ -213,6 +214,23 @@ COSY sub-checks of the inventory validation.
   be added after all HMBC are included and 0 plausible solutions remain").
 - The command also warns on a large ELIM N; no run or measurement singles out a ceiling, so judge
   N from the run's own history of attempts and give the reason in the verdict.
+
+### Path lengths (`CRITICAL`, COSY part `WARNING`)
+
+Prevents: a line that says one thing to the reader and another to LSD. Measured with LSD 3.5.3;
+the manual does not describe the first and the last point.
+
+- An HMBC range above 3 bonds (`HMBC X Y 2 4`, or open `2 0`) counts only up to 3 bonds unless
+  an ELIM with at least one exception is present (`ELIM 0 b` counts as none). The 4J it is
+  meant to allow is silently refused, and a structure that needs it is excluded. On one
+  benchmark dataset this removed the true structure: no solution without ELIM, the truth among
+  22 candidates with it.
+- An exact path length of 4 or more (`HMBC X Y 4`) without such an ELIM stops LSD (error 293).
+- A path length above the ELIM bond limit (`HMBC X Y 2 5` with `ELIM 1 4`) stops LSD (error 257).
+- Each COSY met beyond 4 bonds uses up one ELIM exception (`COSY X Y 3 5` twice needs `ELIM 2 b`).
+
+Reported as `path-lengths` (`CRITICAL`) and `cosy-long-range` (`WARNING`). The fix for HMBC is
+the plain line `HMBC X Y`; ELIM escalation handles real 4J correlations.
 
 ### Fragment file existence (`CRITICAL`)
 

@@ -3,6 +3,21 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.3
+
+Applies to: ailsa (frontier skill).
+
+- Explicit HMBC path lengths: the LSD reference and the devil's advocate's checks give the second
+  reason against a range such as `HMBC X Y 2 4`. Without an ELIM exception LSD counts a range above
+  3 bonds only up to 3 bonds, so the 4J it is meant to allow is refused. G-ELIM-2 now applies with
+  or without ELIM, and the new `ailsa lsd validate` checks `path-lengths` (CRITICAL; also the
+  exact length of 4 or more without ELIM and a length above the ELIM bond limit, both of which
+  stop LSD) and `cosy-long-range` (WARNING; each COSY met beyond 4 bonds uses up one ELIM
+  exception) are listed. Basis: minimal LSD 3.5.3 examples (no solution with `HMBC 1 4 2 4` on a
+  butane chain, one with `ELIM 1 4` added), and one benchmark dataset whose truth was excluded
+  that way (no solution without ELIM, the truth among 22 candidates with it). Found by the
+  WebLucy work, 2026-12-17; rechecked 2026-12-21.
+
 ## 0.3.2
 
 Applies to: ailsa (frontier skill).

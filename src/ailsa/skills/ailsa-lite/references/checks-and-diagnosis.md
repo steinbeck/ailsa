@@ -18,7 +18,7 @@ Two grades are used below:
 # atoms: element counts, hydrogen total, sp2 count
 sed 's/;.*//' compound.lsd | awk '$1=="MULT"{n[$3]++; h+=$5; if($4==2) s++} END{for(e in n) printf "%s=%d ", e, n[e]; print "H=" h, "sp2=" s+0}'
 # correlations: prints each problem it finds; no output means none
-sed 's/;.*//' compound.lsd | awk '$1=="HSQC"{d[$3]++} $1=="HMBC"{h=($2~/^\(/)?$NF:$3; u[h]=1; if($2==h) print "HMBC to its own proton:", $0; if($2!~/^\(/ && NF>3) print "HMBC with bond range:", $0} END{for(x in u) if(!(x in d)) print "no HSQC for HMBC proton", x; for(x in d) if(d[x]>1) print "HSQC repeated for", x}'
+sed 's/;.*//' compound.lsd | awk '$1=="HSQC"{d[$3]++} $1=="HMBC"{h=($2~/^\(/)?$NF:$3; u[h]=1; if($2==h) print "HMBC to its own proton:", $0; g=$0; gsub(/\([^)]*\)/,"G",g); if(split(g,a," ")>3) print "HMBC with bond range:", $0} END{for(x in u) if(!(x in d)) print "no HSQC for HMBC proton", x; for(x in d) if(d[x]>1) print "HSQC repeated for", x}'
 # all other constraints, to read line by line
 grep -nE '^(BOND|LIST|ELEM|PROP|COSY|DEFF|FEXP|ELIM)' compound.lsd
 ```
@@ -51,7 +51,8 @@ grep -nE '^(BOND|LIST|ELEM|PROP|COSY|DEFF|FEXP|ELIM)' compound.lsd
   `ailsa pick hmbc` output; carbons closer than 1.5 times that step are unresolved. Treat any
   pair within 3 ppm with suspicion.
 - [ ] No HMBC with a bond range (`HMBC 1 3 2 4`, flagged by the second command). Write
-  `HMBC 1 3`: ELIM can never drop a correlation that has a range.
+  `HMBC 1 3`: ELIM can never drop a correlation that has a range, and without an ELIM exception
+  LSD counts a range above 3 bonds only up to 3 bonds, so the 4J it is meant to allow is refused.
 
 ### 1.4 Constraints
 

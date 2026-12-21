@@ -111,6 +111,7 @@ class Hmbc:
     protons: list[int]
     grouped: bool
     explicit_range: bool
+    lengths: tuple[int, ...] = ()  # the path length(s) after the two atom items, if any
 
 
 @dataclass
@@ -119,6 +120,7 @@ class Cosy:
     text: str
     equiv: bool
     plain: bool  # exactly two numbers, no explicit range
+    lengths: tuple[int, ...] = ()
 
 
 @dataclass
@@ -139,6 +141,8 @@ class LSDFile:
     bond: list[tuple[int, str]] = field(default_factory=list)
     prop: list[tuple[int, str]] = field(default_factory=list)
     elim: list[tuple[int, int | None]] = field(default_factory=list)
+    # (line, P1 = exceptions, P2 = maximum bonds of an eliminated correlation, 0 = no limit)
+    elim_full: list[tuple[int, int | None, int | None]] = field(default_factory=list)
     deff: list[Deff] = field(default_factory=list)
     fexp: list[tuple[int, str]] = field(default_factory=list)
     form: str | None = None
@@ -181,6 +185,11 @@ def _norm(text: str) -> str:
     return " ".join(text.split())
 
 
+def _lengths(items: list[str]) -> tuple[int, ...]:
+    """Path lengths given after the two atom items (one exact value or a range)."""
+    return tuple(int(x) for x in items[:2] if x.isdigit())
+
+
 def parse_lsd(text: str) -> LSDFile:
     """Parse the lines the checks need; raises NotAnLSDFile without a MULT line."""
     lsd = LSDFile()
@@ -220,12 +229,14 @@ def parse_lsd(text: str) -> LSDFile:
                         protons,
                         grouped=items[0].startswith("(") or items[1].startswith("("),
                         explicit_range=len(items) >= 4,
+                        lengths=_lengths(items[2:]),
                     )
                 )
         elif cmd == "COSY":
             nums = _ints(rest)
             lsd.cosy.append(
-                Cosy(no, _norm(code), "equiv-pair" in comment, plain=len(nums) == 2)
+                Cosy(no, _norm(code), "equiv-pair" in comment, plain=len(nums) == 2,
+                     lengths=_lengths(_ITEM.findall(rest)[2:]))
             )
         elif cmd == "BOND":
             lsd.bond.append((no, _norm(code)))
@@ -240,6 +251,9 @@ def parse_lsd(text: str) -> LSDFile:
         elif cmd == "ELIM":
             nums = _ints(rest)
             lsd.elim.append((no, nums[0] if nums else None))
+            lsd.elim_full.append(
+                (no, nums[0] if nums else None, nums[1] if len(nums) > 1 else None)
+            )
         elif cmd == "DEFF":
             name = toks[1] if len(toks) > 1 else ""
             q = _QUOTED.search(code)
@@ -575,6 +589,84 @@ def _check_elim(f: LSDFile, it: int | None) -> CheckResult:
     if problems:
         return CheckResult("elim-usage", WARNING, "fail", "; ".join(problems) + note, lines)
     return CheckResult("elim-usage", WARNING, "pass", "ELIM usage unremarkable" + note)
+
+
+def _elim_budget(f: LSDFile) -> tuple[int, int | None, int | None]:
+    """(exceptions, bond limit or None for none/0, ELIM line) of the last ELIM line."""
+    if not f.elim_full:
+        return 0, None, None
+    ln, p1, p2 = f.elim_full[-1]
+    return (p1 or 0), (p2 or None), ln
+
+
+def _check_path_lengths(f: LSDFile) -> CheckResult:
+    """Explicit HMBC path lengths as LSD reads them (measured with LSD 3.5.3, 2026-12-21).
+
+    A range above 3 bonds (or open, upper bound 0) counts only up to 3 bonds unless an ELIM
+    with at least one exception is present (ELIM 0 x counts as none), so the long-range
+    coupling it is meant to allow is silently refused. An exact length of 4 or more without
+    such an ELIM stops LSD (error 293); a length above the ELIM bond limit stops it (257).
+    """
+    exceptions, limit, elim_line = _elim_budget(f)
+    capped: list[int] = []
+    no_elim: list[int] = []
+    over: list[int] = []
+    for h in f.hmbc:
+        if not h.lengths:
+            continue
+        upper = h.lengths[-1]
+        if len(h.lengths) == 1:
+            if upper >= 4 and exceptions < 1:
+                no_elim.append(h.line)
+            elif limit is not None and upper > limit:
+                over.append(h.line)
+        elif upper == 0 or upper > 3:
+            if exceptions < 1:
+                capped.append(h.line)
+            elif limit is not None and upper > limit:
+                over.append(h.line)
+    problems: list[str] = []
+    zero = " (ELIM with 0 exceptions counts as no ELIM)" if elim_line and exceptions < 1 else ""
+    if capped:
+        problems.append(
+            "HMBC range beyond 3 bonds without an ELIM exception: LSD silently limits it to "
+            "3 bonds, so the long-range coupling it is meant to allow is never accepted" + zero +
+            "; write plain HMBC X Y (ELIM escalation handles 4J) or add ELIM n b with n >= 1 "
+            "and b >= the upper bound"
+        )
+    if no_elim:
+        problems.append(
+            "HMBC with an exact path length of 4 or more needs an ELIM with at least one "
+            "exception: LSD stops (error 293)" + zero
+        )
+    if over:
+        problems.append(
+            f"HMBC path length above the ELIM bond limit ({limit}): LSD stops (error 257)"
+        )
+    lines = sorted(set(capped + no_elim + over))
+    if problems:
+        return CheckResult("path-lengths", CRITICAL, "fail", "; ".join(problems), lines)
+    return CheckResult("path-lengths", CRITICAL, "pass", "explicit path lengths as LSD reads them")
+
+
+def _check_cosy_long_range(f: LSDFile) -> CheckResult:
+    """COSY allowed beyond 4 bonds: each one met that way uses up one ELIM exception.
+
+    Measured with LSD 3.5.3 (2026-12-21, not in the manual): two COSY lines that are both 5J
+    in the structure need ELIM 2 x; with ELIM 1 x that structure is excluded.
+    """
+    exceptions, _limit, _ln = _elim_budget(f)
+    long = [c.line for c in f.cosy if c.lengths and (c.lengths[-1] == 0 or c.lengths[-1] >= 5)]
+    if long and len(long) > exceptions:
+        return CheckResult(
+            "cosy-long-range", WARNING, "fail",
+            f"{len(long)} COSY line(s) allow more than 4 bonds, but ELIM allows {exceptions} "
+            "exception(s): each COSY met beyond 4 bonds uses up one ELIM exception, so a "
+            "structure needing more of them is excluded",
+            long,
+        )
+    return CheckResult("cosy-long-range", WARNING, "pass",
+                       "no COSY beyond 4 bonds without ELIM exceptions to cover it")
 
 
 def _check_inventory_present(inventory: dict[str, Any] | None,
@@ -1019,6 +1111,8 @@ def run_checks(
         _check_correlation_order(f),
         _check_ranking_prereqs(f),
         _check_elim(f, it),
+        _check_path_lengths(f),
+        _check_cosy_long_range(f),
         _check_inventory_present(inventory, inventory_error),
         _check_previous_file(it, prev, previous_inventory_error),
         _check_prev_kept(f, prev),

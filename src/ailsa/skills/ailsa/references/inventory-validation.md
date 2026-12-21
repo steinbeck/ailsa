@@ -109,9 +109,12 @@ three gates below are `WARNING` and flag procedural deviations without blocking 
 No run or measurement singles out a fixed ceiling for the ELIM value, so the DA judges it from
 the run's own history of attempts and gives the reason in the verdict.
 
-**G-ELIM-2: HMBC with an explicit bond range is immune to ELIM.** Prevents: ELIM cannot act on
-such a line. If any HMBC line contains an explicit bond range (4 numeric arguments) and `ELIM` is
-present: `WARNING` -- use plain `HMBC X Y` (no range) so ELIM can act on it (LSD manual line 549).
+**G-ELIM-2: HMBC with an explicit bond range.** Prevents: ELIM cannot act on such a line, and
+without ELIM a range above 3 bonds counts only up to 3 bonds, so a 4J it is meant to allow is
+refused. If any HMBC line contains an explicit bond range (4 numeric arguments), with or without
+`ELIM`: `WARNING` -- use plain `HMBC X Y` (no range). Without an ELIM exception a range above 3
+bonds is also a `CRITICAL` `path-lengths` failure of `ailsa lsd validate` (see
+`validation-checks.md`, Path lengths).
 
 **G-ELIM-3: ELIM added in the first iteration before all HMBC lines are included.** Prevents: ELIM
 hides a wrong line instead of exposing it. If ELIM is present in iteration 1 (inventory

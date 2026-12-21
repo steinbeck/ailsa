@@ -296,9 +296,13 @@ correlations to be dropped. "Plausible" means: the shifts and the double-bond eq
 consistent with the formula, an aromatic ring included where the shifts show one. Document each
 escalation in `[ITERATION-COMPLETE]`.
 
-Do not use an explicit bond range such as `HMBC X Y 2 4`: such lines are immune to ELIM (LSD
-manual line 549: a correlation with an explicit range is never eliminated, even with ELIM
-present).
+Do not use an explicit bond range such as `HMBC X Y 2 4`, for two reasons. Such lines are immune
+to ELIM (LSD manual line 549: a correlation with an explicit range is never eliminated, even
+with ELIM present). And without an ELIM exception LSD counts a range above 3 bonds only up to
+3 bonds (measured with LSD 3.5.3, not in the manual): the 4J the range is meant to allow is
+refused, and a structure that needs it is excluded. `ailsa lsd validate` reports it as
+`path-lengths`. Likewise each COSY met beyond 4 bonds (`COSY X Y 3 5`) uses up one ELIM
+exception.
 
 To see which correlations ELIM dropped, run
 `ailsa lsd analyze compound.sol compound.lsd --format json`. It shows the path lengths in each

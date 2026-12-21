@@ -685,3 +685,24 @@ def test_lsd_input_without_final_newline_converts(tmp_path: Path) -> None:
         assert smiles.exists(), f"{name}: no solutions.smi; stderr {result.stderr!r}"
         assert smiles.read_text().split()[0] == "CC", name
         assert result.success is True, name
+
+
+def test_lsd_caps_an_hmbc_range_without_elim(tmp_path: Path) -> None:
+    """The LSD behaviour the validator's path-lengths check relies on (LSD 3.5.3, 2026-12-21).
+
+    On a butane chain C1 and H4 are always four bonds apart. 'HMBC 1 4 2 4' alone finds no
+    structure: without an ELIM exception LSD counts the range only up to 3 bonds. With
+    'ELIM 1 4' it finds the chain. If a future LSD changes this, the check must follow.
+    """
+    assert shutil.which("LSD") is not None, "LSD binary not found on PATH"
+    base = ("MULT 1 C 3 3\nMULT 2 C 3 2\nMULT 3 C 3 2\nMULT 4 C 3 3\n"
+            "HSQC 1 1\nHSQC 2 2\nHSQC 3 3\nHSQC 4 4\nHMBC 1 4 2 4\n")
+    counts = {}
+    for name, extra in (("noelim", ""), ("elim", "ELIM 1 4\n")):
+        work = tmp_path / name
+        work.mkdir()
+        (work / "b.lsd").write_text(base + extra)
+        subprocess.run(["LSD", "b.lsd"], cwd=work, capture_output=True, timeout=60)
+        counter = work / "solncounter"
+        counts[name] = int(counter.read_text().split()[0]) if counter.exists() else 0
+    assert counts == {"noelim": 0, "elim": 1}
