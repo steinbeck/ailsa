@@ -3,6 +3,17 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.4
+
+Applies to: ailsa (frontier skill).
+
+- Correction of 0.3.3: with ELIM, an HMBC range met beyond 3 bonds does use up an ELIM exception,
+  one per atom pair, like a COSY met beyond 4 bonds. The `cosy-long-range` check is replaced by
+  `elim-budget`, which counts both against the ELIM exceptions. Basis: LSD 3.5.3 on a pentane
+  chain (ranges on two pairs: no solution with `ELIM 1 4`, one with `ELIM 2 4`; the earlier
+  example used the same pair twice), and two benchmark files whose true structure LSD accepts
+  only with one exception per long pair (2026-12-21).
+
 ## 0.3.3
 
 Applies to: ailsa (frontier skill).

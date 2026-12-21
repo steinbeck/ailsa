@@ -215,7 +215,7 @@ COSY sub-checks of the inventory validation.
 - The command also warns on a large ELIM N; no run or measurement singles out a ceiling, so judge
   N from the run's own history of attempts and give the reason in the verdict.
 
-### Path lengths (`CRITICAL`, COSY part `WARNING`)
+### Path lengths (`CRITICAL`, budget part `WARNING`)
 
 Prevents: a line that says one thing to the reader and another to LSD. Measured with LSD 3.5.3;
 the manual does not describe the first and the last point.
@@ -227,10 +227,13 @@ the manual does not describe the first and the last point.
   22 candidates with it.
 - An exact path length of 4 or more (`HMBC X Y 4`) without such an ELIM stops LSD (error 293).
 - A path length above the ELIM bond limit (`HMBC X Y 2 5` with `ELIM 1 4`) stops LSD (error 257).
-- Each COSY met beyond 4 bonds uses up one ELIM exception (`COSY X Y 3 5` twice needs `ELIM 2 b`).
+- With an ELIM exception, an HMBC range met beyond 3 bonds uses up one exception, and so does each
+  COSY met beyond 4 bonds; LSD counts them per atom pair (`HMBC 1 4 2 4` and `HMBC 4 1 2 4` are one
+  pair, ranges on two pairs need `ELIM 2 b`). A structure that needs more of them than ELIM allows
+  is excluded.
 
-Reported as `path-lengths` (`CRITICAL`) and `cosy-long-range` (`WARNING`). The fix for HMBC is
-the plain line `HMBC X Y`; ELIM escalation handles real 4J correlations.
+Reported as `path-lengths` (`CRITICAL`) and `elim-budget` (`WARNING`). The fix for HMBC is the
+plain line `HMBC X Y`; ELIM escalation handles real 4J correlations.
 
 ### Fragment file existence (`CRITICAL`)
 

@@ -649,24 +649,50 @@ def _check_path_lengths(f: LSDFile) -> CheckResult:
     return CheckResult("path-lengths", CRITICAL, "pass", "explicit path lengths as LSD reads them")
 
 
-def _check_cosy_long_range(f: LSDFile) -> CheckResult:
-    """COSY allowed beyond 4 bonds: each one met that way uses up one ELIM exception.
+def _long_range_pairs(f: LSDFile) -> tuple[dict[frozenset[str], int], dict[frozenset[str], int]]:
+    """Atom pairs allowed beyond the default range: HMBC ranges above 3 bonds, COSY above 4."""
+    def pair(items: list[int], other: list[int], text: str) -> frozenset[str]:
+        if len(items) == 1 and len(other) == 1:
+            return frozenset({str(items[0]), str(other[0])})
+        return frozenset({text})  # a grouped line counts as its own unit
+    hmbc: dict[frozenset[str], int] = {}
+    for h in f.hmbc:
+        if len(h.lengths) == 2 and (h.lengths[1] == 0 or h.lengths[1] > 3):
+            hmbc.setdefault(pair(h.carbons, h.protons, h.text), h.line)
+    cosy: dict[frozenset[str], int] = {}
+    for c in f.cosy:
+        if c.lengths and (c.lengths[-1] == 0 or c.lengths[-1] >= 5):
+            nums = _ints(c.text.split(None, 1)[1] if " " in c.text else "")
+            cosy.setdefault(frozenset(str(n) for n in nums[:2]) or frozenset({c.text}), c.line)
+    return hmbc, cosy
 
-    Measured with LSD 3.5.3 (2026-12-21, not in the manual): two COSY lines that are both 5J
-    in the structure need ELIM 2 x; with ELIM 1 x that structure is excluded.
+
+def _check_elim_budget(f: LSDFile) -> CheckResult:
+    """Long-range allowances drawn from the ELIM exceptions, one per atom pair.
+
+    Measured with LSD 3.5.3 (not in the manual): an HMBC range met beyond 3 bonds and a COSY met
+    beyond 4 bonds each use up one ELIM exception, counted per atom pair (C1-H4 and C4-H1 are
+    one pair). A structure that needs more of them than ELIM allows is excluded.
     """
     exceptions, _limit, _ln = _elim_budget(f)
-    long = [c.line for c in f.cosy if c.lengths and (c.lengths[-1] == 0 or c.lengths[-1] >= 5)]
-    if long and len(long) > exceptions:
+    hmbc, cosy = _long_range_pairs(f)
+    if not exceptions and not cosy:
+        # ranges without any exception are the CRITICAL path-lengths failure already
+        return CheckResult("elim-budget", WARNING, "pass", "no long-range allowance to budget")
+    need = len(hmbc) + len(cosy)
+    if need > exceptions:
+        lines = sorted(set(hmbc.values()) | set(cosy.values()))
         return CheckResult(
-            "cosy-long-range", WARNING, "fail",
-            f"{len(long)} COSY line(s) allow more than 4 bonds, but ELIM allows {exceptions} "
-            "exception(s): each COSY met beyond 4 bonds uses up one ELIM exception, so a "
-            "structure needing more of them is excluded",
-            long,
+            "elim-budget", WARNING, "fail",
+            f"long-range allowances on {need} atom pair(s) ({len(hmbc)} HMBC range(s) beyond 3 "
+            f"bonds, {len(cosy)} COSY beyond 4 bonds), but ELIM allows {exceptions} exception(s): "
+            "each pair met that way uses up one ELIM exception, so a structure that needs more of "
+            "them is excluded",
+            lines,
         )
-    return CheckResult("cosy-long-range", WARNING, "pass",
-                       "no COSY beyond 4 bonds without ELIM exceptions to cover it")
+    return CheckResult("elim-budget", WARNING, "pass",
+                       f"long-range allowances on {need} atom pair(s) within {exceptions} ELIM "
+                       "exception(s)")
 
 
 def _check_inventory_present(inventory: dict[str, Any] | None,
@@ -1112,7 +1138,7 @@ def run_checks(
         _check_ranking_prereqs(f),
         _check_elim(f, it),
         _check_path_lengths(f),
-        _check_cosy_long_range(f),
+        _check_elim_budget(f),
         _check_inventory_present(inventory, inventory_error),
         _check_previous_file(it, prev, previous_inventory_error),
         _check_prev_kept(f, prev),

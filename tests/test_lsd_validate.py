@@ -230,7 +230,9 @@ def test_elim_usage() -> None:
 #   with at least one exception is present; ELIM 0 x counts as no ELIM;
 # - an exact path length of 4 or more without such an ELIM stops LSD (error 293);
 # - an upper bound or exact length above the ELIM bond limit stops LSD (error 257);
-# - a COSY realised beyond 4 bonds uses up one ELIM exception (not in the manual).
+# - an HMBC range met beyond 3 bonds uses up one ELIM exception per atom pair, and so does a
+#   COSY met beyond 4 bonds (neither in the manual; two ranged lines on one pair, C1-H4 and
+#   C4-H1, use one exception, on two pairs two).
 
 
 def test_path_lengths_hmbc_range_without_elim() -> None:
@@ -255,14 +257,24 @@ def test_path_lengths_cases_that_stop_lsd() -> None:
         assert c.status == "fail" and "257" in c.message, extra
 
 
-def test_cosy_beyond_four_bonds_uses_elim_exceptions() -> None:
-    assert by_id(run(BASE + "COSY 3 4 3 4\n"), "cosy-long-range").status == "pass"
-    one = by_id(run(BASE + "COSY 3 4 3 5\n"), "cosy-long-range")
+def test_elim_budget_counts_long_range_pairs() -> None:
+    """Ranged HMBC beyond 3 bonds and COSY beyond 4 bonds draw on one ELIM budget, per atom pair."""
+    assert by_id(run(BASE + "COSY 3 4 3 4\n"), "elim-budget").status == "pass"
+    one = by_id(run(BASE + "COSY 3 4 3 5\n"), "elim-budget")
     assert one.status == "fail" and one.severity == "WARNING"
-    two = BASE + "COSY 3 4 3 5\nCOSY 2 3 3 5\n"
-    c = by_id(run(two + "ELIM 1 5\n", iteration=2), "cosy-long-range")
+    cosy2 = BASE + "COSY 3 4 3 5\nCOSY 2 3 3 5\n"
+    c = by_id(run(cosy2 + "ELIM 1 5\n", iteration=2), "elim-budget")
     assert c.status == "fail" and "2" in c.message and len(c.lines) == 2
-    assert by_id(run(two + "ELIM 2 5\n", iteration=2), "cosy-long-range").status == "pass"
+    assert by_id(run(cosy2 + "ELIM 2 5\n", iteration=2), "elim-budget").status == "pass"
+    # two ranged HMBC on two pairs need two exceptions; the same pair both ways needs one
+    two = BASE + "HMBC 1 4 2 4\nHMBC 2 3 2 4\n"
+    assert by_id(run(two + "ELIM 1 4\n", iteration=2), "elim-budget").status == "fail"
+    assert by_id(run(two + "ELIM 2 4\n", iteration=2), "elim-budget").status == "pass"
+    same = BASE + "HMBC 1 4 2 4\nHMBC 4 1 2 4\nELIM 1 4\n"
+    assert by_id(run(same, iteration=2), "elim-budget").status == "pass"
+    mixed = BASE + "HMBC 1 4 2 4\nCOSY 3 4 3 5\nELIM 1 5\n"
+    assert by_id(run(mixed, iteration=2), "elim-budget").status == "fail"
+
 
 
 def test_inventory_present() -> None:

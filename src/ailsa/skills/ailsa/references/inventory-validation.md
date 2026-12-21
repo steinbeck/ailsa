@@ -113,7 +113,8 @@ the run's own history of attempts and gives the reason in the verdict.
 without ELIM a range above 3 bonds counts only up to 3 bonds, so a 4J it is meant to allow is
 refused. If any HMBC line contains an explicit bond range (4 numeric arguments), with or without
 `ELIM`: `WARNING` -- use plain `HMBC X Y` (no range). Without an ELIM exception a range above 3
-bonds is also a `CRITICAL` `path-lengths` failure of `ailsa lsd validate` (see
+bonds is also a `CRITICAL` `path-lengths` failure of `ailsa lsd validate`, and with ELIM each
+range met beyond 3 bonds uses one exception per atom pair (`elim-budget`; see
 `validation-checks.md`, Path lengths).
 
 **G-ELIM-3: ELIM added in the first iteration before all HMBC lines are included.** Prevents: ELIM

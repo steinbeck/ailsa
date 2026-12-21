@@ -706,3 +706,24 @@ def test_lsd_caps_an_hmbc_range_without_elim(tmp_path: Path) -> None:
         counter = work / "solncounter"
         counts[name] = int(counter.read_text().split()[0]) if counter.exists() else 0
     assert counts == {"noelim": 0, "elim": 1}
+
+
+def test_lsd_counts_ranged_hmbc_against_elim_per_atom_pair(tmp_path: Path) -> None:
+    """Ranged HMBC met beyond 3 bonds use ELIM exceptions, one per atom pair (LSD 3.5.3).
+
+    Pentane chain: C1-H4 and C2-H5 are both four bonds. Two ranged lines on these two pairs need
+    ELIM 2 4; ELIM 1 4 finds nothing. The validator's elim-budget check relies on this.
+    """
+    assert shutil.which("LSD") is not None, "LSD binary not found on PATH"
+    base = ("MULT 1 C 3 3\nMULT 2 C 3 2\nMULT 3 C 3 2\nMULT 4 C 3 2\nMULT 5 C 3 3\n"
+            "HSQC 1 1\nHSQC 2 2\nHSQC 3 3\nHSQC 4 4\nHSQC 5 5\n"
+            "BOND 1 2\nBOND 2 3\nBOND 3 4\nBOND 4 5\nHMBC 1 4 2 4\nHMBC 2 5 2 4\n")
+    counts = {}
+    for name, extra in (("e1", "ELIM 1 4\n"), ("e2", "ELIM 2 4\n")):
+        work = tmp_path / name
+        work.mkdir()
+        (work / "p.lsd").write_text(base + extra)
+        subprocess.run(["LSD", "p.lsd"], cwd=work, capture_output=True, timeout=60)
+        counter = work / "solncounter"
+        counts[name] = int(counter.read_text().split()[0]) if counter.exists() else 0
+    assert counts == {"e1": 0, "e2": 1}

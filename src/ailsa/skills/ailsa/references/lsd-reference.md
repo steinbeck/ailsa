@@ -301,8 +301,8 @@ to ELIM (LSD manual line 549: a correlation with an explicit range is never elim
 with ELIM present). And without an ELIM exception LSD counts a range above 3 bonds only up to
 3 bonds (measured with LSD 3.5.3, not in the manual): the 4J the range is meant to allow is
 refused, and a structure that needs it is excluded. `ailsa lsd validate` reports it as
-`path-lengths`. Likewise each COSY met beyond 4 bonds (`COSY X Y 3 5`) uses up one ELIM
-exception.
+`path-lengths`. With ELIM, each range met beyond 3 bonds uses up one ELIM exception, and so does
+each COSY met beyond 4 bonds (`COSY X Y 3 5`), counted per atom pair (`elim-budget`).
 
 To see which correlations ELIM dropped, run
 `ailsa lsd analyze compound.sol compound.lsd --format json`. It shows the path lengths in each
