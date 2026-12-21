@@ -12,6 +12,15 @@ All notable changes to this project are documented in this file. The format foll
   finished run record (chemist and expert views, all spectra, team messages, solver runs,
   candidates, replay) and opens it in the browser. Not part of the installed package yet.
 
+### Changed
+
+- Benchmark figures (README, `docs/BENCHMARK.md`, the slide deck) now count against the structures
+  deposited at nmrXiv at the time of the benchmark, as the paper and its preprint do: 178 / 256
+  (69.5 %) at rank 1 and 189 / 256 (73.8 %) in the top 10; 77.1 % and 81.8 % of the 231 runs with a
+  report. The seven later-corrected answer keys follow as an addendum (182 / 256 and 193 / 256).
+  All derived figures (size bands, arms, paired comparison, blind-only subset, per-dataset table)
+  were regenerated with `scripts/build_benchmark_table.py` against the deposited structures.
+
 ### Fixed
 
 - `ailsa case scan` and `ailsa run start` now find the molecular-formula sidecar file under any
