@@ -672,14 +672,17 @@ def _check_elim_budget(f: LSDFile) -> CheckResult:
 
     Measured with LSD 3.5.3 (not in the manual): an HMBC range met beyond 3 bonds and a COSY met
     beyond 4 bonds each use up one ELIM exception, counted per atom pair (C1-H4 and C4-H1 are
-    one pair). A structure that needs more of them than ELIM allows is excluded.
+    one pair, and an HMBC and a COSY on the same two atoms are one too: LSD merges all
+    correlations between two atoms). A structure that needs more of them than ELIM allows is
+    excluded.
     """
     exceptions, _limit, _ln = _elim_budget(f)
     hmbc, cosy = _long_range_pairs(f)
     if not exceptions and not cosy:
         # ranges without any exception are the CRITICAL path-lengths failure already
         return CheckResult("elim-budget", WARNING, "pass", "no long-range allowance to budget")
-    need = len(hmbc) + len(cosy)
+    # LSD merges all correlations between the same two atoms, HMBC and COSY alike, into one
+    need = len(set(hmbc) | set(cosy))
     if need > exceptions:
         lines = sorted(set(hmbc.values()) | set(cosy.values()))
         return CheckResult(

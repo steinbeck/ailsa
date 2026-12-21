@@ -274,6 +274,9 @@ def test_elim_budget_counts_long_range_pairs() -> None:
     assert by_id(run(same, iteration=2), "elim-budget").status == "pass"
     mixed = BASE + "HMBC 1 4 2 4\nCOSY 3 4 3 5\nELIM 1 5\n"
     assert by_id(run(mixed, iteration=2), "elim-budget").status == "fail"
+    # an HMBC and a COSY on the same two atoms are one pair for LSD (one exception)
+    merged = BASE + "HMBC 1 4 2 4\nCOSY 1 4 3 5\nELIM 1 5\n"
+    assert by_id(run(merged, iteration=2), "elim-budget").status == "pass"
 
 
 
