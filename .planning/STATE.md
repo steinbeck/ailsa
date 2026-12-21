@@ -29,6 +29,23 @@ Phase: none (between milestones)
 Plan: none
 Status: Milestone v11.0 archived 2026-12-15
 
+**Nachtrag 2026-12-21 — Benchmark-Zahlen nach Paper-Zählweise, LSD-Pfadlängen:**
+
+- *Benchmark-Zahlen* (Christophs Freigabe über die Paper-Lane): README, `docs/BENCHMARK.md` und Folien zählen gegen die
+  bei nmrXiv hinterlegten Strukturen wie Paper und Preprint: 178/256 (69,5 %) Rang 1, 189 (73,8 %) Top 10; die sieben
+  korrigierten Antworten als Nachsatz (182/193). Alle abgeleiteten Zahlen neu gezählt (`850f5528`), Paper-Lane hat
+  abgeglichen: stimmig.
+- *LSD-Pfadlängen* (Befund der Lane „weblucy“, mit LSD 3.5.3 nachgemessen, alles gepusht bis `425b57b1`): Ein HMBC-Bereich
+  über 3 Bindungen wird ohne ELIM-Ausnahme auf 3 gekappt; mit ELIM verbraucht jedes lange Atompaar eine Ausnahme (HMBC
+  und COSY auf denselben Atomen zählen einmal); COSY-Zeilen verwirft LSD nie. `ailsa lsd validate`: neue Prüfungen
+  `path-lengths` (CRITICAL) und `elim-budget` (WARNING), Hinweis zu COSY-Äquivalenzpaaren entfernt; Skills ailsa 0.3.5,
+  ailsa-lite 0.3.4; Tests mit echtem LSD. Benchmark-Fehlschläge: nur CASE96 durch die Falle verursacht (mit LSD bestätigt).
+  Privat auf vitus: `assign.py` liest wie LSD (`--literal` = alt), `assignments.tsv` neu (45 Atome in 8 Fällen anders,
+  CASE100 neu), Notiz `~/Dropbox/develop/data/nmrdata/benchmark-grading-2026-10-01/TRAP-CHECK-2026-12-21.md`.
+- *Nebenbei:* HOSE-Test hing von der Uhrzeit im gzip-Kopf ab, jetzt deterministisch (`bf78e9b9`). Volle Testsuite auf
+  Sheldon 3624/0.
+- *Regel:* Läufe über 1 min mit dem Antwortschlüssel dürfen auf vitus laufen (Christoph, 21.12.; Gedächtnis).
+
 **Hier weitermachen (2026-12-17) — nach dem AILSA-Vortrag (16.12.): Run-Viewer im Repo, outlsd-Fehler behoben:**
 
 - **Erreicht 16./17.12. (alles gepusht bis `ab9beaff`):**
