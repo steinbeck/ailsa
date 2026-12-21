@@ -979,9 +979,11 @@ def test_unreadable_sdf_changes_nothing(tmp_path, derived_sdf):
 
     from ailsa.prediction.stats_generator import HOSEStatsBuildError
 
-    # gzip bytes under an .sdf name: SDMolSupplier reads zero molecules without an error
+    # gzip bytes under an .sdf name: SDMolSupplier reads zero molecules without an error.
+    # mtime=0 keeps the bytes fixed: with the current time in the gzip header, about one minute
+    # in 250 gave header bytes that RDKit counted as one record (seen 2026-12-21).
     empty = tmp_path / "renamed.sdf"
-    empty.write_bytes(gzip.compress(derived_sdf.read_bytes()))
+    empty.write_bytes(gzip.compress(derived_sdf.read_bytes(), mtime=0))
     with DatabaseManager(tmp_path / "e.db") as db:
         db.create_tables()
         _shiftpred_gen(db, derived_sdf).run(chunk_size=10, fresh=True)
