@@ -50,13 +50,25 @@ ol.flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; cou
 ol.flow li { counter-increment: s; display: grid; grid-template-columns: 2.2rem 1fr; gap: 12px; align-items: baseline }
 ol.flow li::before { content: counter(s); font: 500 .9rem var(--mono); color: var(--accent); border: 1px solid var(--line);
   border-radius: 50%; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; background: var(--surface) }
-.agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px }
+.agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px }
 .agent { border-top: 2px solid var(--line); padding-top: 8px; display: grid; gap: 2px }
 .agent b { font-weight: 600 }
 .agent span { color: var(--muted); font-size: .92rem }
 pre { margin: 0; background: var(--soft); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 14px/1.5 var(--mono) }
 .cite { border-left: 3px solid var(--line); padding-left: 14px; color: var(--muted); font-size: .95rem }
 footer { color: var(--muted); font-size: .88rem; border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 6px }
+/* Figures: each comes as a light and a dark SVG; the theme decides which one shows. */
+figure { margin: 0; display: grid; gap: 8px; justify-self: center; width: 100% }
+figure img { display: block; width: 100%; height: auto }
+figure .dark { display: none }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) figure .light { display: none }
+  :root:not([data-theme="light"]) figure .dark { display: block } }
+:root[data-theme="dark"] figure .light { display: none }
+:root[data-theme="dark"] figure .dark { display: block }
+figcaption { color: var(--muted); font-size: .88rem; max-width: 68ch }
+.duo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; align-items: center }
+@media (max-width: 720px) { .duo { grid-template-columns: 1fr } }
+.bench figure { padding-top: 4px }
 </style>
 </head>
 <body>
@@ -65,6 +77,11 @@ footer { color: var(--muted); font-size: .88rem; border-top: 1px solid var(--lin
     <span class="label">Computer-assisted structure elucidation</span>
     <h1 class="name">Ailsa<small>AI + LSD + agents</small></h1>
     <p class="lede">Ailsa determines the structure of an organic compound from its raw NMR spectra. Language-model agents do the expert work of a spectroscopist: they pick and filter peaks, turn the spectra into constraints for Jean-Marc Nuzillard's structure generator LSD, revise those constraints when LSD finds no solution or too many, and rank the candidates by predicted 13C shifts.</p>
+    <figure class="fig" style="max-width:640px">
+      <img class="light" src="images/caffeine-spectra-light.svg" alt="The 1H, 13C, HSQC and HMBC spectra of caffeine: HSQC and HMBC cross peaks on one map, the 1H spectrum along the top, the 13C spectrum along the left side, the structure in the corner" loading="lazy">
+      <img class="dark" src="images/caffeine-spectra-dark.svg" alt="" loading="lazy" aria-hidden="true">
+      <figcaption>What a run starts from: the <sup>1</sup>H, <sup>13</sup>C, HSQC (one bond, blue) and HMBC (two and three bonds, orange) spectra of caffeine, nmrXiv study S1328. The agents get the spectra and the molecular formula, nothing else.</figcaption>
+    </figure>
   </header>
 
   <section class="bench" aria-labelledby="bench-h">
@@ -75,12 +92,30 @@ footer { color: var(--muted); font-size: .88rem; border-top: 1px solid var(--lin
       <div><b>189</b><span>in the top ten (73.8%)</span></div>
       <div><b>8 to 39</b><span>heavy atoms per compound</span></div>
     </div>
+    <figure class="fig">
+      <img class="light" src="images/benchmark-funnel-light.svg" alt="Where the correct structure gets lost: 256 datasets run blind, 231 runs wrote a report, in 191 the correct constitution was among the candidates LSD generated, 189 had it in the top ten, 178 at rank 1" loading="lazy">
+      <img class="dark" src="images/benchmark-funnel-dark.svg" alt="" loading="lazy" aria-hidden="true">
+      <figcaption>When the correct structure reaches the ranking, it almost always lands in the top ten; the runs that fail mostly never generate it. 191 counts every candidate set LSD produced in a run, not only the final report.</figcaption>
+    </figure>
     <p>Every run started from Bruker 1D and 2D spectra and the molecular formula, without the name of the compound, and a separate script graded the reports against the structures deposited at nmrXiv. Seven of these proved wrong on re-examination; with them corrected, 182 datasets (71.1%) are ranked first. The explorer shows each dataset: the correct structure beside Ailsa's candidates, how well each candidate fits the 13C spectrum atom by atom, which correlation supports which bond, and how the run went.</p>
     <a class="btn" href="https://steinbeck.github.io/ailsa-benchmark/">Open the benchmark explorer →</a>
   </section>
 
+  <section aria-labelledby="size-h">
+    <h2 id="size-h">Where it struggles: size</h2>
+    <p>Every molecule up to 15 heavy atoms was solved; above 25 heavy atoms it is about half. When a large molecule fails, the correct structure was usually never generated: the constraints the agents set left it out, or the solver ran out of time. Ranking is not what limits it.</p>
+    <figure class="fig" style="max-width:680px">
+      <img class="light" src="images/benchmark-by-size-light.svg" alt="Outcome by molecule size, stacked to 100 percent: up to 15 heavy atoms 100 percent at rank 1 (40 datasets), 16 to 20 atoms 88 percent (32), 21 to 25 atoms 70 percent (70), 26 atoms or more 54 percent (114); the rest split into ranks 2 to 10, not in the top ten, and no report within the three-hour limit" loading="lazy">
+      <img class="dark" src="images/benchmark-by-size-dark.svg" alt="" loading="lazy" aria-hidden="true">
+    </figure>
+  </section>
+
   <section aria-labelledby="how-h">
     <h2 id="how-h">How a run works</h2>
+    <figure class="fig">
+      <img class="light" src="images/agent-loop-light.svg" alt="The working loop: the NMR chemist picks peaks and multiplicities, the LSD engineer writes the solver input and adds three to five HMBC correlations, the devil's advocate reviews it and can block it, LSD returns all structures that fit, and with ten or fewer the solution analyst ranks them; with too many the next batch goes in, with none the last batch is removed and tested singly, then ELIM" loading="lazy">
+      <img class="dark" src="images/agent-loop-dark.svg" alt="" loading="lazy" aria-hidden="true">
+    </figure>
     <ol class="flow">
       <li><p>Ailsa reads the processed Bruker data, typically 1H, 13C with DEPT or an edited HSQC, COSY and HMBC, together with the molecular formula.</p></li>
       <li><p>The agents pick and filter peaks, assign multiplicities and hybridisation, and write the LSD input: one numbered atom per carbon signal, its attached hydrogens, and every HSQC, COSY and HMBC correlation as a constraint.</p></li>
@@ -90,15 +125,31 @@ footer { color: var(--muted); font-size: .88rem; border-top: 1px solid var(--lin
     </ol>
   </section>
 
+  <section aria-labelledby="run-h">
+    <h2 id="run-h">One run, round by round</h2>
+    <p>Benchmark dataset CASE108, C<sub>20</sub>H<sub>30</sub>O<sub>2</sub> (nmrXiv S174). As HMBC correlations go in, the number of structures LSD returns falls from over 12,000 to 9, but from round 4 on the correct one is no longer among them. The devil's advocate then tests the correlations not yet used, finds two that only a conjugated diene explains, and the reopened search puts the correct structure at rank 1, after 52 minutes.</p>
+    <figure class="fig">
+      <img class="light" src="images/example-run-light.svg" alt="Solutions per LSD run on a logarithmic scale for benchmark dataset CASE108: from about 12,000 in run 1 down to 9 in run 7, with the correct constitution in the set in runs 1 to 3 only; runs 8a to 8d reopen the search with more ELIM allowance, and run 8d ranks the correct constitution first" loading="lazy">
+      <img class="dark" src="images/example-run-dark.svg" alt="" loading="lazy" aria-hidden="true">
+      <figcaption>Filled blue: the set holds the correct constitution; open: it does not; grey: too large to check. <a href="https://steinbeck.github.io/ailsa-benchmark/">The explorer</a> shows this run in full.</figcaption>
+    </figure>
+  </section>
+
   <section aria-labelledby="team-h">
     <h2 id="team-h">The agents</h2>
     <p>A coordinator runs the elucidation and calls specialists, each with its own instructions and tools:</p>
+    <div class="duo">
+    <figure class="fig">
+      <img class="light" src="images/agent-team-light.svg" alt="The agent team: a coordinator in the centre, around it the NMR chemist, the LSD engineer, the devil's advocate and the solution analyst, and a diagnostic agent held in reserve" loading="lazy">
+      <img class="dark" src="images/agent-team-dark.svg" alt="" loading="lazy" aria-hidden="true">
+    </figure>
     <div class="agents">
       <div class="agent"><b>NMR chemist</b><span>Peak picking, multiplicities, hybridisation, spectral quality.</span></div>
       <div class="agent"><b>LSD engineer</b><span>Writes the solver input, adds correlations, runs LSD.</span></div>
       <div class="agent"><b>Devil's advocate</b><span>Checks every solver input before LSD runs.</span></div>
       <div class="agent"><b>Solution analyst</b><span>Ranks the candidates and writes the final report.</span></div>
       <div class="agent"><b>Diagnostic specialist</b><span>Called when a run is stuck with no solution or too many.</span></div>
+    </div>
     </div>
   </section>
 
