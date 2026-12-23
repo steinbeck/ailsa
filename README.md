@@ -24,11 +24,10 @@ established packages it relies on (RDKit, nmrglue).
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/caffeine-spectra-dark.svg">
-  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/caffeine-spectra-light.svg" alt="The 1H, 13C, HSQC and HMBC spectra of caffeine: the HSQC and HMBC cross peaks on one map, the 1H spectrum along the top, the 13C spectrum along the left side, the structure of caffeine in the corner" width="600">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-team-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-team-light.svg" alt="The agent team: a coordinator in the centre, around it the NMR chemist, the LSD engineer, the devil's advocate and the solution analyst, and a diagnostic agent held in reserve" width="440">
 </picture>
 </p>
-<p align="center"><sub>What a run starts from: the <sup>1</sup>H, <sup>13</sup>C, HSQC (one-bond, blue) and HMBC (two- and three-bond, orange) spectra of caffeine, nmrXiv study S1328. The agents get the spectra and the molecular formula, nothing else.</sub></p>
 
 ---
 
@@ -77,12 +76,6 @@ that operates all of them end to end, without human intervention.
 
 ## The CASE Agent Team
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-team-dark.svg">
-  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-team-light.svg" alt="The agent team: a coordinator in the centre, around it the NMR chemist, the LSD engineer, the devil's advocate and the solution analyst, and a diagnostic agent held in reserve" width="440">
-</picture>
-</p>
 Structure elucidation is not a single algorithm — it is an iterative, judgement-heavy
 process where evidence from several spectra has to be weighed, constraints have to be
 built carefully, and wrong turns have to be caught before they waste a solver run. AILSA
@@ -149,6 +142,14 @@ puts the correct structure at rank 1, after 52 minutes.
 ---
 
 ## Running a CASE Elucidation
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/caffeine-spectra-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/caffeine-spectra-light.svg" alt="The 1H, 13C, HSQC and HMBC spectra of caffeine: the HSQC and HMBC cross peaks on one map, the 1H spectrum along the top, the 13C spectrum along the left side, the structure of caffeine in the corner" width="600">
+</picture>
+</p>
+<p align="center"><sub>What a run starts from: the <sup>1</sup>H, <sup>13</sup>C, HSQC (one-bond, blue) and HMBC (two- and three-bond, orange) spectra of caffeine, nmrXiv study S1328. The agents get the spectra and the molecular formula, nothing else.</sub></p>
 
 The team runs inside [Claude Code](https://claude.com/claude-code). The fastest path on a
 fresh machine is the CASE-host bootstrap, which provisions Python + dependencies, the LSD
