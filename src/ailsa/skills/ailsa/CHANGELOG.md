@@ -3,6 +3,18 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.6
+
+Applies to: ailsa (frontier skill).
+
+- Neutral wording: all agents and the coordinator argue from data, LSD file and connectivity, with
+  no compound names, compound classes or biosynthesis arguments. The analyst's "natural product
+  likelihood" check is replaced by a check of the heteroatom arrangement, the strain check no
+  longer refers to natural products, the analyst passes no name to `ailsa identify`, and G-IDENT
+  also flags class terms. Basis: owner decision 2026-12-23 after reading 18 blind runs: agents used
+  class terms in 10 of them, and one analyst searched the candidates for a class skeleton. No
+  measurement of the effect yet.
+
 ## 0.3.5
 
 Applies to: ailsa (frontier skill).

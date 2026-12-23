@@ -455,7 +455,7 @@ def test_case_engineer_spawn_prompt_names_budget() -> None:
 
 
 def test_index_version_and_changelog_budget() -> None:
-    assert 'version: "0.3.5"' in _read("INDEX.md")
+    assert 'version: "0.3.6"' in _read("INDEX.md")
     changelog = _read("CHANGELOG.md")
     current = changelog.split("## 0.3.5", 1)[1].split("\n## ", 1)[0]
     assert "COSY" in current and "fixed bond" in current
@@ -463,3 +463,15 @@ def test_index_version_and_changelog_budget() -> None:
     assert "elim-budget" in previous and "per atom pair" in previous
     entry = changelog.split("## 0.3.2", 1)[1].split("\n## ", 1)[0]
     assert "time budget" in entry
+
+
+def test_neutral_wording_in_every_role() -> None:
+    """No names, classes or biosynthesis arguments (owner decision 2026-12-23)."""
+    for rel in ("commands/case.md", *(f"agents/ailsa-{a}.md" for a in (
+            "nmr-chemist", "lsd-engineer", "solution-analyst", "devils-advocate", "diagnostic"))):
+        assert "**Neutral wording" in _read(rel), rel
+    analyst = _read("agents/ailsa-solution-analyst.md")
+    for word in ("terpenoid", "alkaloid", "polyketide", "Natural product likelihood"):
+        assert word not in analyst
+    entry = _read("CHANGELOG.md").split("## 0.3.6", 1)[1].split("\n## ", 1)[0]
+    assert "Neutral wording" in entry

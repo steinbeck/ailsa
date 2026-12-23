@@ -2,7 +2,7 @@
 name: ailsa-lite
 description: Determines the structure of an unknown organic compound from its NMR spectra and molecular formula, working as a structure elucidation chemist with the ailsa command line and the LSD solver. Use when asked to elucidate, solve or identify a structure from a folder of Bruker NMR data (13C, HSQC, HMBC; DEPT, APT or COSY if present). Same tools and rules as the full AILSA skill, condensed for one agent with a small context window.
 metadata:
-  version: "0.3.4"
+  version: "0.3.5"
   requires: "ailsa (the same commands the full AILSA skill uses); LSD and outlsd on PATH; the reference database"
 ---
 
@@ -22,7 +22,8 @@ reference files carry the detail; read each one when the workflow below says so,
    the answer before LSD has produced candidates. No web access.
 2. **Evidence for every claim.** Each atom property and each constraint must point to a peak, a
    correlation or a tool output. Never name a compound from memory: names come only from
-   `ailsa identify` run on a SMILES.
+   `ailsa identify` run on a SMILES. Use no compound classes (also no "-type" or "-like") and no
+   biosynthesis arguments; describe structures by rings, functional groups and shifts.
 3. **State lives in files in the work folder.** Keep `setup.md` (atoms and correlations),
    `iterations.md` (one entry per solver run) and one `compound.lsd` per iteration.
    Before writing a new LSD file, read the previous one; never rebuild it from memory.

@@ -1,10 +1,10 @@
-bd266d581a6fb4d5db69839db2e2a1aa12c40cfb6e4650cd8d9ab06537201dea  ./INDEX.md
-79307a2edb8fb7b1d15138b519ac78c131aad778751536f86de25f59760550c1  ./agents/ailsa-devils-advocate.md
-72a35746072d045173948b1a55db4ee745bd2057f89cd0a6dbe8f6ccd1d2d868  ./agents/ailsa-diagnostic.md
-0ea378d2781f8d20437ae83c883b27478d61fa7d8e2ae2d69f097eda05e69f06  ./agents/ailsa-lsd-engineer.md
-54ba6379606e075f0c808c644c72b9b1d07bc2bdf6f38e0425f75a752f8656a4  ./agents/ailsa-nmr-chemist.md
-f19a1158f05420a9112d76935532d481d47125a528151a770659b97be0dce25e  ./agents/ailsa-solution-analyst.md
-25bd7f850df91aefc7edfbd7c21db3a0229cad1e5d4cc66815fc5fe8c2bb601d  ./commands/case.md
+71288aa1001047801691bc3f982a060f2d85b5038cf3bb95e47a46e09b841bbb  ./INDEX.md
+4c8d6f9c360689ff8e7e05bbb78006e316759f71b9ab7a9c77d29a8324872702  ./agents/ailsa-devils-advocate.md
+c554e3fcc7d8b6d9b54083224aaf7ebfe7ddbec244313efe5b384d72af4b4b1a  ./agents/ailsa-diagnostic.md
+df3e76c3e03bea29f4d136e733fdc233b4fa8c4b8d8f0fdad96fb7a3fb3fdb5a  ./agents/ailsa-lsd-engineer.md
+dc7fef1e82682067fd4d0de97700c180257cd25baaccc61ff98a72585d6f7c49  ./agents/ailsa-nmr-chemist.md
+16c8120f51fb07f8e112d24e2a78ee41086f87aae64536ade051b8119d1513b4  ./agents/ailsa-solution-analyst.md
+f4d6b72729f5f55b44c1b7a86d1a667f12b96bb366a5584b78a27c3433066a12  ./commands/case.md
 d525b82cb6c58f2eb484a0dc8dd1e261cc4741ee5125175eba92231c5697b952  ./commands/dereplicate.md
 8f6d8b4927b0396856c611d4002f1f0bcd57ef2f295ecbae3a1bae9124b6ff72  ./commands/help.md
 657e81ee59c9041bd990c35310b41d8d4c27efa32a5c3ddfefee25378daf0080  ./commands/predict.md
@@ -26,4 +26,4 @@ c55aacb209c6a587e655acdb26bd7208a66ed7f0788fed174380c478d0fafeb4  ./references/m
 81481a4a229216ff492c49ac2b2fbec7d1cc8be13ff47b74fbb892494ae171c7  ./references/nmr-basics.md
 b27cfe834a2b5efd8e017cd874102ac926f9f11e804824fcbf07c879da4852b2  ./references/run-record.md
 64c3b424a650ce6725554167438516ac806e22a4e488e8189bac922e9953350c  ./references/smoke-test.md
-fcfb23ac61f72df98594d4b8cf592581eaa5c5e9a40b45c8d354f094f19ea554  ./references/validation-checks.md
+f51e5116eb04dd44db05bd2829611d325fbecc9c7c92c2f71b0efcded42cea6e  ./references/validation-checks.md

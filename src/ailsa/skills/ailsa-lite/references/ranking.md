@@ -77,10 +77,10 @@ Check each top candidate:
 1. **Functional groups match the shifts.** Acid or ester C=O at 160-185 ppm, ketone or
    aldehyde at 190-220, aromatic CH at 110-160. A group with no matching line is a failure.
 2. **DBE.** Rings plus double bonds must equal (2C + 2 + N - H) / 2 from the formula.
-3. **Strain.** 3- or 4-membered rings are very rare in natural products.
+3. **Strain.** No 3- or 4-membered ring without evidence for it in the spectra.
 4. **Systematic deviations** (section 3).
-5. **Natural-product likelihood.** A known scaffold class (terpenoid, alkaloid, polyketide,
-   phenylpropanoid), sensible heteroatom placement, no exotic groups (azide, perchlorate).
+5. **Heteroatom arrangement.** No O-O bond and no exotic group (azide, perchlorate) that no
+   measurement supports; N-N and N-O bonds are normal in many rings. A familiar skeleton or compound class is no evidence.
 6. **Aromatic evidence.** If the experiment has 4 or more lines at 110-160 ppm: a candidate
    with no aromatic ring is QUESTIONABLE; a candidate with no predicted shift at all in
    110-160 ppm is IMPLAUSIBLE. Predicted aromatic carbons matching the experimental count raise

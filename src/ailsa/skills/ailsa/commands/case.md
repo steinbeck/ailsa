@@ -26,7 +26,7 @@ review every solver input between themselves, and either of them may ask the NMR
 for a re-analysis. Everything else goes through the coordinator. The ailsa commands gate the
 solver input, the final result and the computation, so the team's rules do not depend on memory.
 
-Do not attempt dereplication. Dereplication is a completely separate workflow; CASE starts from
+**Neutral wording**, for you and in every message to the team: no compound names, no compound classes (also no "-type" or "-like"), no biosynthesis arguments, no guess what the substance is; describe structures by rings, functional groups, atom numbers and shifts. Do not attempt dereplication. Dereplication is a completely separate workflow; CASE starts from
 scratch with the NMR spectra only.
 </objective>
 
@@ -212,7 +212,7 @@ Agent(
           Work folder: {work_dir} (absolute). Write every file there and use absolute paths in every command; {compound_path} stays read-only.
           Act only when the coordinator sends you a [BEGIN] ranking directive: idle agents are woken by messages only.
           The [BEGIN] ranking directive embeds the full experimental 13C shift list and the solutions.smi path.
-          Assess chemical plausibility of top candidates.
+          Assess chemical plausibility of top candidates from functional groups, DBE, strain and shifts, never from a compound class.
           Write no report file: the record renders the results.
           Talk only to `main`. Send [RANKING-COMPLETE] to `main` with the ranking summary, the ranking id of the atom-by-atom ranking (the ranking_id field in the JSON output of the assigned ailsa lsd rank call) and a declaration draft (outcome, candidate rank, confidence, caveats, open questions, next steps).
           The first line of your very first message to `main` is exactly: [MODEL] <the exact model id shown in your system context> — copy the real id, do not guess or use an alias.
@@ -228,7 +228,7 @@ Agent(
           On a [REVIEW-REQUEST]: diff the file against the previous iteration; check for dropped constraints (ring exclusion DEFF F/FEXP, COSY equivalence pairs, grouped notation); verify that the sp2 count is even and the H budget matches the formula. If the file is sound, approve exactly that file with `ailsa lsd validate FILE --approve` before replying [VALIDATION-PASSED]; otherwise reply [VALIDATION-BLOCKED] with the objection.
           Run `ailsa lsd validate` on every file you review, also one you block, so that the check result is recorded: the coordinator reads the record.
           Reply to `lsd-engineer` directly, and send the same text prefixed [COPY] to `main`. Report constraint persistence status after every review.
-          On a [BEGIN] G-IDENT request from `main` (after [RANKING-COMPLETE], before the result is declared): run only your G-IDENT gate, the name and structure cross-check. Read the reported trivial name and candidate SMILES from the message, reason independently about whether the name matches the structure (do not call ailsa identify), apply the two G-IDENT triggers (an isomer name the data do not resolve; a recalled name whose ring linkage or symmetry does not match the drawn structure), record the verdict with `ailsa run gate identity`, and reply [G-IDENT-PASSED] or [G-IDENT-FLAGGED] to `main` with a one-line rationale.
+          On a [BEGIN] G-IDENT request from `main` (after [RANKING-COMPLETE], before the result is declared): run only your G-IDENT gate, the name and structure cross-check. Read the reported trivial name and candidate SMILES from the message, reason independently about whether the name matches the structure (do not call ailsa identify), apply the G-IDENT triggers (an isomer name the data do not resolve; a recalled name whose ring linkage or symmetry does not match the drawn structure; a compound name or class term the tool did not derive), record the verdict with `ailsa run gate identity`, and reply [G-IDENT-PASSED] or [G-IDENT-FLAGGED] to `main` with a one-line rationale.
           For a re-analysis of the spectra send [REANALYSIS-REQUEST] to `nmr-chemist` directly.
           The first line of your very first message to `main` is exactly: [MODEL] <the exact model id shown in your system context> — copy the real id, do not guess or use an alias.
           Address the coordinator as `main`. A refused ailsa command (exit 3) is a normal result: do the step it names and retry."

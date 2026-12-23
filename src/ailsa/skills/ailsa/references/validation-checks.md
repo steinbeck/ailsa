@@ -187,7 +187,7 @@ field, so grouped C-side forms such as `HMBC (5 6) 10` are handled correctly. Re
 Prevents: filters that are missing in a later iteration readmit strained rings (see the ring
 exclusion check).
 
-For natural products, expect `DEFF F1 "ring3"`, `DEFF F2 "ring4"` and one FEXP line: at least two
+Expect `DEFF F1 "ring3"`, `DEFF F2 "ring4"` and one FEXP line: at least two
 DEFF filter lines. If not: flag `WARNING`. A `DEFF NOT` line is `CRITICAL`. Reported as
 `ring-exclusion`, the same check as above.
 

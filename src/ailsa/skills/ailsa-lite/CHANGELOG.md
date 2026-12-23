@@ -3,6 +3,13 @@
 Each entry says which skill it applies to (see docs/SKILLS.md) and, for a change of behaviour,
 which measurement supports it.
 
+## 0.3.5
+
+Applies to: ailsa-lite.
+
+- Neutral wording and the heteroatom check instead of "natural-product likelihood". Basis:
+  see the ailsa changelog, 0.3.6.
+
 ## 0.3.4
 
 Applies to: ailsa-lite.
