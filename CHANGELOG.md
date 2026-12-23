@@ -24,6 +24,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- README with figures: the caffeine spectra a run starts from, the agent team, the working loop,
+  one benchmark run round by round, and the benchmark by size and as a funnel, each in a light
+  and a dark variant (`docs/site/`, with the scripts that draw or recolour them). The paired
+  comparison in the README now uses the paper's counting too (67 vs 39, 31 : 3, p = 7.7 · 10⁻⁷).
 - Benchmark figures (README, `docs/BENCHMARK.md`, the slide deck) now count against the structures
   deposited at nmrXiv at the time of the benchmark, as the paper and its preprint do: 178 / 256
   (69.5 %) at rank 1 and 189 / 256 (73.8 %) in the top 10; 77.1 % and 81.8 % of the 231 runs with a

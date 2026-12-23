@@ -22,6 +22,14 @@ underneath it. Everything the agents do is also available directly through the
 `ailsa` command-line toolkit, a thin integration layer around LSD and the other
 established packages it relies on (RDKit, nmrglue).
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/caffeine-spectra-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/caffeine-spectra-light.svg" alt="The 1H, 13C, HSQC and HMBC spectra of caffeine: the HSQC and HMBC cross peaks on one map, the 1H spectrum along the top, the 13C spectrum along the left side, the structure of caffeine in the corner" width="600">
+</picture>
+</p>
+<p align="center"><sub>What a run starts from: the <sup>1</sup>H, <sup>13</sup>C, HSQC (one-bond, blue) and HMBC (two- and three-bond, orange) spectra of caffeine, nmrXiv study S1328. The agents get the spectra and the molecular formula, nothing else.</sub></p>
+
 ---
 
 ## Table of Contents
@@ -69,6 +77,12 @@ that operates all of them end to end, without human intervention.
 
 ## The CASE Agent Team
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-team-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-team-light.svg" alt="The agent team: a coordinator in the centre, around it the NMR chemist, the LSD engineer, the devil's advocate and the solution analyst, and a diagnostic agent held in reserve" width="440">
+</picture>
+</p>
 Structure elucidation is not a single algorithm — it is an iterative, judgement-heavy
 process where evidence from several spectra has to be weighed, constraints have to be
 built carefully, and wrong turns have to be caught before they waste a solver run. AILSA
@@ -101,23 +115,12 @@ configuration without it — see that section for what changes and why.
 
 ### How a run unfolds
 
-```
-                    ┌────────────────────────────────┐
-                    │   Coordinator   /ailsa:case      │
-                    │   tasks · advisories ·           │
-                    │   records notes in the run record│
-                    └─────┬───────┬───────┬───────┬────┘
-                          │       │       │       │
-                 ┌────────▼──┐ ┌──▼──────────┐ ┌──▼───────────┐ ┌───▼─────────────┐
-                 │NMR Chemist│ │LSD Engineer │ │Devil's Advocate│ │Solution Analyst │
-                 └───────────┘ └──────┬──────┘ └───────▲────────┘ └─────────────────┘
-                                      │                │
-                                      └──◄───────────►─┘   direct review loop
-                                        every LSD file; solver runs only after approval
-
-                 NMR Chemist ◄────────── requests ─────────── LSD Engineer
-                           (additional HMBC correlations or detection results)
-```
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-loop-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/agent-loop-light.svg" alt="The working loop: the NMR chemist picks peaks and multiplicities, the LSD engineer writes the solver input and adds three to five HMBC correlations, the devil's advocate reviews it and can block it, LSD returns all structures that fit, and with ten or fewer the solution analyst ranks them; with too many the next batch of correlations goes in, with none the last batch is removed and tested singly, then ELIM" width="760">
+</picture>
+</p>
 
 The coordinator monitors progress, detects unproductive loops, intervenes with
 **advisory** constraints (telling the team *what* is wrong, not *how* to fix it, so the
@@ -129,6 +132,19 @@ a CASE run always starts from the raw spectra.
 The commands, agents and references live in
 [`src/ailsa/skills/ailsa/`](https://github.com/steinbeck/ailsa/tree/master/src/ailsa/skills/ailsa)
 as package data and are installed with `ailsa skill install ailsa --target claude`.
+
+A real run from the benchmark, dataset CASE108 (C<sub>20</sub>H<sub>30</sub>O<sub>2</sub>, nmrXiv
+S174): the number of structures LSD returns falls from over 12,000 to 9 as HMBC correlations go
+in, but by round 4 the correct one has dropped out. The devil's advocate then tests the
+correlations not yet used, finds two that only a conjugated diene explains, and the reopened search
+puts the correct structure at rank 1, after 52 minutes.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/example-run-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/example-run-light.svg" alt="Solutions per LSD run on a logarithmic scale for benchmark dataset CASE108: from about 12,000 in run 1 down to 9 in run 7, with the correct constitution in the set in runs 1 to 3 only; runs 8a to 8d reopen the search with more ELIM allowance, and run 8d ranks the correct constitution first" width="760">
+</picture>
+</p>
 
 ---
 
@@ -247,6 +263,21 @@ median 24), every one run on the current model:
 Runs that hit the time limit of about three hours without a report (25) count as failures here; of the
 231 runs that did report, 77.1 % have the correct structure first and 81.8 % in the top
 10. Molecules up to 15 heavy atoms were all solved; above 25 heavy atoms it is about half.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/benchmark-by-size-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/benchmark-by-size-light.svg" alt="Outcome by molecule size, stacked to 100 percent: up to 15 heavy atoms 100 percent at rank 1 (40 datasets), 16 to 20 atoms 88 percent (32), 21 to 25 atoms 70 percent (70), 26 atoms or more 54 percent (114); the rest split into ranks 2 to 10, not in the top ten, and no report within the three-hour limit" width="640">
+</picture>
+</p>
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/benchmark-funnel-dark.svg">
+  <img src="https://raw.githubusercontent.com/steinbeck/ailsa/master/docs/site/images/benchmark-funnel-light.svg" alt="Where the correct structure gets lost: 256 datasets run blind, 231 runs wrote a report, in 191 the correct constitution was among the candidates LSD generated, 189 had it in the top ten, 178 at rank 1" width="680">
+</picture>
+</p>
+<p align="center"><sub>When the correct structure reaches the ranking, it almost always lands in the top ten; the runs that fail mostly never generate it. The 191 counts every candidate set LSD produced in a run, not only the final report.</sub></p>
 Seven of the deposited answers were found wrong after the benchmark (see docs/BENCHMARK.md);
 with the corrected answers, 182 / 256 (71.1 %) are at rank 1 and 193 (75.4 %) in the top 10.
 
@@ -267,8 +298,8 @@ tested**.
 
 102 datasets have been run on two model generations; 101 enter the comparison (in one,
 the older model's run was in fact made with the current model). With each dataset as its
-own control, the current system solves 68 at rank 1 against 39, winning 32 and losing 3
-(exact McNemar, p = 4.2 · 10⁻⁷).
+own control, the current system solves 67 at rank 1 against 39, winning 31 and losing 3
+(exact McNemar, p = 7.7 · 10⁻⁷).
 
 The runs can be browsed in the
 **[benchmark explorer](https://steinbeck.github.io/ailsa-benchmark/)**.
