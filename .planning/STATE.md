@@ -29,6 +29,34 @@ Phase: none (between milestones)
 Plan: none
 Status: Milestone v11.0 archived 2026-12-15
 
+**Nachtrag 2026-12-23 — README und Projektseite mit Grafiken (alles gepusht, master `ebb23b60`, gh-pages `1f22148c`):**
+
+- *Anlass:* Christoph (über Vitus), nachdem das Preprint bei ChemRxiv eingereicht ist: GitHub-Seite und
+  github.io aufhübschen, Grafiken aus dem Vortrag, ein paar Spektren.
+- *Grafiken* in `docs/site/images/`, je hell und dunkel, Text als Pfade: Agenten-Team, Arbeitsschleife,
+  Beispiellauf CASE108, Benchmark nach Größe, Trichter, CASE-Pipeline (aus dem Vortragscode
+  `~/Dropbox/Documents/Projects/Ailsa-Presentation/folien/motive_ailsa.py` exportiert, mit `docs/site/recolour.py`
+  auf die Palette der Projektseite gebracht: Rot → Blau, dunkle Fassung aus der hellen); Koffein-Spektren
+  (HSQC + HMBC auf einer Karte, ¹H/¹³C am Rand) mit `docs/site/spectra_figure.py` aus dem CASE2-Datensatz
+  (nmrXiv S1328; Zuordnung war über `docs/infographics` schon öffentlich). Herkunft und Neubau:
+  `docs/site/README.md`. SVG-Ausgabe reproduzierbar (kein Datum, fester Hash-Salt).
+- *README:* Team als erstes Bild, Spektren eröffnen „Running a CASE Elucidation“, Arbeitsschleife statt
+  ASCII-Diagramm, Beispiellauf, Größe und Trichter bei der Evaluation; absolute Bildadressen (PyPI).
+  Nebenbei: Modellvergleich im README noch alte Zählung → 67 vs. 39, 31:3, p = 7,7·10⁻⁷.
+- *Projektseite* (gh-pages, https://steinbeck.github.io/ailsa/): Team im Kopf neben der Einleitung, danach
+  Agenten, „Built on LSD“, „How a run works“ (Spektren, Schleife, Schritte), Beispiellauf, Benchmark mit
+  Trichter, Größe, „Get started“. Private Vorschau: https://claude.ai/artifact/XL1rbLd2KDSj7Z6CdKtxga
+- *Offen:* Satz „A paper … is in preparation.“ (Projektseite, „Built on LSD“) erst ersetzen, wenn das
+  ChemRxiv-Preprint eine DOI hat (noch in Moderation; die Paper-Lane meldet sie). Bis dahin kein Link und
+  keine Formulierung, es sei erschienen. Titel: „Ailsa: structure elucidation of organic compounds from 2D
+  NMR data by language-model agents driving the LSD solver“.
+- *Regel (Christoph, 23.12.):* Die Einreichung bei der Zeitschrift wird in keinem öffentlichen Dokument
+  erwähnt (Repo, Seite, Commits); geprüft: keine Erwähnung.
+- *Fallstricke:* Vortragsgrafiken haben keinen echten Dunkelmodus (Kästen bleiben dunkel) → `recolour.py`;
+  die Vortragsschriften sind variable Fonts, matplotlib kann daraus nicht fett setzen (Export ohne
+  Fettschrift ist in Ordnung); Chrome-Headless macht Fenster nicht schmaler als ~500 px, Handyansicht
+  über einen 375-px-iframe prüfen; in zsh werden Variablen nicht in Wörter zerlegt (`--keep "#…"` einzeln).
+
 **Nachtrag 2026-12-21 — Benchmark-Zahlen nach Paper-Zählweise, LSD-Pfadlängen:**
 
 - *Benchmark-Zahlen* (Christophs Freigabe über die Paper-Lane): README, `docs/BENCHMARK.md` und Folien zählen gegen die
