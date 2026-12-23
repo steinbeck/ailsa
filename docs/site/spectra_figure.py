@@ -227,9 +227,10 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     for theme in THEMES:
         fig = figure(args, theme)
-        with matplotlib.rc_context({"svg.fonttype": "path"}):
+        # fixed hash salt and no date, so an unchanged figure gives an unchanged file
+        with matplotlib.rc_context({"svg.fonttype": "path", "svg.hashsalt": "ailsa"}):
             fig.savefig(f"{out}-{theme}.svg", transparent=True, bbox_inches="tight",
-                        pad_inches=0.05)
+                        pad_inches=0.05, metadata={"Date": None})
         if args.png:
             fig.savefig(f"{out}-{theme}.png", dpi=110, facecolor=THEMES[theme]["bg"],
                         bbox_inches="tight", pad_inches=0.1)
