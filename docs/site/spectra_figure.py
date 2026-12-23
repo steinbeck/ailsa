@@ -40,7 +40,9 @@ def read(dataset: Path, expno: int) -> tuple[np.ndarray, list[np.ndarray]]:
     return data, axes
 
 
-def window(data: np.ndarray, ppm: np.ndarray, hi: float, lo: float) -> tuple[np.ndarray, np.ndarray]:
+def window(
+    data: np.ndarray, ppm: np.ndarray, hi: float, lo: float
+) -> tuple[np.ndarray, np.ndarray]:
     keep = (ppm <= hi) & (ppm >= lo)
     return data[keep], ppm[keep]
 
@@ -50,7 +52,8 @@ def pooled(data: np.ndarray, ppm: np.ndarray, bins: int = 2500) -> tuple[np.ndar
     if data.size <= bins:
         return data, ppm
     edges = np.linspace(0, data.size, bins + 1).astype(int)
-    idx = [a + int(np.argmax(np.abs(data[a:b]))) for a, b in zip(edges[:-1], edges[1:]) if b > a]
+    pairs = zip(edges[:-1], edges[1:], strict=True)
+    idx = [a + int(np.argmax(np.abs(data[a:b]))) for a, b in pairs if b > a]
     return data[idx], ppm[idx]
 
 
@@ -154,7 +157,8 @@ def figure(args: argparse.Namespace, theme: str) -> plt.Figure:
         sub = data[np.ix_(rows, cols)]
         ax_2d.contour(f2[cols], f1[rows], sub, levels=contour_levels(sub, args.floor),
                       colors=colour, linewidths=0.7)
-        ax_2d.plot([], [], color=colour, lw=2, label=f"{kind}  ({'one bond' if kind == 'HSQC' else 'two or three bonds'})")
+        reach = "one bond" if kind == "HSQC" else "two or three bonds"
+        ax_2d.plot([], [], color=colour, lw=2, label=f"{kind}  ({reach})")
 
     ax_h.plot(h1_ppm, scaled(h1, h1_ppm, args.h_solvent), color=c["ink"], lw=0.8)
     ax_c.plot(-scaled(c13, c13_ppm, args.c_solvent), c13_ppm, color=c["ink"], lw=0.8)
