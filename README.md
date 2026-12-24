@@ -535,7 +535,27 @@ current preferred citation; a key reference is:
 RDKit · nmrglue for NMR file parsing · HOSE codes (W. Bremser, *Anal. Chim. Acta* **1978**,
 103, 355–365) · COCONUT and NMRShiftDB for reference data. COCONUT structures: COCONUT 2.0, December 2026 release (Chandrasekhar et al., Nucleic Acids Res. 53, D634 (2025), doi:10.1093/nar/gkae1063; https://coconut.naturalproducts.net, full SQL dump https://coconut.s3.uni-jena.de/prod/downloads/2026-12/coconut-dump-12-2026.sql; licence: CC0 as stated on the COCONUT download page). COCONUT 13C shifts: predicted with shiftpred 1.2.0 (accurate tier, https://github.com/steinbeck/shiftpred), not measured. Versions 1–5 used the structures of an earlier COCONUT release; versions 1–4 used the predicted 13C shifts published by J.-M. Nuzillard (doi:10.5281/zenodo.6561449).
 
-If you use AILSA itself, please also cite it (alongside LSD):
+### Cite AILSA
+
+AILSA and its benchmark are described in a preprint:
+
+> V. C. Nainala, S. Kuhn, N. E. Schlörer, J. C. Liermann, C. Steinbeck. *Ailsa: structure
+> elucidation of organic compounds from 2D NMR data by language-model agents driving the LSD
+> solver.* ChemRxiv **2026** ([doi:10.26434/chemrxiv.15014849/v1](https://doi.org/10.26434/chemrxiv.15014849/v1)).
+
+```bibtex
+@misc{ailsa_preprint,
+  author       = {Nainala, Venkata Chandrasekhar and Kuhn, Stefan and Schl{\"o}rer, Nils E.
+                  and Liermann, Johannes C. and Steinbeck, Christoph},
+  title        = {Ailsa: structure elucidation of organic compounds from 2D NMR data by
+                  language-model agents driving the LSD solver},
+  howpublished = {ChemRxiv preprint},
+  doi          = {10.26434/chemrxiv.15014849/v1},
+  year         = {2026}
+}
+```
+
+The software itself:
 
 ```bibtex
 @software{ailsa,

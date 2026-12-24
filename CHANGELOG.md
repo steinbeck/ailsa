@@ -24,6 +24,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- The preprint is public, so the README, `docs/BENCHMARK.md` and the project page name it instead
+  of saying that a paper is in preparation: Nainala, Kuhn, Schlörer, Liermann, Steinbeck, *Ailsa:
+  structure elucidation of organic compounds from 2D NMR data by language-model agents driving the
+  LSD solver*, ChemRxiv 2026, doi:10.26434/chemrxiv.15014849/v1. The DOI needs its `/v1`; without
+  it the resolver answers 404 (checked 2026-12-24, metadata verified at Crossref).
 - README with figures: the caffeine spectra a run starts from, the agent team, the working loop,
   one benchmark run round by round, and the benchmark by size and as a funnel, each in a light
   and a dark variant (`docs/site/`, with the scripts that draw or recolour them). The paired

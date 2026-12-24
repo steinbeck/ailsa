@@ -12,7 +12,7 @@ database entry, and dereplication is forbidden. Everything below is measured tha
 > moved six Opus-5 runs up and nothing else. Five further corrected answer keys followed
 > on 2026-12-14 (seven in total); they moved two more Opus-5 runs up. Since 2026-12-21 the
 > figures count against the structures deposited at nmrXiv at the time of the benchmark, as the
-> paper and its preprint do; the figures with the seven corrected keys follow as an addendum.
+> paper and its preprint ([doi:10.26434/chemrxiv.15014849/v1](https://doi.org/10.26434/chemrxiv.15014849/v1)) do; the figures with the seven corrected keys follow as an addendum.
 
 ---
 
