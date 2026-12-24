@@ -46,10 +46,11 @@ Status: Milestone v11.0 archived 2026-12-15
 - *Projektseite* (gh-pages, https://steinbeck.github.io/ailsa/): Team im Kopf neben der Einleitung, danach
   Agenten, „Built on LSD“, „How a run works“ (Spektren, Schleife, Schritte), Beispiellauf, Benchmark mit
   Trichter, Größe, „Get started“. Private Vorschau: https://claude.ai/artifact/XL1rbLd2KDSj7Z6CdKtxga
-- *Offen:* Satz „A paper … is in preparation.“ (Projektseite, „Built on LSD“) erst ersetzen, wenn das
-  ChemRxiv-Preprint eine DOI hat (noch in Moderation; die Paper-Lane meldet sie). Bis dahin kein Link und
-  keine Formulierung, es sei erschienen. Titel: „Ailsa: structure elucidation of organic compounds from 2D
-  NMR data by language-model agents driving the LSD solver“.
+- *Erledigt (24.12.):* Das Preprint ist öffentlich (ChemRxiv, doi:10.26434/chemrxiv.15014849/v1 — die DOI
+  löst nur mit „/v1“ auf, ohne 404; Titel, Autorenreihenfolge und Datum bei Crossref geprüft). Der Satz
+  „A paper … is in preparation.“ ist auf der Projektseite durch den Verweis ersetzt (gh-pages `fbc428a9`,
+  Seite gebaut und live geprüft), dazu ein Zitatblock in README, die DOI in `docs/BENCHMARK.md` und ein
+  Eintrag im Änderungsprotokoll (master `9ecc8e42`, gepusht). Öffentlich wird weiter nur das Preprint genannt.
 - *Regel (Christoph, 23.12.):* Die Einreichung bei der Zeitschrift wird in keinem öffentlichen Dokument
   erwähnt (Repo, Seite, Commits); geprüft: keine Erwähnung.
 - *Fallstricke:* Vortragsgrafiken haben keinen echten Dunkelmodus (Kästen bleiben dunkel) → `recolour.py`;
