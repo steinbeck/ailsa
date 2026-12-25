@@ -2,7 +2,7 @@
 
 The key and the scan script stay outside the repository and are read at test time only. On any
 machine but the maintainer's they are absent and the module is skipped. On the maintainer's
-checkout (recognised by the git-ignored identities table) a missing input fails instead, so the
+machine (recognised by the private identities table outside the repository) a missing input fails instead, so the
 check cannot go quiet when the date-stamped key folder is renamed; set
 AILSA_REQUIRE_ANSWER_SCAN=0 to skip there on purpose, or =1 to require it anywhere. Failure
 messages carry counts, dataset numbers and file:line, never compound names.
@@ -22,7 +22,7 @@ import pytest
 from tests.test_skill_frontier import PENDING
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-IDENTITIES = REPO_ROOT / ".planning" / "CASE-DATASET-IDENTITIES.md"
+IDENTITIES = Path.home() / "Dropbox/develop/ailsa-private/CASE-DATASET-IDENTITIES.md"
 ARMS = ("case-uat-results-opus5-rest", "case-uat-results-opus5-baseline")
 GRADING = Path.home() / "Dropbox/develop/data/nmrdata"
 SCAN = Path(
@@ -121,7 +121,7 @@ def test_no_benchmark_answer_in_skills(folder: Path) -> None:
 
 
 def _teaching_names() -> dict[str, str]:
-    """Dataset number -> bare compound name, from the git-ignored identities table."""
+    """Dataset number -> bare compound name, from the private identities table."""
     names = {}
     for line in IDENTITIES.read_text().splitlines():
         m = re.match(r"^\|\s*(CASE\d+)\s*\|[^|]*\|\s*\*\*([^*]+)\*\*", line)
