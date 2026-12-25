@@ -407,7 +407,7 @@ class TestPyLSDExtensions:
 
         LSD-3.4.9 rejects bare FORM command (error 102); the comment form
         documents the formula for humans without breaking the solver.
-        See .planning/findings/form-tolerance.md.
+        See docs/ENTSCHEIDUNGEN.md, section LSD.
         """
         result = LSDInputGenerator.emit_form("C13H18O2")
         assert result.startswith("; "), f"FORM must be a comment, got: {result}"

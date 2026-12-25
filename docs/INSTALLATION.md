@@ -121,9 +121,9 @@ sudo pip install "ailsa @ git+https://github.com/steinbeck/ailsa.git"
 The 13C shift prediction feature (`ailsa predict c13`, `ailsa lsd rank` solution
 ranking) requires the `hose-code-generator` package for HOSE code generation.
 
-### Python 3.10/3.11
+### Installing it
 
-On Python 3.10 or 3.11, hosegen installs automatically with all its dependencies.
+The package is not on PyPI and is no dependency of `ailsa`, so install it by hand on every Python version.
 
 ### Python 3.12+
 

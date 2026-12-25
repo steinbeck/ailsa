@@ -8,8 +8,7 @@ from ailsa.models import NusAcquisitionParams, NusSchedule
 def _exp3_hsqc_kwargs() -> dict:
     """Full valid exp3 (HSQC) parameter set, verified against the real fixture.
 
-    See .planning/phases/97-backend-integration-params-schedule/97-RESEARCH.md
-    "Exact Bruker Field Names" table for the source values.
+    The values come from the acqus/acqu2s/procs files of the exp3 fixture.
     """
     return {
         "pulse_program": "hsqcedetgpsp.3",

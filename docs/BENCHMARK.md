@@ -391,7 +391,7 @@ p 0.057 and 0.077 for the two shiftpred tiers). The gain is about five points at
 modest and the p values sit near 0.05. Dereplication by shifts, constitution level over 234 runs: rank 1 94, 93 and 101
 (old) against 97, 101 and 102 (shiftpred) at the three tolerance scales; the old database leaves 19 to 21 answers
 stereo-unresolved, the shiftpred shifts 0 to 1. Details, weaknesses and the regressions:
-`.planning/phases/108.1-licence-clean-13c-shifts-with-shiftpred/108.1-MEASUREMENT.md`.
+[108.1-MEASUREMENT.md](https://github.com/steinbeck/ailsa/blob/62ba2f84/.planning/phases/108.1-licence-clean-13c-shifts-with-shiftpred/108.1-MEASUREMENT.md).
 
 ### Reference database version 6 (COCONUT 2.0 structures): DB-dependent measurements
 
@@ -412,7 +412,7 @@ the database, so it is unaffected; the database matters for dereplication and fo
 
 Dereplication gains six rank-1 answers because seven answers are newly present in version 6 and none that
 was present is lost at rank 1. The HOSE path loses three net rank-1 runs, which is within chance. Details and
-weaknesses: `.planning/phases/108.2-fresh-coconut-export-as-structure-source/108.2-MEASUREMENT.md`.
+weaknesses: [108.2-MEASUREMENT.md](https://github.com/steinbeck/ailsa/blob/62ba2f84/.planning/phases/108.2-fresh-coconut-export-as-structure-source/108.2-MEASUREMENT.md).
 
 ### The reworked skill on the evaluation sample
 
@@ -449,7 +449,7 @@ skill), Claude Code changed (2.1.205 to 2.1.332), the ranking and reference data
 6), and the new skill ends runs earlier by its own time budget. The old result is a single run per dataset with
 unknown noise, 12 of the 25 datasets were unsolved in the old benchmark by design of the stratified draw
 (regression toward the mean works in both directions), and n = 25 per pass, so differences of two to three
-datasets are noise. Details: `.planning/phases/110-comparison-run/110-COMPARISON.md`.
+datasets are noise. Details: [110-COMPARISON.md](https://github.com/steinbeck/ailsa/blob/62ba2f84/.planning/phases/110-comparison-run/110-COMPARISON.md).
 
 ---
 

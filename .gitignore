@@ -92,3 +92,6 @@ scratchpad/
 tools/run-viewer/**/index.html
 tools/run-viewer/**/data.json
 tools/run-viewer/**/artifact/
+
+# Current state for the maintainers: local, overwritten instead of extended
+/STAND.md

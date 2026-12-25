@@ -8,7 +8,7 @@ echo "$staged" | grep -q -E '^(src/ailsa/skills/|tests/test_skill_|tests/skill_f
 
 root=$(git rev-parse --show-toplevel)
 PY=""
-for candidate in "$HOME/.venvs/ailsa/bin/python" "$root/.venv/bin/python"; do
+for candidate in "$HOME/.venvs/ailsa-pinned/bin/python" "$HOME/.venvs/ailsa/bin/python" "$root/.venv/bin/python"; do
   if [ -x "$candidate" ]; then PY="$candidate"; break; fi
 done
 if [ -z "$PY" ]; then

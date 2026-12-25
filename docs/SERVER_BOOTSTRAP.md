@@ -25,7 +25,7 @@ A CASE run needs **five** things present together. Missing any one makes
 
 ## 0. Prerequisites already on the host
 
-- `git`, `tmux`, a recent **Claude Code** CLI (`claude --version`), and GSD installed in `~/.claude`.
+- `git`, `tmux`, and a recent **Claude Code** CLI (`claude --version`).
 - Outbound network to GitHub, Figshare (the DB), and `http://eos.univ-reims.fr/LSD/` (the solver).
 
 ## 1. Python — avoid 3.13/3.14

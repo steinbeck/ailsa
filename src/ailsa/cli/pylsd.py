@@ -184,9 +184,9 @@ def pylsd_run(
 ) -> None:
     """Run PyLSD orchestration (DEPRECATED — use ailsa lsd run with ELIM escalation per D-05)."""
     click.echo(
-        "Warning: ailsa pylsd run is deprecated (Phase 80 D-05). "
+        "Warning: ailsa pylsd run is deprecated. "
         "Use ailsa lsd run with ELIM escalation instead. "
-        "See .planning/phases/80-long-range-4j-hmbc-connectivity-defect/80-CONTEXT.md",
+        "See docs/ENTSCHEIDUNGEN.md, section LSD",
         err=True,
     )
     # --- Guard: LSD must be available ---

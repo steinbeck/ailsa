@@ -64,14 +64,13 @@ python build.py
   in dark theme too.
 - **Slide order / count** → slides are `<section class="slide">` blocks in `build.py`;
   keep the footer counters (`0N / 08`) in sync if you add/remove one.
-- **Ground-truth data** (SMILES, formulas, nmrXiv IDs, solved status) came from
-  `.planning/CASE-DATASET-IDENTITIES.md` + `PROJECT.md`/`STATE.md` — update there first,
-  then mirror here.
+- **Ground-truth data** (SMILES, formulas, nmrXiv IDs, solved status) of the nine
+  worked examples are kept here; the figures come from the sources in the table below.
 
 ## When to update (recurring maintenance)
 
 The deck bakes in **project facts** that drift over time. Refresh it when they change —
-most commonly at **milestone close** (`/gsd-complete-milestone`), or when a CASE result
+most commonly at a release, or when a CASE result
 flips solved↔partial, or when the benchmark is re-run. This is also flagged as a
 maintenance pointer in the repo `CLAUDE.md`.
 
@@ -79,10 +78,10 @@ Things that go stale, and where they live in the source:
 
 | Fact | Source of truth | In this deck |
 |------|-----------------|--------------|
-| CASE1–9 identities / structures | `.planning/CASE-DATASET-IDENTITIES.md` | `gen_structures.py` (SMILES) + `build.py` (`CASES`) |
-| solved / partial status | blind-UAT log + `STATE.md` | `build.py` `CASES` status field (slide 7) |
+| CASE1–9 identities / structures | maintainer's private table | `gen_structures.py` (SMILES) + `build.py` (`CASES`) |
+| solved / partial status | maintainer's private run log | `build.py` `CASES` status field (slide 7) |
 | benchmark figures and run configuration | `docs/BENCHMARK.md` | `build.py` slide 6 |
-| headline numbers (DB, HOSE, fragments, tests, CLI groups) | `PROJECT.md` / `STATE.md` / `ailsa database info` | `build.py` slide-8 `.stats` |
+| headline numbers (DB, HOSE, fragments, tests, CLI groups) | `docs/BENCHMARK.md`, `ailsa database info`, test run | `build.py` slide-8 `.stats` |
 | agent roster and channels | `src/ailsa/skills/ailsa/agents/ailsa-*.md` | `build.py` slide 4 |
 
 Update the source first, then mirror into `build.py`, then rebuild (steps above).

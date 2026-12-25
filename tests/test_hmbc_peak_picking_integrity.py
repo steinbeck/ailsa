@@ -14,7 +14,7 @@ Two test classes:
                                 fraction-of-max space" property of FIX-12
 
 The empirical numbers/tolerances below are grounded in
-.planning/research/D04-emergent-ring/ibuprofen-correlation-analysis.md (the intensity
+ibuprofen-correlation-analysis.md, in git history (the intensity
 table) and the observed picks on the in-repo data:
   - global max ~7.48e7, global MAD sigma ~2.15e4
   - 3J-meta H4->C2  at C~140.76 x H~7.11  (intensity ~4.8e5, ~0.64% of max, SNR ~22)

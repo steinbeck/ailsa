@@ -9,7 +9,7 @@ include a FORM declaration. This test confirms the LSD binary (LSD-3.4.9)
 tolerates this — otherwise Phase 66 changes would silently break ailsa lsd run
 for files generated in pylsd_mode.
 
-See: .planning/findings/form-tolerance.md for the audit trail.
+See: docs/ENTSCHEIDUNGEN.md, section LSD for the audit trail.
 """
 
 import shutil
@@ -85,7 +85,7 @@ class TestLSDFormTolerance:
     @pytest.mark.xfail(
         reason=(
             "LSD-3.4.9 rejects bare 'FORM' command with error 102 "
-            "(see .planning/findings/form-tolerance.md). The test asserts "
+            "(see docs/ENTSCHEIDUNGEN.md, section LSD). The test asserts "
             "tolerance — it remains as a living regression: if a future LSD "
             "version starts accepting FORM, this test will unexpectedly PASS "
             "and xfail will become xpass, alerting us to revisit the "
@@ -165,7 +165,7 @@ class TestLSDFormTolerance:
 
         This test is NOT xfail — it is expected to PASS on LSD-3.4.9. If it fails,
         the '; FORM' comment mitigation has regressed (LSD changed comment handling).
-        See .planning/findings/form-tolerance.md for the mitigation record.
+        See docs/ENTSCHEIDUNGEN.md, section LSD for the mitigation record.
         """
         minimal_lsd = FIXTURE_DIR / "minimal.lsd"
         minimal_with_comment_form_lsd = FIXTURE_DIR / "minimal_with_comment_form.lsd"

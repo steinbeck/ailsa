@@ -3,7 +3,7 @@
 <!-- impeccable:product-schema 1 -->
 
 > Written 2026-11-23 without an interview: the owner asked for the prototype to be finished without
-> questions. Every fact below is inferred from `.planning/research/webview-redesign/SPEC.md`
+> questions. Every fact below is inferred from the web interface specification (private)
 > (draft 2.2) and the owner's statements in that session, and is marked *(inferred)* where the owner
 > has not confirmed it in so many words.
 

@@ -45,7 +45,7 @@ class LSDInputGenerator:
         """Emit a molecular-formula declaration as an LSD comment.
 
         LSD-3.4.9 rejects a bare `FORM` command with `error 102 - Unknown
-        command name: FORM` (see .planning/findings/form-tolerance.md). The
+        command name: FORM` (see docs/ENTSCHEIDUNGEN.md, section LSD). The
         formula is therefore emitted as a comment (`; FORM <formula>`) which
         LSD silently ignores while remaining visible to human readers and
         inventory-block consumers.
@@ -616,7 +616,7 @@ def detect_aromatic_cosy_pairs(
 
     For two groups of aromatic sp2 CH atoms detected by ailsa analyze grouping,
     pairs them cross-ring using the reversed-sort algorithm. Verified reference:
-    arm_a.lsd (.planning/phases/72-design-re-validation/experiment/arm_a.lsd)
+    arm_a.lsd (design experiment, kept in git history)
     → COSY 4 7 + COSY 5 6 → 2/2 aromatic solutions (ibuprofen present).
 
     Algorithm: zip(sorted(groupA.atom_ids), reversed(sorted(groupB.atom_ids)))

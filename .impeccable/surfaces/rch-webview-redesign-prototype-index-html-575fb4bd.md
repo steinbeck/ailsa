@@ -1,7 +1,7 @@
 ---
 version: 1
 slug: "rch-webview-redesign-prototype-index-html-575fb4bd"
-primary_target: ".planning/research/webview-redesign/prototype/index.html"
+primary_target: "tools/run-viewer/"
 related_targets: []
 ---
 

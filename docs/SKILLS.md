@@ -115,7 +115,7 @@ the coordinator.
 - **Rules carry their failure.** Every rule that stays in the skill names, in one sentence, the
   failure it prevents. A rule without evidence behind it was removed; the removal list, the
   replaced rules and the loss audit are in the phase record
-  (`.planning/phases/109-rework-the-case-workflow/109-RULES.md`).
+  ([109-RULES.md](https://github.com/steinbeck/ailsa/blob/62ba2f84/.planning/phases/109-rework-the-case-workflow/109-RULES.md)).
 
 The lean skill is unchanged by this workflow: it keeps one agent and its own rule set, and carries
 a change over only by the rule in "Which skill does a change touch".

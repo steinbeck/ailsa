@@ -4,7 +4,7 @@ import json, math
 with open("structures.json") as f:
     S = json.load(f)
 
-# ---- CASE1-9 worked examples (ground truth from .planning/CASE-DATASET-IDENTITIES.md) ----
+# ---- CASE1-9 worked examples (solved status: maintainer's private run log) ----
 CASES = [
     ("CASE1", "P9 / S51",   "solved",   "Benzene ring emerged from constraints — 0 ring-BONDs; Rank 1, exact InChIKey"),
     ("CASE2", "P42 / S1328", "solved",  "Purine alkaloid; two C=O + three N-CH₃ pin the xanthine core"),
