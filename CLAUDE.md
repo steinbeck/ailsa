@@ -21,7 +21,8 @@ uv build                  # wheel and sdist
 ailsa check               # are LSD, outlsd, reference database, predictor and skill ready?
 ```
 
-Setup, LSD, the reference database (`ailsa database download`) and NMRPipe: `docs/INSTALLATION.md`. A fresh environment
+Setup, LSD, the reference database (`ailsa database download`) and NMRPipe: `docs/INSTALLATION.md`;
+what NUS reconstruction needs per platform: `docs/NUS-PORTABILITY.md`. A fresh environment
 lacks `hosegen`; it is installed by hand (same document). Record every release in `CHANGELOG.md`.
 
 ## Layout
