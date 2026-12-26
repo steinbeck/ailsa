@@ -90,3 +90,6 @@ tools/run-viewer/**/artifact/
 
 # Current state for the maintainers: local, overwritten instead of extended
 /STAND.md
+
+# Removed planning folder: old checkouts may still hold private files there
+.planning/
