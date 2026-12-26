@@ -75,10 +75,6 @@ outlsd.out
 # Large background PDFs — kept locally for reference, deposited elsewhere (DOI/Zenodo) not in git
 background/*.pdf
 
-# Blind-UAT answer keys — keep LOCAL only, never push (public repo).
-# These map CASE datasets to their ground-truth identities / UAT outcomes.
-.planning/CASE-UAT-LOG.md
-
 # Scratch notes — working files, and they routinely quote compound identities
 # (InChIKey/SMILES) for datasets that are still to be run blind. Never tracked.
 scratchpad/
