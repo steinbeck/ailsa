@@ -61,6 +61,9 @@ All notable changes to this project are documented in this file. The format foll
   names OpenCode as the harness.
 - Inside an active run `ailsa run index` lists only that run (other runs' names and states
   stayed visible to a blind agent before).
+- `ailsa run close --reason "result declared"` is refused (exit 1) when no result is declared. The
+  run stays open, so a failed `ailsa run finalize` can be repeated; before, the close went through
+  and the result was lost.
 - `ailsa --help` no longer lists the retired `ailsa case` commands, which neither skill uses
   (they still run). Help texts no longer use the example compound's name or shifts.
 

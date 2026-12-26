@@ -397,6 +397,7 @@ ailsa run index --rebuild                        # rescan the workspace
 ailsa run finalize --outcome proposal --ranking latest --candidate 1 --confidence medium
 ailsa run finalize --outcome proposal --ranking rk02 --candidate 1 --confidence medium  # a named ranking (team runs)
 ailsa run close --reason "abandoned"             # close without a declared result
+ailsa run close --reason "result declared"       # after finalize; refused (exit 1, run stays open) without a declaration
 ailsa run budget                                 # time budget: limit, elapsed, remaining, stage
 ailsa run gate identity --verdict passed --ranking latest --candidate 1   # identity review (G-IDENT)
 ailsa run gate coverage --verdict pass           # multiplicity coverage verdict

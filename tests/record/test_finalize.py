@@ -413,6 +413,38 @@ def test_close_records_state_and_head(active: Path, workspace: Path) -> None:
     assert _invoke(["close"]).exit_code == 1
 
 
+@pytest.mark.parametrize("reason", ["result declared", "Result declared: proposal"])
+def test_close_as_declared_refused_without_declaration(active: Path, reason: str) -> None:
+    """A failed finalize followed by the close must leave the run open for a second try."""
+    failed = _invoke(["finalize", "--outcome", "proposal", "--ranking", "latest"])
+    assert failed.exit_code == 1
+    res = _invoke(["close", "--reason", reason])
+    assert res.exit_code == 1, res.output
+    assert "no result is declared" in res.stderr and "ailsa run finalize" in res.stderr
+    assert "run.finished" not in _types(active)
+    assert _invoke(FULL).exit_code == 0
+    assert _invoke(["close", "--reason", reason]).exit_code == 0
+
+
+def test_close_as_declared_refused_after_withdrawal(active: Path) -> None:
+    assert _invoke(FULL).exit_code == 0
+    assert _invoke(["finalize", "--withdraw", "--reason", "wrong candidate"]).exit_code == 0
+    assert _invoke(["close", "--reason", "result declared"]).exit_code == 1
+    assert "run.finished" not in _types(active)
+
+
+def test_close_as_declared_accepts_stale_declaration(active: Path) -> None:
+    """A solver run during the team's shutdown makes the result stale, not undeclared."""
+    assert _invoke(FULL).exit_code == 0
+    _solve(active, "it02", "d" * 64)
+    assert _invoke(["close", "--reason", "result declared"]).exit_code == 0
+
+
+def test_close_for_another_reason_needs_no_declaration(active: Path) -> None:
+    assert _invoke(["close", "--reason", "no result declared: smoke test"]).exit_code == 0
+    assert "run.finished" in _types(active)
+
+
 def test_resolve_ranking_latest_and_named(active: Path) -> None:
     _rank(active, 2)
     ev = _events(active)

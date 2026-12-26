@@ -13,15 +13,22 @@ from typing import Any
 from ailsa.record.events import FINISHED, MARKER, TEXT_CAP
 from ailsa.record.log import append_event, read_events
 
+# The reason the skills give when they close right after a successful ``ailsa run finalize``.
+DECLARED_REASON = "result declared"
+
 
 class CloseRefused(Exception):
-    """The run cannot be closed (already finished)."""
+    """The run cannot be closed (already finished, or no result declared as the reason claims)."""
 
 
 def close_run(
     run_dir: str | os.PathLike[str], reason: str, *, actor: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    """Append ``run.finished`` (fsync), update ``runs.json`` with state and chain head."""
+    """Append ``run.finished`` (fsync), update ``runs.json`` with state and chain head.
+
+    A reason that starts with "result declared" needs a valid declaration (a stale one counts):
+    after a failed ``finalize`` the run stays open, so the result can still be declared.
+    """
     from ailsa.record.fold import fold
     from ailsa.record.runinit import _entry_from_log, update_index
     from ailsa.record.workspace import workspace_root
@@ -32,6 +39,12 @@ def close_run(
     result = read_events(run)
     manifest = fold(result["events"], result["integrity"])
     state = (manifest.get("status") or {}).get("state")
+    claims_result = reason.strip().lower().startswith(DECLARED_REASON)
+    if claims_result and not (manifest.get("final") or {}).get("valid"):
+        raise CloseRefused(
+            "no result is declared, so the run stays open; run ailsa run finalize first, "
+            "or close with the reason why there is no result"
+        )
     append_event(
         run,
         "run.finished",
