@@ -27,6 +27,9 @@ All notable changes to this project are documented in this file. The format foll
 - Project documentation: `CLAUDE.md` is short, decisions with their reasons are in `docs/ENTSCHEIDUNGEN.md`, and
   `scripts/check.sh` runs a small LSD example plus the core tests. The pre-commit skill checks also find the
   `ailsa-pinned` environment (they were skipped there).
+- `docs/INSTALLATION.md` matches the code again: current minimum versions, shiftpred as a normal
+  dependency, `hosegen` only for the HOSE backend, setup of the test environment and the pre-commit
+  hook. The advice `pip install pylsd` is gone: that PyPI package is an unrelated line-segment detector.
 - The preprint is public, so the README, `docs/BENCHMARK.md` and the project page name it instead
   of saying that a paper is in preparation: Nainala, Kuhn, Schlörer, Liermann, Steinbeck, *Ailsa:
   structure elucidation of organic compounds from 2D NMR data by language-model agents driving the

@@ -30,19 +30,22 @@ AILSA's Python dependencies will be installed automatically. The core dependenci
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| nmrglue | >=0.9 | Bruker NMR file parsing |
+| nmrglue | >=0.12 | Bruker NMR file parsing |
 | numpy | >=1.24 | Numerical operations |
 | scipy | >=1.10 | Peak picking algorithms |
 | pydantic | >=2.0 | Data model validation |
 | rdkit | >=2023.0 | SD file parsing for databases |
-| click | >=8.0 | CLI framework |
+| click | >=8.2 | CLI framework |
 | tqdm | >=4.0 | Progress bars |
+| jsonschema | >=4.18 | Schema checks of the run record |
+| requests | >=2.28 | Downloads (reference database, nmrXiv) |
+| shiftpred | ==1.2.0 | 13C shift prediction and ranking |
 
 **Optional dependencies:**
 
 | Package | Purpose | Notes |
 |---------|---------|-------|
-| hose-code-generator | 13C shift prediction | See [Python 3.12 note](#13c-prediction-python-312) |
+| hose-code-generator | HOSE codes (`--backend hose`, HOSE tables) | Installed by hand, see [13C Prediction](#13c-prediction) |
 
 ## Quick Installation
 
@@ -99,16 +102,24 @@ For contributing or modifying AILSA:
 git clone https://github.com/steinbeck/ailsa.git
 cd ailsa
 
-# Create virtual environment
-python3 -m venv venv
-source venv/bin/activate
+# Test environment in .venv: the versions of uv.lock, with pytest, ruff and mypy
+uv sync --python 3.12 --extra dev --inexact      # --inexact keeps hosegen on a later sync
+uv pip install --no-deps "git+https://github.com/Ratsemaat/HOSE_code_generator.git"
 
-# Install in editable mode with dev dependencies
-pip install -e ".[dev]"
+# Skill checks before every commit that touches the skills (once per clone)
+ln -s ../../scripts/git-hooks/pre-commit .git/hooks/pre-commit
 
-# Verify installation
-pytest
+# Verify: small LSD example plus the core tests, under a minute (needs LSD, see below)
+scripts/check.sh
 ```
+
+`scripts/check.sh` takes the interpreter named in `PYTHON`, else the active environment, else
+`~/.venvs/ailsa-pinned`, else `.venv` in the clone. It covers LSD, prediction, ranking and the skills;
+run other tests, for example `tests/record/`, yourself, or everything with `scripts/check.sh --full`
+(several minutes). For the accurate predictor tier add `--extra accurate`.
+
+Without uv: `python3 -m venv .venv`, activate it, `pip install -e ".[dev]"`, then the same
+`--no-deps` install with `pip`.
 
 ### Option 4: System-Wide Installation
 
@@ -116,35 +127,28 @@ pytest
 sudo pip install "ailsa @ git+https://github.com/steinbeck/ailsa.git"
 ```
 
-## 13C Prediction (Python 3.12)
+## 13C Prediction
 
-The 13C shift prediction feature (`ailsa predict c13`, `ailsa lsd rank` solution
-ranking) requires the `hose-code-generator` package for HOSE code generation.
+`ailsa predict c13` and `ailsa lsd rank` use shiftpred, which is installed with `ailsa`. The
+`hose-code-generator` package (`hosegen`) is needed only for `--backend hose` and for building HOSE
+tables, but `ailsa check` reports it as missing (FAIL) until it is installed.
 
-### Installing it
+### hose-code-generator
 
 The package is not on PyPI and is no dependency of `ailsa`, so install it by hand on every Python version.
-
-### Python 3.12+
-
-On Python 3.12, the `hose-code-generator` package has a broken test dependency (`xmlrunner`) that fails to install. Install it manually without dependencies:
+On Python 3.12 and later its test dependency `xmlrunner` fails to install, so leave the dependencies out:
 
 ```bash
 # After installing AILSA
 pip install git+https://github.com/Ratsemaat/HOSE_code_generator.git --no-deps
 ```
 
-The `--no-deps` flag skips the broken `xmlrunner` dependency, which is only needed for running hosegen's own tests, not for HOSE code generation. The prediction features work correctly without it.
+`xmlrunner` is only needed for running hosegen's own tests, not for HOSE code generation.
 
 ### shiftpred (shift predictor)
 
-Prediction and ranking use shiftpred 1.2.0, installed from its git tag. The fast tier
-(default, numpy only):
-
-```bash
-uv pip install "shiftpred[rdkit] @ git+https://github.com/steinbeck/shiftpred@v1.2.0"
-# or: pip install "shiftpred[rdkit] @ git+https://github.com/steinbeck/shiftpred@v1.2.0"
-```
+Prediction and ranking use exactly shiftpred 1.2.0, a dependency of `ailsa` that pip takes from PyPI
+(`uv` in a clone takes the git tag `v1.2.0`). The fast tier is the default and needs only numpy.
 
 The optional accurate tier needs torch; on Linux use the CPU index:
 
@@ -169,7 +173,7 @@ print(f"HOSE prediction available: {HOSEGEN_AVAILABLE}")
 
 Or via CLI:
 ```bash
-ailsa predict c13 "CCO"  # Will show error if hosegen not installed
+ailsa predict c13 "CCO" --backend hose  # shows an error if hosegen is not installed
 ```
 
 ## External Dependencies
@@ -234,14 +238,6 @@ Expected output:
 ```
 LSD: available
 outlsd: available (SMILES conversion enabled)
-```
-
-### pyLSD (Alternative Solver)
-
-pyLSD is a Python wrapper around LSD with additional features. Install separately if needed:
-
-```bash
-pip install pylsd
 ```
 
 ## Reference Database
@@ -323,11 +319,9 @@ ailsa --version
 ### Run Tests
 
 ```bash
-# Quick test (if dev dependencies installed)
-pytest -q
-
-# Full test suite
-pytest
+# In a clone with the test environment (Installation Options, Option 3)
+scripts/check.sh          # quick: LSD example plus core tests, under a minute
+scripts/check.sh --full   # the whole suite, several minutes
 ```
 
 ### Test with Sample Data
@@ -387,21 +381,17 @@ which lsd
 
 ### Database Loading Slow
 
-**Problem**: Dereplication takes very long with COCONUT
+**Problem**: Dereplication takes very long
 
-**Solution**: This is normal for the first query. AILSA uses streaming mode so it doesn't load the entire 4.8 GB file into memory. Typical query time is 1-2 minutes for formula-based filtering.
+**Solution**: Look at the first line of the output. "Using SD file" means that no SQLite database was found and the slow fallback reads an SD file. Run `ailsa database download`; the output then says "Using database".
 
 ### Memory Issues
 
-**Problem**: Out of memory errors with large databases
+**Problem**: Out of memory errors when dereplicating against an SD file
 
-**Solution**: AILSA's COCONUT loader uses streaming mode by default. If you're still seeing issues:
+**Solution**: Use the SQLite database, which is queried by formula and not loaded. Without it, the small NMRShiftDB file of the repository works too:
 ```bash
-# Increase available memory
-ulimit -v unlimited
-
-# Or use NMRShiftDB instead
-ailsa dereplicate c13 spectrum formula --database data/reference/nmrshiftdb2withsignals.sd
+ailsa dereplicate c13 spectrum formula --database data/reference/nmrshiftdb2withsignals.sd.gz
 ```
 
 ### HOSE Code Generator Issues (Python 3.12)
@@ -418,9 +408,9 @@ ImportError: cannot import name '_TextTestResult' from 'unittest'
 pip install git+https://github.com/Ratsemaat/HOSE_code_generator.git --no-deps
 ```
 
-**Problem**: `hosegen package not installed` error when using prediction
+**Problem**: `hosegen package not installed` error with `--backend hose`
 
-**Solution**: Install hosegen as shown above. The prediction features require this package for HOSE code generation.
+**Solution**: Install hosegen as shown above, or use the default backend, which does not need it.
 
 ## Claude Code Skill Installation
 

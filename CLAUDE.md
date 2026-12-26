@@ -13,7 +13,7 @@ decided or rejected, and why; read it before reopening a question). A task is a 
 ## Commands
 
 ```bash
-scripts/check.sh          # the check: small LSD example plus the core tests, under a minute
+scripts/check.sh          # the check: small LSD example plus core tests (LSD, prediction, ranking, skills), under a minute
 scripts/check.sh --full   # the whole suite; minutes long, so run it on a compute host
 ruff check src tests      # has a known backlog; add nothing new
 mypy src/ailsa            # strict; numpy/rdkit stubs may stop it in current environments
@@ -22,8 +22,11 @@ ailsa check               # are LSD, outlsd, reference database, predictor and s
 ```
 
 Setup, LSD, the reference database (`ailsa database download`) and NMRPipe: `docs/INSTALLATION.md`;
-what NUS reconstruction needs per platform: `docs/NUS-PORTABILITY.md`. A fresh environment
-lacks `hosegen`; it is installed by hand (same document). Record every release in `CHANGELOG.md`.
+what NUS reconstruction needs per platform: `docs/NUS-PORTABILITY.md`. A fresh clone needs the test environment
+and the pre-commit hook (same document, Option 3). Record every release in `CHANGELOG.md`.
+
+`check.sh` skips everything else, for example `tests/record/`, `tests/nus/`, `tests/readers/` and the benchmark
+harness: also run the tests of what you changed.
 
 ## Layout
 
@@ -65,7 +68,8 @@ The project page is the branch `gh-pages`; its figures come from `docs/site/`.
 
 ## Traps
 
-- Two LSD versions on one machine: `command -v LSD` must show 3.5.3. Long-lived shells keep an old PATH.
+- Two LSD versions on one machine: `command -v lsd LSD` must show 3.5.3 for both. The solver is started as `lsd`, while
+  `ailsa check` and some tests look for `LSD`; on Linux these are two files. Long-lived shells keep an old PATH.
 - `LSD` without arguments waits for input. In zsh `$VAR` is not split into words.
 - Do not mix files from `tests/` and `tests/record/` in one pytest call; the record fixtures go missing.
 - The editable install points at one `src/`. In a git worktree set `PYTHONPATH=<worktree>/src`.

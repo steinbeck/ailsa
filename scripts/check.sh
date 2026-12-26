@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
-# The project check: a small LSD example end to end, then the core tests (under a minute).
+# The project check: a small LSD example end to end, then the core tests (under a minute): LSD, prediction,
+# ranking and skills. Not covered: everything else, e.g. tests/record, tests/nus, tests/readers, the benchmark harness.
 #   scripts/check.sh          example + core tests
 #   scripts/check.sh --full   example + the whole suite (minutes; run it on a compute host)
-# PYTHON=<interpreter> chooses the environment; default: the active one, else ~/.venvs/ailsa-pinned.
+# PYTHON=<interpreter> chooses the environment; default: the active one, else ~/.venvs/ailsa-pinned, else .venv here.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
 [ -d "$HOME/opt/ailsa-bin" ] && export PATH="$HOME/opt/ailsa-bin:$PATH"
 if [ -z "${PYTHON:-}" ]; then
-  if [ -z "${VIRTUAL_ENV:-}" ] && [ -x "$HOME/.venvs/ailsa-pinned/bin/python" ]; then
-    PYTHON="$HOME/.venvs/ailsa-pinned/bin/python"
-  else PYTHON=python; fi
+  PYTHON=python
+  if [ -z "${VIRTUAL_ENV:-}" ]; then
+    for candidate in "$HOME/.venvs/ailsa-pinned/bin/python" "$root/.venv/bin/python"; do
+      if [ -x "$candidate" ]; then PYTHON="$candidate"; break; fi
+    done
+  fi
 fi
+"$PYTHON" -c 'import pytest, rdkit, shiftpred' || {
+  echo "check.sh: $PYTHON is no test environment; set it up as in docs/INSTALLATION.md, Option 3" >&2; exit 1; }
 export PYTHONPATH="$root/src${PYTHONPATH:+:$PYTHONPATH}"
 work="$(mktemp -d)"; trap 'rm -r "$work"' EXIT
 

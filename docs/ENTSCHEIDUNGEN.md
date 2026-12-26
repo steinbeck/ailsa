@@ -37,8 +37,8 @@ Older planning records can be read at commit
 
 - **Native commands only**: `SYME` and `DEFF NOT` do not exist in LSD. Equivalence is written with BOND/COSY, ring
   exclusion with `DEFF F`/one `FEXP` line. Guarded by `ailsa lsd validate`.
-- <a id="form"></a>**`FORM` is written as a comment** (`; FORM C13H18O2`). LSD does not ignore the command: LSD 3.4.9
-  stops with `error 102 … Unknown command name: FORM`, return code 255 and no solution. Guard:
+- <a id="form"></a>**`FORM` is written as a comment** (`; FORM C13H18O2`). LSD does not ignore the command: LSD 3.4.9 and
+  3.5.3 stop with `error 102 … Unknown command name: FORM`, return code 255 and no solution. Guard:
   `tests/test_lsd_form_tolerance.py`.
 - **Path lengths follow LSD, not the intuitive reading** (measured with 3.5.3): an HMBC range above 3 bonds is
   silently capped at 3 without an ELIM exception; with ELIM each atom pair beyond the limit uses one exception, HMBC

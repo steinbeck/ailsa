@@ -453,7 +453,10 @@ def test_launchagent_retired():
 
 def test_watchdog_readme():
     text = _read("scripts/README.md")
-    assert "herdr pane split" in text
+    # Background process with log and PID file, no terminal pane.
+    assert "nohup python3 -u scripts/uat_watchdog.py" in text
+    assert "watchdog.log" in text and "watchdog.pid" in text
+    assert "herdr" not in text
     assert "externalUsageWritePath" in text
 
 

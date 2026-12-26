@@ -15,7 +15,7 @@ WHERE THE NUMBERS COME FROM
 
     Consequence, and it is deliberate: the snapshot only refreshes while a
     Claude Code session renders its statusline on the watchdog's machine (vitus;
-    the watchdog runs in a herdr pane, see scripts/README.md). If the snapshot
+    the watchdog runs there in the background, see scripts/README.md). If the snapshot
     goes stale the watchdog launches nothing. No data means no burn -- the
     benchmark therefore progresses only while you are actually at the machine,
     which is also exactly when you need the headroom it is protecting.

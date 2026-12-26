@@ -6,18 +6,23 @@
 it checks the 5-hour and the 7-day quota of the Claude account and launches the next chunk only
 while both are below their ceilings. It never kills a running chunk.
 
-**Where it runs:** on vitus, in its own herdr pane in the lane's space. It is started by hand when
-a measurement series is due and restarted by hand after a vitus reboot. There is no LaunchAgent
+**Where it runs:** on vitus, as a background process with a log file and a PID file. It is started by
+hand when a measurement series is due and restarted by hand after a vitus reboot. There is no LaunchAgent
 (the old one was retired in Phase 106); nothing persistent runs on the laptop.
 
 **How to start it:**
 
 ```bash
-herdr pane split --current --direction down --cwd "$PWD" --no-focus
-herdr pane run <pane> "python3 -u scripts/uat_watchdog.py --cases ... --results-dir <new folder on Sheldon>"
+work=<working folder of the series, outside the repository>
+nohup python3 -u scripts/uat_watchdog.py --cases ... --results-dir <new folder on Sheldon> \
+  < /dev/null >> "$work/watchdog.log" 2>&1 & echo $! > "$work/watchdog.pid"; disown
+
+tail "$work/watchdog.log"                   # what it is doing
+ps -p "$(cat "$work/watchdog.pid")"         # still running?
+kill "$(cat "$work/watchdog.pid")"          # stop it; a running chunk on Sheldon goes on
 ```
 
-The watchdog runs in the pane's own terminal. `--results-dir` is required and has no default.
+After the series, check with `ps` that no process is left. `--results-dir` is required and has no default.
 The two launchers of the paper benchmark (`uat_run_baseline_opus5.sh`, `uat_run_remaining.sh`)
 are retired: they wrote into its frozen result folders and now only exit with a message.
 

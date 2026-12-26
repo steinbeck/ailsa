@@ -1,15 +1,13 @@
-"""Empirical FORM-tolerance test for LSD binary.
+"""How the LSD binary treats a molecular formula in its input file.
 
-Verifies that LSD silently ignores an unknown FORM command and produces
-the same solution set as a file without it. Living regression: if a future
-LSD version changes this behaviour, this test will fail and alert the developer.
+LSD does not ignore a bare ``FORM`` command: it stops with ``error 102 ... Unknown command name: FORM``,
+return code 255 and no solution (measured with LSD 3.4.9 and 3.5.3). ``LSDInputGenerator.emit_form()``
+therefore writes the formula as a comment (``; FORM C2H6``), which LSD skips.
 
-Context: Phase 66 added emit_form() to LSDInputGenerator so pylsd_mode files
-include a FORM declaration. This test confirms the LSD binary (LSD-3.4.9)
-tolerates this — otherwise Phase 66 changes would silently break ailsa lsd run
-for files generated in pylsd_mode.
+The bare form is a strict xfail: if a future LSD accepts ``FORM``, the test fails and the comment form can
+be reconsidered. The comment form must give the same solutions as the file without a formula.
 
-See: docs/ENTSCHEIDUNGEN.md, section LSD for the audit trail.
+See docs/ENTSCHEIDUNGEN.md, section LSD.
 """
 
 import shutil
@@ -26,7 +24,7 @@ FIXTURE_DIR = Path(__file__).parent / "fixtures" / "form_tolerance"
 
 
 class TestLSDFormTolerance:
-    """Tests confirming LSD binary silently ignores FORM lines."""
+    """A bare FORM line stops LSD; the same line as a comment changes nothing."""
 
     def test_form_tolerance_fixtures_exist(self) -> None:
         """Fixture files must exist and have correct content — always runs (no LSD needed)."""
@@ -84,14 +82,14 @@ class TestLSDFormTolerance:
     )
     @pytest.mark.xfail(
         reason=(
-            "LSD-3.4.9 rejects bare 'FORM' command with error 102 "
+            "LSD (3.4.9, 3.5.3) rejects bare 'FORM' command with error 102 "
             "(see docs/ENTSCHEIDUNGEN.md, section LSD). The test asserts "
             "tolerance — it remains as a living regression: if a future LSD "
-            "version starts accepting FORM, this test will unexpectedly PASS "
-            "and xfail will become xpass, alerting us to revisit the "
+            "version starts accepting FORM, this strict xfail turns into a "
+            "failure, alerting us to revisit the "
             "'; FORM' comment-form mitigation in src/ailsa/lsd/generator.py."
         ),
-        strict=False,
+        strict=True,
     )
     def test_form_line_produces_identical_solutions(self, tmp_path: Path) -> None:
         """LSD-binary tolerance check for bare FORM command (currently expected to fail).
